@@ -43,6 +43,20 @@ afterEach(() => {
 });
 
 describe("askContract", () => {
+  it("builds the answer only from cited text blocks (uncited sentences are dropped)", async () => {
+    const { client } = mockClient(() =>
+      reply([
+        { type: "text", text: "לפי החוזה, ", citations: null },
+        { type: "text", text: "שכר הדירה הוא 5,200 ₪ לחודש.", citations: [pageCite(0, 3, "שכר הדירה החודשי יהיה 5,200 ₪")] },
+        { type: "text", text: " בנוסף, מותר לגדל תוכי.", citations: null },
+      ]),
+    );
+    await expect(askContract(DOCS, "כמה שכר הדירה?", client)).resolves.toEqual({
+      answer: "שכר הדירה הוא 5,200 ₪ לחודש.",
+      citations: [{ docId: "doc-contract", page: 3, quote: "שכר הדירה החודשי יהיה 5,200 ₪" }],
+    });
+  });
+
   it("maps a page_location citation to {docId, page, quote}", async () => {
     const { client } = mockClient(() =>
       reply([
@@ -53,7 +67,7 @@ describe("askContract", () => {
       ]),
     );
     await expect(askContract(DOCS, "כמה שכר הדירה?", client)).resolves.toEqual({
-      answer: "שכר הדירה הוא 5,200 ₪ לחודש.",
+      answer: "5,200 ₪ לחודש",
       citations: [{ docId: "doc-contract", page: 3, quote: "שכר הדירה החודשי יהיה 5,200 ₪" }],
     });
   });

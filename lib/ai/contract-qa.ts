@@ -38,6 +38,7 @@ function documentBlock(doc: ContractDoc): Anthropic.Beta.BetaRequestDocumentBloc
 
 /**
  * Answers a question about a lease from its PDFs, with the cited text and page of each source.
+ * The answer holds only the text blocks that carry a page citation; uncited blocks are dropped.
  * `{notFound: true}` when the model says NOT_FOUND or gives no citation (never an uncited answer).
  * `null` on refusal, any other stop reason, or any error. Never throws.
  */
@@ -62,17 +63,25 @@ export async function askContract(docs: ContractDoc[], question: string, client?
       return null;
     }
 
+    // The answer is built only from text blocks that carry a page citation into a known document:
+    // an uncited sentence is never shown (Global Constraints). NOT_FOUND anywhere in the reply wins.
     let answer = "";
+    let fullText = "";
     const citations: ContractCitation[] = [];
     const seen = new Set<string>();
     for (const block of response.content) {
       if (block.type !== "text") continue;
-      answer += block.text;
+      fullText += block.text;
+      const blockCites: ContractCitation[] = [];
       for (const c of block.citations ?? []) {
         if (c.type !== "page_location") continue;
         const doc = docs[c.document_index];
         if (!doc) continue;
-        const cite = { docId: doc.docId, page: c.start_page_number, quote: c.cited_text.trim() };
+        blockCites.push({ docId: doc.docId, page: c.start_page_number, quote: c.cited_text.trim() });
+      }
+      if (blockCites.length === 0) continue;
+      answer += block.text;
+      for (const cite of blockCites) {
         const key = `${cite.docId}\u0000${cite.page}\u0000${cite.quote}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -80,7 +89,7 @@ export async function askContract(docs: ContractDoc[], question: string, client?
       }
     }
     answer = answer.trim();
-    if (!answer || answer.includes(NOT_FOUND) || citations.length === 0) return { notFound: true };
+    if (!answer || fullText.includes(NOT_FOUND) || citations.length === 0) return { notFound: true };
     return { answer, citations };
   } catch (error) {
     if (error instanceof Anthropic.RateLimitError) logFailure("rate limited", error);
