@@ -119,15 +119,18 @@ export async function approveContract(draftId: string, values: unknown): Promise
     return { status: "error", message: "החוזה הזה כבר נשמר או בוטל.", fieldErrors: {} };
   }
 
+  let propertyId: string;
   try {
-    await saveApprovedContract(parsed.data, draft.path as string);
+    ({ propertyId } = await saveApprovedContract(parsed.data, draft.path as string));
   } catch (e) {
     console.error("[approveContract] save failed:", e instanceof Error ? e.message : "unknown");
     return { status: "error", message: "לא הצלחנו לשמור את החוזה. נסו שוב.", fieldErrors: {} };
   }
 
   revalidatePath("/contracts/queue");
-  redirect("/contracts/queue?saved=1");
+  revalidatePath("/properties");
+  // Straight to the new apartment's card, with a "saved" notice.
+  redirect(`/properties/${propertyId}?saved=1`);
 }
 
 /** "ביטול": deletes the uploaded file and marks the draft cancelled. Nothing else was ever saved. */

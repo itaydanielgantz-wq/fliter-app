@@ -1,0 +1,386 @@
+import Link from "next/link";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { AppShell } from "@/components/AppShell";
+import { ReminderLabels } from "@/components/ReminderLabels";
+import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
+import { requireAppUser } from "@/lib/auth";
+import { inBedek, leaseReminders, todayInIsrael } from "@/lib/leases/reminders";
+import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
+import { createClient } from "@/lib/supabase/server";
+import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
+import { PropertyPhotoUpload } from "./photos";
+import { TenantLink } from "./tenant-link";
+
+export const metadata = { title: "כרטיס דירה · פליטר" };
+
+const SIGNED_URL_SECONDS = 10 * 60;
+const DOC_KIND_LABELS = { contract: "חוזה", addendum: "נספח" } as const;
+
+type Owner = { name: string; phone: string | null; approval_limit: number | string };
+type Lease = {
+  id: string;
+  start_date: string | null;
+  end_date: string | null;
+  rent: number | string | null;
+  option_months: number | null;
+  option_notice_date: string | null;
+  status: string;
+  token: string;
+  lease_tenants: { id: string; name: string; phone: string | null }[] | null;
+  guarantees: { id: string; kind: GuaranteeKind; amount: number | string | null; notes: string | null; returned: boolean }[] | null;
+  lease_documents: { id: string; kind: keyof typeof DOC_KIND_LABELS; uploaded_at: string }[] | null;
+};
+
+function formatDate(date: string | null): string {
+  if (!date) return "לא ידוע";
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "UTC" }).format(d);
+}
+
+function formatDateTime(iso: string): string {
+  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "Asia/Jerusalem" }).format(new Date(iso));
+}
+
+function formatMoney(v: number | string | null): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  return `${Number(v).toLocaleString("he-IL", { maximumFractionDigits: 2 })} ₪`;
+}
+
+function one<T>(v: T | T[] | null): T | null {
+  return Array.isArray(v) ? (v[0] ?? null) : v;
+}
+
+async function siteOrigin(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section className="card stack" aria-labelledby={id}>
+      <h2 id={id} className="card-title">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+// The apartment card: owner, tenants, lease, guarantees, documents, photos, fault history, reminders, tenant link.
+export default async function PropertyCardPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const user = await requireAppUser();
+  const { id } = await params;
+  const { saved } = await searchParams;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+
+  // RLS client (signed-in app user) for everything, including signed URLs from the private bucket.
+  const supabase = await createClient();
+  const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
+    supabase
+      .from("properties")
+      .select("id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, owners(name, phone, approval_limit)")
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("leases")
+      .select(
+        "id, start_date, end_date, rent, option_months, option_notice_date, status, token, lease_tenants(id, name, phone), guarantees(id, kind, amount, notes, returned), lease_documents(id, kind, uploaded_at)",
+      )
+      .eq("property_id", id)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabase.from("property_photos").select("id, path, kind, taken_at").eq("property_id", id).order("taken_at", { ascending: false }),
+    supabase
+      .from("tickets")
+      .select("id, category, description, status, created_at")
+      .eq("property_id", id)
+      .order("created_at", { ascending: false }),
+  ]);
+  if (!property) notFound();
+
+  const owner = one(property.owners as Owner | Owner[] | null);
+  const lease = ((leaseRows ?? []) as Lease[])[0] ?? null;
+  const today = todayInIsrael();
+  const reminders = lease ? leaseReminders(lease, today) : [];
+  const bedek = inBedek(
+    { bedek_start: property.bedek_start as string | null, bedek_end: property.bedek_end as string | null },
+    today,
+  );
+  const status = property.status as PropertyStatus;
+  const tenants = lease?.lease_tenants ?? [];
+  const guarantees = lease?.guarantees ?? [];
+  const documents = [...(lease?.lease_documents ?? [])].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
+  const tickets = (ticketRows ?? []) as { id: string; category: string; description: string | null; status: string; created_at: string }[];
+
+  // Photos live in the private bucket: show them only through signed URLs that last 10 minutes.
+  const photos = (photoRows ?? []) as { id: string; path: string; kind: PhotoKind; taken_at: string }[];
+  const signed = photos.length
+    ? (await supabase.storage.from("private").createSignedUrls(photos.map((p) => p.path), SIGNED_URL_SECONDS)).data ?? []
+    : [];
+  const urlByPath = new Map(signed.filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+  const origin = await siteOrigin();
+
+  return (
+    <AppShell current="/properties" user={user}>
+      <header className="page-header">
+        <h1>
+          {property.address as string}, {property.city as string}
+          {property.unit ? `, דירה ${property.unit as string}` : ""}
+        </h1>
+        <div className="btn-row">
+          <Link className="btn btn-secondary" href="/properties">
+            חזרה לדירות
+          </Link>
+        </div>
+      </header>
+
+      <div className="stack">
+        {saved === "1" && (
+          <p className="notice" role="status">
+            החוזה נשמר. הדירה, החוזה, הדיירים והבטוחות נוספו.
+          </p>
+        )}
+
+        <p className="status-row">
+          <span className={`status status-${status}`}>{PROPERTY_STATUS_LABELS[status]}</span>
+        </p>
+
+        {bedek && (
+          <aside className="notice notice-warning" role="note" aria-label="תקופת בדק">
+            <strong>הדירה בתקופת בדק</strong> עד <span className="ltr">{formatDate(property.bedek_end as string)}</span>. תקלות
+            בנייה עוברות לקבלן
+            {property.bedek_contractor_name ? (
+              <>
+                : {property.bedek_contractor_name as string}
+                {property.bedek_contractor_phone ? (
+                  <>
+                    , <span className="ltr">{property.bedek_contractor_phone as string}</span>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            .
+          </aside>
+        )}
+
+        <Section id="reminders" title="תזכורות">
+          {reminders.length ? (
+            <ReminderLabels reminders={reminders} />
+          ) : (
+            <p className="muted">אין תזכורות כרגע.</p>
+          )}
+        </Section>
+
+        <div className="grid-2">
+          <Section id="owner" title="בעל הדירה">
+            {owner ? (
+              <dl className="facts">
+                <dt>שם</dt>
+                <dd>{owner.name}</dd>
+                <dt>טלפון</dt>
+                <dd>{owner.phone ? <span className="ltr">{owner.phone}</span> : <span className="muted">אין</span>}</dd>
+                <dt>סף אישור</dt>
+                <dd>
+                  <span className="ltr">{formatMoney(owner.approval_limit)}</span>
+                </dd>
+              </dl>
+            ) : (
+              <p className="muted">לא ידוע.</p>
+            )}
+          </Section>
+
+          <Section id="tenants" title="דיירים">
+            {tenants.length ? (
+              <ul className="stack" style={{ margin: 0, paddingInlineStart: "var(--space-5)" }}>
+                {tenants.map((t) => (
+                  <li key={t.id}>
+                    {t.name}
+                    {t.phone ? (
+                      <>
+                        {" · "}
+                        <span className="ltr">{t.phone}</span>
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">אין דיירים פעילים.</p>
+            )}
+          </Section>
+        </div>
+
+        <Section id="lease" title="החוזה">
+          {lease ? (
+            <dl className="facts">
+              <dt>תחילה</dt>
+              <dd>
+                <span className="ltr">{formatDate(lease.start_date)}</span>
+              </dd>
+              <dt>סיום</dt>
+              <dd>
+                <span className="ltr">{formatDate(lease.end_date)}</span>
+              </dd>
+              <dt>שכר דירה</dt>
+              <dd>{formatMoney(lease.rent) ? <span className="ltr">{formatMoney(lease.rent)}</span> : "לא ידוע"}</dd>
+              <dt>אופציה</dt>
+              <dd>{lease.option_months ? `${lease.option_months} חודשים` : "אין"}</dd>
+              {lease.option_notice_date && (
+                <>
+                  <dt>מועד הודעה על אופציה</dt>
+                  <dd>
+                    <span className="ltr">{formatDate(lease.option_notice_date)}</span>
+                  </dd>
+                </>
+              )}
+            </dl>
+          ) : (
+            <p className="muted">אין חוזה פעיל לדירה הזו.</p>
+          )}
+        </Section>
+
+        {lease && (
+          <Section id="guarantees" title="בטוחות">
+            {guarantees.length ? (
+              <div className="table-wrap">
+                <table className="table table-stack">
+                  <thead>
+                    <tr>
+                      <th scope="col">סוג</th>
+                      <th scope="col">סכום</th>
+                      <th scope="col">הערות</th>
+                      <th scope="col">הוחזרה</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guarantees.map((g) => (
+                      <tr key={g.id}>
+                        <td data-label="סוג">{GUARANTEE_LABELS[g.kind] ?? g.kind}</td>
+                        <td data-label="סכום">
+                          {formatMoney(g.amount) ? <span className="ltr">{formatMoney(g.amount)}</span> : "לא ידוע"}
+                        </td>
+                        <td data-label="הערות">{g.notes ?? ""}</td>
+                        <td data-label="הוחזרה">{g.returned ? "כן" : "לא"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="muted">אין בטוחות בחוזה.</p>
+            )}
+          </Section>
+        )}
+
+        {lease && (
+          <Section id="documents" title="מסמכים">
+            {documents.length ? (
+              <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+                {documents.map((d) => (
+                  <li key={d.id} className="btn-row" style={{ alignItems: "center" }}>
+                    <span>
+                      {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{formatDateTime(d.uploaded_at)}</span>
+                    </span>
+                    <a className="btn btn-secondary" href={`/api/contract-file/${d.id}`} target="_blank" rel="noopener noreferrer">
+                      פתח
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">אין מסמכים.</p>
+            )}
+          </Section>
+        )}
+
+        {lease && (
+          <Section id="tenant-link" title="קישור לדייר">
+            <p className="muted" style={{ margin: 0 }}>
+              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו.
+            </p>
+            <TenantLink leaseId={lease.id} origin={origin} token={lease.token} />
+          </Section>
+        )}
+
+        <Section id="photos" title="תמונות">
+          {photos.length ? (
+            <ul className="photo-grid">
+              {photos.map((p) => {
+                const url = urlByPath.get(p.path);
+                const alt = `תמונת ${PHOTO_KIND_LABELS[p.kind] ?? ""} מ-${formatDateTime(p.taken_at)}`;
+                return (
+                  <li key={p.id}>
+                    {url ? (
+                      <a href={url} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from the private bucket */}
+                        <img src={url} alt={alt} loading="lazy" />
+                      </a>
+                    ) : (
+                      <span className="muted">{alt}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="muted">עדיין אין תמונות.</p>
+          )}
+          <PropertyPhotoUpload propertyId={property.id as string} />
+        </Section>
+
+        <Section id="faults" title="היסטוריית תקלות">
+          {tickets.length ? (
+            <div className="table-wrap">
+              <table className="table table-stack">
+                <thead>
+                  <tr>
+                    <th scope="col">נפתחה</th>
+                    <th scope="col">תחום</th>
+                    <th scope="col">תיאור</th>
+                    <th scope="col">מצב</th>
+                    <th scope="col">פעולות</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tickets.map((t) => (
+                    <tr key={t.id}>
+                      <td data-label="נפתחה">
+                        <span className="ltr">{formatDateTime(t.created_at)}</span>
+                      </td>
+                      <td data-label="תחום">{t.category}</td>
+                      <td data-label="תיאור">{t.description ?? ""}</td>
+                      <td data-label="מצב">
+                        {isTicketStatus(t.status) ? (
+                          <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
+                        ) : (
+                          t.status
+                        )}
+                      </td>
+                      <td data-label="פעולות">
+                        <Link className="btn btn-secondary" href={`/tickets/${t.id}`}>
+                          פתח תקלה
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted">אין תקלות בדירה הזו.</p>
+          )}
+        </Section>
+      </div>
+    </AppShell>
+  );
+}

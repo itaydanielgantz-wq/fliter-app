@@ -381,6 +381,72 @@ a {
   border-color: var(--status-scheduled-border);
 }
 
+/* Apartment status: occupied = neutral, vacant = gold tint (needs attention, not an alarm). */
+.status-occupied {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+}
+.status-vacant {
+  color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+/* Lease reminders: coming up = orange, option notice date passed = red. */
+.status-reminder {
+  color: var(--status-with-vendor-fg);
+  background: var(--status-with-vendor-bg);
+  border-color: var(--status-with-vendor-border);
+}
+.status-reminder-overdue {
+  color: var(--status-new-fg);
+  background: var(--status-new-bg);
+  border-color: var(--status-new-border);
+}
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Photo thumbnails (handover / move-out): a wrapping grid that fits 375px. */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photo-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+.photo-grid a {
+  display: block;
+}
+
+/* Label / value pairs on a card */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.facts dt {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-bold);
+}
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Repeatable rows in a form (tenants, guarantees) */
 .repeat-row {
   border: 1px solid var(--color-border);

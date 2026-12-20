@@ -88,6 +88,13 @@ is the fault status value from the database.
 Contract drafts (review queue) reuse the same colors: `.status-draft-failed` (red, "נכשל"),
 `.status-draft-ready` (orange, "מוכן לבדיקה"), `.status-draft-waiting` (blue, "ממתין").
 
+Apartment status: `.status-occupied` (neutral, "מושכרת") and `.status-vacant` (gold tint, "פנויה").
+Lease reminders: `.status-reminder` (orange, coming up) and `.status-reminder-overdue` (red, the option notice date passed: "עבר").
+Wrap several labels in `.status-row`.
+
+Card facts (label / value pairs): `<dl class="facts"><dt>…</dt><dd>…</dd></dl>`.
+Photo thumbnails: `<ul class="photo-grid"><li><a><img></a></li></ul>` (square tiles, wraps at 375px).
+
 Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legend>דייר 1</legend>…</fieldset>`.
 
 ## Layout

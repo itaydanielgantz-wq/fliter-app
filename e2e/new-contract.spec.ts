@@ -147,8 +147,11 @@ test("אשר ושמור creates the property, lease, tenants, guarantees and doc
 
   await page.getByLabel("אופציה (חודשים)").fill("12");
   await page.getByRole("button", { name: "אשר ושמור" }).click();
-  await expect(page).toHaveURL(/\/contracts\/queue\?saved=1/);
+  // After saving, Li lands on the new apartment's card.
+  await expect(page).toHaveURL(/\/properties\/[0-9a-f-]{36}\?saved=1$/);
   await expect(page.getByText("החוזה נשמר.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(MOCK_CONTRACT_FIELDS.address!);
+  await page.goto("/contracts/queue");
   await expect(queueRow(page, name)).toHaveCount(0);
 
   const after = await counts();
@@ -232,7 +235,8 @@ test("bulk: 3 files make 3 drafts, one failure doesn't stop the others, approvin
 
   await openReview(page, a);
   await page.getByRole("button", { name: "אשר ושמור" }).click();
-  await expect(page).toHaveURL(/\/contracts\/queue\?saved=1/);
+  await expect(page).toHaveURL(/\/properties\/[0-9a-f-]{36}\?saved=1$/);
+  await page.goto("/contracts/queue");
 
   const after = await counts();
   expect(after.properties).toBe(before.properties + 1);

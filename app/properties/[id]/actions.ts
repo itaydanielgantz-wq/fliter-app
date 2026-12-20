@@ -1,0 +1,63 @@
+"use server";
+
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireAppUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+const Id = z.uuid();
+const PhotoKind = z.enum(["handover", "moveout"]);
+const MAX_PHOTOS_PER_UPLOAD = 30;
+
+export type RegenerateState = { status: "ok"; token: string } | { status: "error"; message: string };
+
+/**
+ * "צור קישור חדש": gives the active lease a new unguessable tenant token. The old link stops working at once.
+ * RLS client: only Tal and Li can update leases.
+ */
+export async function regenerateTenantToken(leaseId: string): Promise<RegenerateState> {
+  await requireAppUser();
+  const id = Id.safeParse(leaseId);
+  if (!id.success) return { status: "error", message: "החוזה לא נמצא." };
+
+  const token = randomBytes(24).toString("hex"); // same shape as save_approved_contract's tokens
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("leases")
+    .update({ token, token_created_at: new Date().toISOString() })
+    .eq("id", id.data)
+    .eq("status", "active")
+    .select("property_id")
+    .maybeSingle();
+  if (error || !data) return { status: "error", message: "לא הצלחנו ליצור קישור חדש. נסו שוב." };
+  revalidatePath(`/properties/${data.property_id as string}`);
+  return { status: "ok", token };
+}
+
+export type SavePhotosState = { status: "ok"; count: number } | { status: "error"; message: string };
+
+/**
+ * Records photos that the browser already uploaded to the private bucket at photos/<propertyId>/<uuid>.<ext>.
+ * Only paths under this property's folder are accepted.
+ */
+export async function savePropertyPhotos(propertyId: string, kind: string, paths: string[]): Promise<SavePhotosState> {
+  await requireAppUser();
+  const pid = Id.safeParse(propertyId);
+  const k = PhotoKind.safeParse(kind);
+  if (!pid.success || !k.success || !Array.isArray(paths) || paths.length === 0 || paths.length > MAX_PHOTOS_PER_UPLOAD) {
+    return { status: "error", message: "לא הצלחנו לשמור את התמונות. נסו שוב." };
+  }
+  const pathRe = new RegExp(`^photos/${pid.data}/[0-9a-f-]{36}\\.(jpg|png|webp|heic|heif|gif)$`);
+  if (!paths.every((p) => typeof p === "string" && pathRe.test(p))) {
+    return { status: "error", message: "לא הצלחנו לשמור את התמונות. נסו שוב." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("property_photos")
+    .insert(paths.map((path) => ({ property_id: pid.data, path, kind: k.data })));
+  if (error) return { status: "error", message: "לא הצלחנו לשמור את התמונות. נסו שוב." };
+  revalidatePath(`/properties/${pid.data}`);
+  return { status: "ok", count: paths.length };
+}
