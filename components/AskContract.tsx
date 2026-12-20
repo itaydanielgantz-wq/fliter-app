@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition, type FormEvent } from "react";
-import { askAboutContract } from "@/app/ask/actions";
+import { askAboutContract, type ContractFile } from "@/app/ask/actions";
 import type { ContractAnswer } from "@/lib/ai/contract-qa";
 
 type Apartment = { id: string; label: string };
@@ -18,7 +18,7 @@ export function AskContract(props: Props) {
   const [selected, setSelected] = useState(props.propertyId ?? "");
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ value: ContractAnswer } | null>(null);
+  const [result, setResult] = useState<{ value: ContractAnswer } | { files: ContractFile[] } | null>(null);
   const [pending, startTransition] = useTransition();
   const propertyId = props.propertyId ?? selected;
 
@@ -32,6 +32,7 @@ export function AskContract(props: Props) {
       try {
         const state = await askAboutContract(propertyId, question);
         if (state.status === "invalid") setError(state.message);
+        else if (state.status === "unreadable") setResult({ files: state.files });
         else setResult({ value: state.result });
       } catch {
         setResult({ value: null });
@@ -89,12 +90,34 @@ export function AskContract(props: Props) {
             מחפש בחוזה…
           </p>
         )}
-        {result && <Answer result={result.value} />}
+        {result && ("files" in result ? <PhotoOnly files={result.files} /> : <Answer result={result.value} />)}
       </div>
 
       <p className="muted" style={{ margin: 0 }}>
         {LEGAL_LINE}
       </p>
+    </div>
+  );
+}
+
+/** The lease's contract is only a photo: it can be opened, not searched. */
+function PhotoOnly({ files }: { files: ContractFile[] }) {
+  return (
+    <div className="notice notice-warning stack" data-testid="ask-answer">
+      <p style={{ margin: 0 }}>החוזה שמור כתמונה ולכן אי אפשר לחפש בו. פתחו את החוזה</p>
+      <div className="btn-row">
+        {files.map((f) => (
+          <a
+            key={f.docId}
+            className="btn btn-secondary"
+            href={`/api/contract-file/${f.docId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {files.length > 1 ? `פתח חוזה (${f.title})` : "פתח חוזה"}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }

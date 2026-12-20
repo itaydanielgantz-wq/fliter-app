@@ -8,12 +8,19 @@ import { createClient } from "@/lib/supabase/server";
 const Input = z.object({ propertyId: z.uuid(), question: z.string().trim().min(2).max(500) });
 const DOC_TITLES = { contract: "חוזה", addendum: "נספח" } as const;
 
-export type AskState = { status: "answered"; result: ContractAnswer } | { status: "invalid"; message: string };
+/** A lease document that can only be opened, not searched (a photo of the contract). */
+export type ContractFile = { docId: string; title: string };
+
+export type AskState =
+  | { status: "answered"; result: ContractAnswer }
+  | { status: "unreadable"; files: ContractFile[] }
+  | { status: "invalid"; message: string };
 
 /**
  * Contract Q&A for one apartment: loads the PDFs of its active lease from the private bucket and asks Claude.
  * RLS client as the signed-in user (only Tal and Li can read leases and the bucket).
- * Photos of contracts (JPEG/PNG) are skipped: page citations only work on PDFs.
+ * Photos of contracts (JPEG/PNG) are skipped: page citations only work on PDFs. A lease that has only photos
+ * returns `unreadable` with links to them, not "not in the contract" (that would be misleading).
  */
 export async function askAboutContract(propertyId: string, question: string): Promise<AskState> {
   await requireAppUser();
@@ -31,10 +38,17 @@ export async function askAboutContract(propertyId: string, question: string): Pr
   const lease = leases?.[0];
   if (!lease) return { status: "answered", result: { notFound: true } };
 
-  const rows = ((lease.lease_documents ?? []) as { id: string; kind: keyof typeof DOC_TITLES; path: string; uploaded_at: string }[])
-    .filter((d) => d.path.toLowerCase().endsWith(".pdf"))
+  const all = ((lease.lease_documents ?? []) as { id: string; kind: keyof typeof DOC_TITLES; path: string; uploaded_at: string }[])
+    .slice()
     .sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at) || a.id.localeCompare(b.id));
-  if (rows.length === 0) return { status: "answered", result: { notFound: true } };
+  const rows = all.filter((d) => d.path.toLowerCase().endsWith(".pdf"));
+  if (rows.length === 0) {
+    if (all.length === 0) return { status: "answered", result: { notFound: true } };
+    return {
+      status: "unreadable",
+      files: all.map((d, i) => ({ docId: d.id, title: `${DOC_TITLES[d.kind] ?? "מסמך"} ${i + 1}` })),
+    };
+  }
 
   const docs: ContractDoc[] = [];
   for (const [i, row] of rows.entries()) {
