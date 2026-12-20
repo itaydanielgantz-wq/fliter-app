@@ -1,0 +1,44 @@
+// Flags and numbers for a fault (ticket): recurring, owner approval, days open, profit.
+import { daysBetween, todayInIsrael } from "@/lib/leases/reminders";
+
+const DAY_MS = 86_400_000;
+export const RECURRING_WINDOW_DAYS = 90;
+export const RECURRING_MIN_EARLIER = 2;
+
+type TicketRef = { id?: string; category: string; created_at: string };
+
+/**
+ * A recurring fault: 2 or more OTHER tickets on the same property (the caller passes that property's
+ * tickets as `history`) in the same category, opened in the 90 days before this one. The window is
+ * inclusive: exactly 90×24 hours before still counts, a moment more does not. The ticket itself (same id)
+ * and tickets opened after it are ignored.
+ */
+export function isRecurring(ticket: TicketRef, history: TicketRef[]): boolean {
+  const at = Date.parse(ticket.created_at);
+  const earliest = at - RECURRING_WINDOW_DAYS * DAY_MS;
+  const earlier = history.filter((h) => {
+    if (ticket.id !== undefined && h.id === ticket.id) return false;
+    if (h.category !== ticket.category) return false;
+    const t = Date.parse(h.created_at);
+    return t >= earliest && t <= at;
+  });
+  return earlier.length >= RECURRING_MIN_EARLIER;
+}
+
+/** The owner must approve when the estimate is above their limit (at the limit is fine). No estimate: no. */
+export function needsOwnerApproval(estimatedCost: number | null, limit: number): boolean {
+  if (estimatedCost === null || !Number.isFinite(estimatedCost)) return false;
+  return estimatedCost > limit;
+}
+
+/** Whole calendar days from `createdAt` to `now`, both taken as dates in Israel. */
+export function daysOpen(createdAt: string, now: string): number {
+  return Math.max(0, daysBetween(todayInIsrael(new Date(createdAt)), todayInIsrael(new Date(now))));
+}
+
+/** What Fliter earns on a fault: the owner charge minus the vendor cost. Null when either is missing. */
+export function profit(ownerCharge: number | null, vendorCost: number | null): number | null {
+  if (ownerCharge === null || vendorCost === null) return null;
+  if (!Number.isFinite(ownerCharge) || !Number.isFinite(vendorCost)) return null;
+  return Math.round((ownerCharge - vendorCost) * 100) / 100;
+}

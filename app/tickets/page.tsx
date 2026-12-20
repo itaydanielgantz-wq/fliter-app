@@ -1,0 +1,194 @@
+import Link from "next/link";
+import { AppShell } from "@/components/AppShell";
+import { requireAppUser } from "@/lib/auth";
+import { daysOpen, isRecurring } from "@/lib/tickets/flags";
+import { OPENED_BY_LABELS } from "@/lib/tickets/format";
+import { isTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUSES, type TicketStatus } from "@/lib/tickets/status";
+import { formatIsraelDate } from "@/lib/tenant/format";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "תקלות · פליטר" };
+
+type StatusFilter = "open" | "all" | TicketStatus;
+type PropertyRef = { id: string; address: string; city: string; unit: string | null };
+type Row = {
+  id: string;
+  property_id: string;
+  category: string;
+  description: string | null;
+  status: string;
+  opened_by: "tenant" | "staff";
+  created_at: string;
+  properties: PropertyRef | PropertyRef[] | null;
+  vendors: { name: string } | { name: string }[] | null;
+};
+
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+function one<T>(v: T | T[] | null): T | null {
+  return Array.isArray(v) ? (v[0] ?? null) : v;
+}
+
+function first(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+function apartmentLabel(p: PropertyRef): string {
+  return p.unit ? `${p.address}, דירה ${p.unit}` : p.address;
+}
+
+function filterHref(status: StatusFilter, property: string | null): string {
+  const q = new URLSearchParams();
+  if (status !== "open") q.set("status", status);
+  if (property) q.set("property", property);
+  const s = q.toString();
+  return s ? `/tickets?${s}` : "/tickets";
+}
+
+const STATUS_CHIPS: { value: StatusFilter; label: string }[] = [
+  { value: "open", label: "פתוחות" },
+  ...TICKET_STATUSES.map((s) => ({ value: s as StatusFilter, label: TICKET_STATUS_LABELS[s] })),
+  { value: "all", label: "הכל" },
+];
+
+// Li's fault list (desktop first; under 768px the table stacks into cards).
+export default async function TicketsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const user = await requireAppUser();
+  const sp = await searchParams;
+  const rawStatus = first(sp.status);
+  const status: StatusFilter = rawStatus === "all" || isTicketStatus(rawStatus) ? rawStatus : "open";
+  const rawProperty = first(sp.property);
+  const propertyId = rawProperty && UUID_RE.test(rawProperty) ? rawProperty : null;
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("tickets")
+    .select("id, property_id, category, description, status, opened_by, created_at, properties(id, address, city, unit), vendors(name)")
+    .order("created_at", { ascending: false });
+  if (status === "open") query = query.neq("status", "closed");
+  else if (status !== "all") query = query.eq("status", status);
+  if (propertyId) query = query.eq("property_id", propertyId);
+
+  const [{ data: rows }, { data: allRows }, { data: propertyRows }] = await Promise.all([
+    query,
+    // For the recurring flag: every fault's property, category and date.
+    supabase.from("tickets").select("id, property_id, category, created_at"),
+    supabase.from("properties").select("id, address, city, unit").order("address"),
+  ]);
+  const tickets = (rows ?? []) as Row[];
+  const all = (allRows ?? []) as { id: string; property_id: string; category: string; created_at: string }[];
+  const byProperty = new Map<string, typeof all>();
+  for (const t of all) byProperty.set(t.property_id, [...(byProperty.get(t.property_id) ?? []), t]);
+  const properties = (propertyRows ?? []) as PropertyRef[];
+  const now = new Date().toISOString();
+
+  return (
+    <AppShell current="/tickets" user={user}>
+      <header className="page-header">
+        <h1>תקלות</h1>
+        <div className="btn-row">
+          <Link className="btn btn-primary" href="/tickets/new">
+            תקלה חדשה
+          </Link>
+        </div>
+      </header>
+
+      <div className="stack">
+        <nav aria-label="סינון תקלות" className="chip-row">
+          {STATUS_CHIPS.map((c) => (
+            <Link
+              key={c.value}
+              className="chip"
+              href={filterHref(c.value, propertyId)}
+              aria-current={status === c.value ? "true" : undefined}
+            >
+              {c.label}
+            </Link>
+          ))}
+        </nav>
+
+        <form method="get" action="/tickets" className="btn-row" style={{ alignItems: "end" }}>
+          {status !== "open" && <input type="hidden" name="status" value={status} />}
+          <div className="field" style={{ marginBlockEnd: 0 }}>
+            <label htmlFor="property-filter">דירה</label>
+            <select id="property-filter" name="property" className="select" defaultValue={propertyId ?? ""}>
+              <option value="">כל הדירות</option>
+              {properties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {apartmentLabel(p)}, {p.city}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="btn btn-secondary">
+            סינון
+          </button>
+        </form>
+
+        {tickets.length ? (
+          <div className="table-wrap">
+            <table className="table table-stack">
+              <thead>
+                <tr>
+                  <th scope="col">מצב</th>
+                  <th scope="col">דירה</th>
+                  <th scope="col">תחום</th>
+                  <th scope="col">תיאור</th>
+                  <th scope="col">נפתחה על ידי</th>
+                  <th scope="col">ספק</th>
+                  <th scope="col">נפתחה</th>
+                  <th scope="col">פעולות</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tickets.map((t) => {
+                  const p = one(t.properties);
+                  const v = one(t.vendors);
+                  const recurring = isRecurring(t, byProperty.get(t.property_id) ?? []);
+                  return (
+                    <tr key={t.id}>
+                      <td data-label="מצב">
+                        <span className="status-row">
+                          {isTicketStatus(t.status) ? (
+                            <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
+                          ) : (
+                            t.status
+                          )}
+                          {recurring && <span className="status status-reminder">תקלה חוזרת</span>}
+                        </span>
+                        {t.status !== "closed" && (
+                          <span className="muted" style={{ display: "block" }}>
+                            פתוחה {daysOpen(t.created_at, now)} ימים
+                          </span>
+                        )}
+                      </td>
+                      <td data-label="דירה">{p ? apartmentLabel(p) : ""}</td>
+                      <td data-label="תחום">{t.category}</td>
+                      <td data-label="תיאור">{t.description ?? ""}</td>
+                      <td data-label="נפתחה על ידי">{OPENED_BY_LABELS[t.opened_by] ?? ""}</td>
+                      <td data-label="ספק">{v ? v.name : <span className="muted">—</span>}</td>
+                      <td data-label="נפתחה">
+                        <span className="ltr">{formatIsraelDate(t.created_at)}</span>
+                      </td>
+                      <td data-label="פעולות">
+                        <Link className="btn btn-secondary" href={`/tickets/${t.id}`}>
+                          פתח תקלה
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted">אין תקלות להצגה.</p>
+        )}
+      </div>
+    </AppShell>
+  );
+}
