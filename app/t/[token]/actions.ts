@@ -5,18 +5,17 @@ import { isTenantCategory } from "@/lib/tenant/categories";
 import {
   MAX_DESCRIPTION_LENGTH,
   MAX_PHOTOS,
+  MAX_SUBMISSIONS_PER_HOUR,
   PHOTO_EXTENSIONS,
-  isRateLimited,
   sniffImageType,
   validateUploads,
   type PhotoType,
   type UploadCheck,
 } from "@/lib/tenant/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { findLeaseByToken } from "./lease";
+import { findLeaseByToken, type TenantLease } from "./lease";
 
 const BUCKET = "private";
-const HOUR_MS = 60 * 60 * 1000;
 
 export type SubmitResult =
   | { ok: true }
@@ -36,14 +35,25 @@ export async function submitTenantTicket(token: string, formData: FormData): Pro
   if (!lease) return { ok: false, reason: "token" };
   if (lease.status !== "active") return { ok: false, reason: "ended" };
 
-  const since = new Date(Date.now() - HOUR_MS).toISOString();
-  const { count, error: countError } = await admin
-    .from("tenant_submissions")
-    .select("id", { count: "exact", head: true })
-    .eq("token", token)
-    .gte("at", since);
-  if (countError) return { ok: false, reason: "error" };
-  if (isRateLimited(count ?? 0)) return { ok: false, reason: "rate" };
+  // Count and claim one of the hour's submissions in one locked step (no race between two quick submits).
+  const { data: claimId, error: claimError } = await admin.rpc("claim_tenant_submission", {
+    p_token: String(token),
+    p_limit: MAX_SUBMISSIONS_PER_HOUR,
+  });
+  if (claimError) return { ok: false, reason: "error" };
+  if (typeof claimId !== "string") return { ok: false, reason: "rate" };
+
+  // Only a fault that is really in counts: any refusal or failure below gives the claim back.
+  const result = await createTicket(admin, lease, formData);
+  if (!result.ok) await admin.from("tenant_submissions").delete().eq("id", claimId);
+  return result;
+}
+
+async function createTicket(
+  admin: ReturnType<typeof createAdminClient>,
+  lease: TenantLease,
+  formData: FormData,
+): Promise<SubmitResult> {
 
   const category = formData.get("category");
   const description = String(formData.get("description") ?? "").trim();
@@ -108,7 +118,5 @@ export async function submitTenantTicket(token: string, formData: FormData): Pro
     return { ok: false, reason: "error" };
   }
 
-  // Counted only once the fault is really in. A failed or refused try does not use up the hour's quota.
-  await admin.from("tenant_submissions").insert({ token });
   return { ok: true };
 }
