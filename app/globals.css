@@ -1,0 +1,552 @@
+/*
+ * Fliter design tokens and base components.
+ * PROVISIONAL until demo.html is ported (see DESIGN.md).
+ * RTL first: use logical properties (inline-start / inline-end), never left/right.
+ */
+
+:root {
+  /* Brand */
+  --color-accent: #c9a25e; /* Fliter gold: fills, borders, focus, never body text */
+  --color-accent-strong: #7a5c26; /* gold dark enough for text/links (5.6:1 on bg, 6.2:1 on white) */
+  --color-accent-soft: #f4ead8; /* gold tint: selected menu item, highlights */
+  --color-on-accent: #1f1a12; /* text on a gold fill (7.3:1) */
+
+  /* Neutrals (calm, warm) */
+  --color-bg: #f6f4ef; /* page background */
+  --color-surface: #ffffff; /* cards, tables, menu */
+  --color-surface-muted: #efece5; /* table header, zebra rows, disabled fills */
+  --color-border: #d9d4c9;
+  --color-border-strong: #a8a194;
+  --color-text: #1c1b19; /* main text (15.7:1 on bg) */
+  --color-text-muted: #55514a; /* secondary text (7.2:1 on bg) */
+
+  /* Feedback */
+  --color-danger: #b3261e;
+  --color-success: #1e6b33;
+
+  /* Status labels: text / background / border */
+  --status-new-fg: #a3231a; /* red = new */
+  --status-new-bg: #fde8e6;
+  --status-new-border: #e8a29c;
+  --status-with-vendor-fg: #8a4b00; /* orange = with vendor */
+  --status-with-vendor-bg: #fdefd9;
+  --status-with-vendor-border: #e9b26a;
+  --status-scheduled-fg: #1d4f91; /* blue = scheduled */
+  --status-scheduled-bg: #e3eefb;
+  --status-scheduled-border: #93b6e3;
+  --status-closed-fg: #1e6b33; /* green = closed */
+  --status-closed-bg: #e3f3e6;
+  --status-closed-border: #8fc79c;
+
+  /* Type */
+  --font-sans: var(--font-heebo), "Heebo", "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
+  --text-xs: 0.875rem; /* 14px: captions, table meta */
+  --text-sm: 1rem; /* 16px: secondary text, labels */
+  --text-base: 1.125rem; /* 18px: body, table cells, buttons */
+  --text-lg: 1.375rem; /* 22px: card titles, h3 */
+  --text-xl: 1.75rem; /* 28px: page titles, h2 */
+  --text-2xl: 2.25rem; /* 36px: h1 on standalone pages */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 700;
+  --leading-tight: 1.25;
+  --leading-normal: 1.6;
+
+  /* Spacing (4px base) */
+  --space-1: 0.25rem; /* 4 */
+  --space-2: 0.5rem; /* 8 */
+  --space-3: 0.75rem; /* 12 */
+  --space-4: 1rem; /* 16 */
+  --space-5: 1.5rem; /* 24 */
+  --space-6: 2rem; /* 32 */
+  --space-7: 3rem; /* 48 */
+
+  /* Shape and depth */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.06), 0 2px 8px rgb(28 27 25 / 0.05);
+  --focus-ring: 0 0 0 3px rgb(201 162 94 / 0.55);
+
+  /* Layout */
+  --menu-width: 248px;
+  --content-max: 1200px;
+  --control-height: 48px; /* buttons and inputs: big, easy targets */
+  --breakpoint-mobile: 768px; /* reference only; media queries use the literal */
+}
+
+/* ---------- Reset and base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  text-align: start;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 var(--space-4);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-bold);
+}
+h1 {
+  font-size: var(--text-2xl);
+}
+h2 {
+  font-size: var(--text-xl);
+}
+h3 {
+  font-size: var(--text-lg);
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Phone numbers, amounts and dates inside RTL text */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ---------- Buttons (every action has a text label) ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-5);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.btn-primary:hover {
+  background: #b98f48;
+}
+
+.btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+.btn-secondary:hover {
+  background: var(--color-surface-muted);
+}
+
+.btn-danger {
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.btn-whatsapp {
+  background: #1f7a45;
+  color: #ffffff;
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-5);
+}
+
+.card-title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  margin: 0 0 var(--space-3);
+}
+
+/* ---------- Tables ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-4);
+  text-align: start;
+  border-block-end: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.table th {
+  background: var(--color-surface-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-text-muted);
+}
+.table tbody tr:last-child td {
+  border-block-end: none;
+}
+.table tbody tr:hover {
+  background: #faf8f3;
+}
+
+/* ---------- Form fields ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.field label,
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+}
+.textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.field-hint {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.field-error {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-danger);
+}
+
+/* "לא נמצא" marker for fields the AI did not find */
+.field-missing .input,
+.field-missing .select,
+.field-missing .textarea {
+  border-style: dashed;
+}
+
+/* ---------- Status labels (color + text, never color alone) ---------- */
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.status::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-new {
+  color: var(--status-new-fg);
+  background: var(--status-new-bg);
+  border-color: var(--status-new-border);
+}
+.status-with_vendor {
+  color: var(--status-with-vendor-fg);
+  background: var(--status-with-vendor-bg);
+  border-color: var(--status-with-vendor-border);
+}
+.status-scheduled {
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
+}
+.status-closed {
+  color: var(--status-closed-fg);
+  background: var(--status-closed-bg);
+  border-color: var(--status-closed-border);
+}
+
+/* ---------- Notices ---------- */
+
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  border-inline-start: 6px solid var(--color-accent);
+  background: var(--color-surface);
+}
+.notice-warning {
+  border-inline-start-color: var(--status-with-vendor-fg);
+  background: var(--status-with-vendor-bg);
+}
+.notice-error {
+  border-inline-start-color: var(--color-danger);
+  background: var(--status-new-bg);
+}
+
+/* ---------- Desktop shell: menu on the right (inline-start in RTL) ---------- */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--menu-width) 1fr;
+  min-height: 100vh;
+}
+
+.app-menu {
+  position: sticky;
+  inset-block-start: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-4);
+  background: var(--color-surface);
+  border-inline-end: 1px solid var(--color-border);
+}
+
+.brand-mark {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+  border-block-end: 3px solid var(--color-accent);
+  padding-block-end: var(--space-2);
+  width: fit-content;
+}
+
+.menu-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.menu-link:hover {
+  background: var(--color-surface-muted);
+}
+.menu-link[aria-current="page"] {
+  background: var(--color-accent-soft);
+  font-weight: var(--weight-bold);
+  box-shadow: inset -4px 0 0 var(--color-accent); /* bar on the right edge in RTL */
+}
+
+.app-main {
+  padding: var(--space-6);
+  max-width: var(--content-max);
+  width: 100%;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+.page-header h1 {
+  font-size: var(--text-xl);
+  margin: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/* ---------- Standalone auth page ---------- */
+
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+/* ---------- Mobile: stacked layout under 768px ---------- */
+
+@media (max-width: 767px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .app-menu {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-inline-end: none;
+    border-block-end: 1px solid var(--color-border);
+  }
+  .app-menu .brand-mark {
+    margin: 0;
+    margin-inline-end: auto;
+    font-size: var(--text-lg);
+  }
+  .menu-link {
+    min-height: 44px;
+    padding: 0 var(--space-3);
+  }
+  .menu-link[aria-current="page"] {
+    box-shadow: inset 0 -3px 0 var(--color-accent);
+  }
+
+  .app-main {
+    padding: var(--space-4);
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .btn-row .btn {
+    flex: 1 1 100%;
+  }
+
+  h1 {
+    font-size: var(--text-xl);
+  }
+
+  /* Tables become stacked cards: each td needs data-label="<column name>" */
+  .table-stack thead {
+    display: none;
+  }
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+  }
+  .table-stack tr {
+    padding: var(--space-3) var(--space-4);
+    border-block-end: 1px solid var(--color-border);
+  }
+  .table-stack td {
+    padding: var(--space-1) 0;
+    border: none;
+  }
+  .table-stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: var(--weight-bold);
+    color: var(--color-text-muted);
+  }
+}
