@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { bedekContractorMessage, ownerApprovalMessage, tenantArrivalMessage, vendorMessage } from "./templates";
+
+const SIGNATURE = "טל ולי";
+
+describe("vendorMessage", () => {
+  const msg = vendorMessage({
+    vendorName: "יוסי",
+    address: "דיזנגוף 120",
+    unit: "5",
+    description: "נזילה מתחת לכיור",
+    tenantName: "דנה ישראלי",
+    tenantPhone: "050-1234567",
+  });
+  it("contains the tenant's phone, name, address, unit and the fault", () => {
+    expect(msg).toContain("050-1234567");
+    expect(msg).toContain("דנה ישראלי");
+    expect(msg).toContain("דיזנגוף 120");
+    expect(msg).toContain("5");
+    expect(msg).toContain("נזילה מתחת לכיור");
+    expect(msg).toContain("יוסי");
+  });
+  it("is signed טל ולי", () => {
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+  it("leaves out the unit line cleanly when there is no unit", () => {
+    const m = vendorMessage({ vendorName: "יוסי", address: "הרצל 40", unit: null, description: "x", tenantName: "דנה", tenantPhone: "050-1234567" });
+    expect(m).not.toContain("null");
+    expect(m).not.toContain("undefined");
+    expect(m).toContain("הרצל 40");
+  });
+});
+
+describe("tenantArrivalMessage", () => {
+  const msg = tenantArrivalMessage({ tenantName: "דנה", vendorName: "יוסי", when: "יום שלישי 14:00" });
+  it("contains the vendor name and the time", () => {
+    expect(msg).toContain("יוסי");
+    expect(msg).toContain("יום שלישי 14:00");
+    expect(msg).toContain("דנה");
+  });
+  it("is signed טל ולי", () => {
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+});
+
+describe("ownerApprovalMessage", () => {
+  const msg = ownerApprovalMessage({ ownerName: "משה כהן", address: "דיזנגוף 120", description: "החלפת דוד", estimatedCost: 800 });
+  it("contains the owner, address, fault and cost", () => {
+    expect(msg).toContain("משה כהן");
+    expect(msg).toContain("דיזנגוף 120");
+    expect(msg).toContain("החלפת דוד");
+    expect(msg).toMatch(/800/);
+    expect(msg).toContain("₪");
+  });
+  it("is signed טל ולי", () => {
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+});
+
+describe("bedekContractorMessage", () => {
+  const msg = bedekContractorMessage({ contractorName: "שמעון בנייה", address: "דיזנגוף 120", description: "סדק בקיר" });
+  it("contains the contractor, address, fault and mentions the bedek period", () => {
+    expect(msg).toContain("שמעון בנייה");
+    expect(msg).toContain("דיזנגוף 120");
+    expect(msg).toContain("סדק בקיר");
+    expect(msg).toContain("בדק");
+  });
+  it("is signed טל ולי", () => {
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+});

@@ -1,0 +1,97 @@
+// Fixed Hebrew WhatsApp messages, signed "טל ולי". Each is a pure function; Li can still edit the text
+// in the SendWhatsApp box before opening it.
+
+const SIGNATURE = "טל ולי";
+
+function lines(...parts: (string | null | false | undefined)[]): string {
+  return parts.filter((p): p is string => typeof p === "string").join("\n");
+}
+
+function addressWithUnit(address: string, unit?: string | null): string {
+  return unit ? `${address}, דירה ${unit}` : address;
+}
+
+export function vendorMessage({
+  vendorName,
+  address,
+  unit,
+  description,
+  tenantName,
+  tenantPhone,
+}: {
+  vendorName: string;
+  address: string;
+  unit?: string | null;
+  description: string;
+  tenantName: string;
+  tenantPhone: string;
+}): string {
+  return lines(
+    `היי ${vendorName}, מה שלומך?`,
+    "יש לנו תקלה ונשמח שתטפל בה:",
+    `כתובת: ${addressWithUnit(address, unit)}`,
+    `מה קרה: ${description}`,
+    `הדייר/ת: ${tenantName}, טלפון ${tenantPhone}`,
+    "אפשר לתאם איתם ישירות, ותעדכן אותנו מתי אתה מגיע ומה המחיר המשוער.",
+    "תודה רבה!",
+    SIGNATURE,
+  );
+}
+
+export function tenantArrivalMessage({
+  tenantName,
+  vendorName,
+  when,
+}: {
+  tenantName: string;
+  vendorName: string;
+  when: string;
+}): string {
+  return lines(
+    `היי ${tenantName},`,
+    `${vendorName} יגיע לטפל בתקלה ב${when}.`,
+    "אם הזמן לא מתאים, כתבו לנו ונתאם מחדש.",
+    "תודה על הסבלנות!",
+    SIGNATURE,
+  );
+}
+
+export function ownerApprovalMessage({
+  ownerName,
+  address,
+  description,
+  estimatedCost,
+}: {
+  ownerName: string;
+  address: string;
+  description: string;
+  estimatedCost: number;
+}): string {
+  const cost = `${estimatedCost.toLocaleString("he-IL")} ₪`;
+  return lines(
+    `שלום ${ownerName},`,
+    `בדירה ב${address} יש תקלה: ${description}.`,
+    `הספק מעריך את העלות בכ-${cost}.`,
+    "נשמח לאישור שלך כדי שנתקדם.",
+    "תודה!",
+    SIGNATURE,
+  );
+}
+
+export function bedekContractorMessage({
+  contractorName,
+  address,
+  description,
+}: {
+  contractorName: string;
+  address: string;
+  description: string;
+}): string {
+  return lines(
+    `שלום ${contractorName},`,
+    `בדירה ב${address}, שנמצאת בתקופת הבדק, התגלתה תקלה: ${description}.`,
+    "נשמח שתתאמו הגעה לתיקון במסגרת הבדק.",
+    "תודה!",
+    SIGNATURE,
+  );
+}
