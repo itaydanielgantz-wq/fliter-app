@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatIsraelDate } from "@/lib/tenant/format";
 import { TICKET_STATUS_LABELS, isTicketStatus } from "@/lib/tickets/status";
+import { TENANT_TABS } from "@/lib/nav/menu";
+import { SectionTabs } from "@/components/SectionTabs";
 import { findLeaseByToken } from "./lease";
 import { LINK_ENDED, LINK_INVALID } from "./messages";
 import { TenantTicketForm } from "./ticket-form";
@@ -49,50 +52,55 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
   const tickets = data ?? [];
 
   return (
-    <main className="auth-page">
-      <div className="auth-card stack">
-        <header className="card">
-          <p className="brand-mark">פליטר</p>
-          <h1>{lease.address}</h1>
-          <p className="muted">
-            {lease.city}
-            {lease.unit ? `, דירה ${lease.unit}` : ""}
-          </p>
-        </header>
+    <div className="phone-page">
+      <header className="phone-header">
+        <p className="brand-mark">פליטר</p>
+      </header>
+      <main className="phone-main">
+        <div className="stack">
+          <header className="card reveal" style={{ "--i": 0 } as CSSProperties}>
+            <h1>{lease.address}</h1>
+            <p className="muted">
+              {lease.city}
+              {lease.unit ? `, דירה ${lease.unit}` : ""}
+            </p>
+          </header>
 
-        <section className="card stack" aria-labelledby="open-fault">
-          <h2 id="open-fault" className="card-title">
-            פתיחת תקלה
-          </h2>
-          <TenantTicketForm token={token} />
-        </section>
+          <section id="open-fault" className="card stack reveal" style={{ "--i": 1 } as CSSProperties} aria-labelledby="open-fault-title">
+            <h2 id="open-fault-title" className="card-title">
+              פתיחת תקלה
+            </h2>
+            <TenantTicketForm token={token} />
+          </section>
 
-        <section className="card stack" aria-labelledby="my-faults">
-          <h2 id="my-faults" className="card-title">
-            התקלות שלי
-          </h2>
-          {tickets.length === 0 ? (
-            <p className="muted">עוד לא פתחתם תקלות.</p>
-          ) : (
-            <ul className="tenant-tickets">
-              {tickets.map((t, i) => (
-                <li key={i}>
-                  <div className="tenant-ticket-head">
-                    <strong>{t.category as string}</strong>
-                    {isTicketStatus(t.status) && (
-                      <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
-                    )}
-                  </div>
-                  {t.description ? <p>{t.description as string}</p> : null}
-                  <p className="muted">
-                    נפתחה ב-<span className="ltr">{formatIsraelDate(t.created_at as string)}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </main>
+          <section id="my-faults" className="card stack reveal" style={{ "--i": 2 } as CSSProperties} aria-labelledby="my-faults-title">
+            <h2 id="my-faults-title" className="card-title">
+              התקלות שלי
+            </h2>
+            {tickets.length === 0 ? (
+              <p className="muted">עוד לא פתחתם תקלות.</p>
+            ) : (
+              <ul className="tenant-tickets">
+                {tickets.map((t, i) => (
+                  <li key={i}>
+                    <div className="tenant-ticket-head">
+                      <strong>{t.category as string}</strong>
+                      {isTicketStatus(t.status) && (
+                        <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
+                      )}
+                    </div>
+                    {t.description ? <p>{t.description as string}</p> : null}
+                    <p className="muted">
+                      נפתחה ב-<span className="ltr">{formatIsraelDate(t.created_at as string)}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </main>
+      <SectionTabs tabs={TENANT_TABS} label="ניווט בדף" />
+    </div>
   );
 }

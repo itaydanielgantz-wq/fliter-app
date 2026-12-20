@@ -22,8 +22,20 @@ test("the seed user signs in with an email code and reaches /", async ({ page },
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(greetingFor(user.name))).toBeVisible();
   const menu = page.getByRole("navigation", { name: "תפריט ראשי" });
-  for (const item of ["בוקר", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]) {
+  // On the phone the four main screens are tabs and the other two are in "עוד"; every screen is one or two taps away.
+  const direct =
+    testInfo.project.name === "mobile"
+      ? ["בוקר", "דירות", "תקלות", "שאלה על חוזה"]
+      : ["בוקר", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"];
+  for (const item of direct) {
     await expect(menu.getByRole("link", { name: item, exact: true })).toBeVisible();
+  }
+  if (testInfo.project.name === "mobile") {
+    await menu.getByRole("button", { name: "עוד" }).click();
+    const sheet = page.getByRole("dialog", { name: "עוד" });
+    for (const item of ["ספקים", "חוזה חדש"]) {
+      await expect(sheet.getByRole("link", { name: item, exact: true })).toBeVisible();
+    }
   }
 });
 

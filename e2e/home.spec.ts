@@ -92,7 +92,10 @@ test("the morning screen shows today's faults and the bialik end120 reminder", a
     const approvals = section(page, "ממתינות לאישור בעל הדירה");
     if ((await approvals.getByRole("link").count()) === 0) await expect(approvals).toContainText("אין כרגע");
 
+    // On the phone the export sits in the "עוד" sheet of the tab bar.
+    if (isMobile) await page.getByRole("button", { name: "עוד" }).click();
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
+    if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
     // Desktop: sections side by side. Mobile: stacked, and no horizontal scroll at 375px.
     const a = await section(page, "תקלות חדשות").boundingBox();
