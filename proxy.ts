@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
 
-  if (!signedIn && !isPublic(pathname)) {
+  // The export is a download: signed-out callers get its own 401, not a redirect to the login page.
+  if (!signedIn && !isPublic(pathname) && pathname !== "/api/export") {
     const redirect = NextResponse.redirect(new URL("/login", request.url));
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     return redirect;
