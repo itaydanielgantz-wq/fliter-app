@@ -1,12 +1,21 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { MOCK_CONTRACT_FIELDS, MOCK_FAIL_MARKER, MOCK_NOT_LEASE_MARKER } from "./mock-data";
+import {
+  MOCK_CONTRACT_FIELDS,
+  MOCK_FAIL_MARKER,
+  MOCK_NOT_LEASE_MARKER,
+  MOCK_QA_ANSWER,
+  MOCK_QA_FAIL_MARKER,
+  MOCK_QA_QUOTE,
+} from "./mock-data";
 
 /**
  * The part of the Anthropic client the app uses. Tests pass their own object of this shape
  * (dependency injection), so unit tests mock the SDK, not the network.
  */
-export type AiClient = { beta: { messages: { parse: Anthropic["beta"]["messages"]["parse"] } } };
+export type AiClient = {
+  beta: { messages: { parse: Anthropic["beta"]["messages"]["parse"]; create: Anthropic["beta"]["messages"]["create"] } };
+};
 
 let client: AiClient | undefined;
 
@@ -59,4 +68,50 @@ const mockParse = async (params: unknown) => {
   return { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: JSON.stringify(fields) }], parsed_output: fields };
 };
 
-const mockAiClient = { beta: { messages: { parse: mockParse } } } as unknown as AiClient;
+// Contract Q&A (askContract), deterministic:
+//   - a question containing MOCK_QA_FAIL_MARKER: refusal -> null
+//   - a question about a parrot ("תוכי", Review Focus 3): NOT_FOUND
+//   - a question about the rent or the apartment ("שכר", "דירה"): MOCK_QA_ANSWER citing page 1 of the first document
+//   - anything else: NOT_FOUND
+function questionText(params: unknown): string {
+  const messages = (params as { messages?: { content?: unknown }[] }).messages ?? [];
+  const last = messages[messages.length - 1];
+  if (!last || !Array.isArray(last.content)) return "";
+  const texts = (last.content as { type?: string; text?: string }[]).filter((b) => b.type === "text");
+  return texts.map((b) => b.text ?? "").join(" ");
+}
+
+const mockCreate = async (params: unknown) => {
+  const question = questionText(params);
+  if (question.includes(MOCK_QA_FAIL_MARKER)) {
+    return { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: null }, content: [] };
+  }
+  const notFound = { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: "NOT_FOUND", citations: null }] };
+  if (question.includes("תוכי")) return notFound;
+  if (question.includes("שכר") || question.includes("דירה")) {
+    return {
+      stop_reason: "end_turn",
+      stop_details: null,
+      content: [
+        {
+          type: "text",
+          text: MOCK_QA_ANSWER,
+          citations: [
+            {
+              type: "page_location",
+              cited_text: MOCK_QA_QUOTE,
+              document_index: 0,
+              document_title: null,
+              start_page_number: 1,
+              end_page_number: 2,
+              file_id: null,
+            },
+          ],
+        },
+      ],
+    };
+  }
+  return notFound;
+};
+
+const mockAiClient = { beta: { messages: { parse: mockParse, create: mockCreate } } } as unknown as AiClient;

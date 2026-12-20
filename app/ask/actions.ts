@@ -1,0 +1,49 @@
+"use server";
+
+import { z } from "zod";
+import { askContract, type ContractAnswer, type ContractDoc } from "@/lib/ai/contract-qa";
+import { requireAppUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+const Input = z.object({ propertyId: z.uuid(), question: z.string().trim().min(2).max(500) });
+const DOC_TITLES = { contract: "חוזה", addendum: "נספח" } as const;
+
+export type AskState = { status: "answered"; result: ContractAnswer } | { status: "invalid"; message: string };
+
+/**
+ * Contract Q&A for one apartment: loads the PDFs of its active lease from the private bucket and asks Claude.
+ * RLS client as the signed-in user (only Tal and Li can read leases and the bucket).
+ * Photos of contracts (JPEG/PNG) are skipped: page citations only work on PDFs.
+ */
+export async function askAboutContract(propertyId: string, question: string): Promise<AskState> {
+  await requireAppUser();
+  const input = Input.safeParse({ propertyId, question });
+  if (!input.success) return { status: "invalid", message: "כתבו שאלה ובחרו דירה." };
+
+  const supabase = await createClient();
+  const { data: leases } = await supabase
+    .from("leases")
+    .select("id, lease_documents(id, kind, path, uploaded_at)")
+    .eq("property_id", input.data.propertyId)
+    .eq("status", "active")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const lease = leases?.[0];
+  if (!lease) return { status: "answered", result: { notFound: true } };
+
+  const rows = ((lease.lease_documents ?? []) as { id: string; kind: keyof typeof DOC_TITLES; path: string; uploaded_at: string }[])
+    .filter((d) => d.path.toLowerCase().endsWith(".pdf"))
+    .sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at) || a.id.localeCompare(b.id));
+  if (rows.length === 0) return { status: "answered", result: { notFound: true } };
+
+  const docs: ContractDoc[] = [];
+  for (const [i, row] of rows.entries()) {
+    const { data: blob } = await supabase.storage.from("private").download(row.path);
+    if (!blob) continue; // a missing file must not block answers from the other documents
+    docs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), docId: row.id, title: `${DOC_TITLES[row.kind] ?? "מסמך"} ${i + 1}` });
+  }
+  // Documents exist but none could be read: that is a failure, not "not in the contract".
+  if (docs.length === 0) return { status: "answered", result: null };
+
+  return { status: "answered", result: await askContract(docs, input.data.question) };
+}

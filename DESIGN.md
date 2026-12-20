@@ -92,6 +92,8 @@ Apartment status: `.status-occupied` (neutral, "מושכרת") and `.status-vaca
 Lease reminders: `.status-reminder` (orange, coming up) and `.status-reminder-overdue` (red, the option notice date passed: "עבר").
 Wrap several labels in `.status-row`.
 
+Contract Q&A citations: `<blockquote class="quote">` (gold bar on the inline-start side, muted fill) followed by "עמוד N".
+
 Card facts (label / value pairs): `<dl class="facts"><dt>…</dt><dd>…</dd></dl>`.
 Photo thumbnails: `<ul class="photo-grid"><li><a><img></a></li></ul>` (square tiles, wraps at 375px).
 

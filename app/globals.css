@@ -477,6 +477,17 @@ a {
   background: var(--status-new-bg);
 }
 
+/* ---------- Quote (contract Q&A: the cited text) ---------- */
+
+.quote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 4px solid var(--color-accent);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Desktop shell: menu on the right (inline-start in RTL) ---------- */
 
 .app-shell {

@@ -29,3 +29,9 @@ export const MOCK_CONTRACT_FIELDS: ContractFields = {
     { kind: "promissory", amount: 30000, notes: "ערב: דוד כץ" },
   ],
 };
+
+/** AI_MOCK=1 contract Q&A: a question containing this gets a refusal (askContract returns null). */
+export const MOCK_QA_FAIL_MARKER = "בדיקת-כשל";
+/** AI_MOCK=1 contract Q&A: the answer and the cited text for a rent / apartment question (page 1 of the first document). */
+export const MOCK_QA_ANSWER = "שכר הדירה הוא 5,200 ₪ לחודש.";
+export const MOCK_QA_QUOTE = "שכר הדירה החודשי יהיה 5,200 ₪, שישולם בכל 1 לחודש.";

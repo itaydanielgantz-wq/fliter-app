@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { AskContract } from "@/components/AskContract";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
@@ -300,6 +301,12 @@ export default async function PropertyCardPage({
             ) : (
               <p className="muted">אין מסמכים.</p>
             )}
+          </Section>
+        )}
+
+        {lease && (
+          <Section id="ask" title="שאלה על חוזה">
+            <AskContract propertyId={property.id as string} />
           </Section>
         )}
 
