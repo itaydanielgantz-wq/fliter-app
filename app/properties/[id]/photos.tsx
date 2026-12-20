@@ -37,6 +37,7 @@ export function PropertyPhotoUpload({ propertyId, kind: fixedKind }: { propertyI
   const inputRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<PhotoKind>(fixedKind ?? "handover");
   const [state, setState] = useState<State>({ status: "idle" });
+  const [picked, setPicked] = useState(0);
   const busy = state.status === "uploading";
 
   async function upload() {
@@ -70,6 +71,7 @@ export function PropertyPhotoUpload({ propertyId, kind: fixedKind }: { propertyI
       return setState(result);
     }
     if (inputRef.current) inputRef.current.value = "";
+    setPicked(0);
     setState({ status: "ok", count: result.count });
     router.refresh();
   }
@@ -92,19 +94,26 @@ export function PropertyPhotoUpload({ propertyId, kind: fixedKind }: { propertyI
         </div>
       )}
       <div className="field">
-        <label htmlFor={`${uid}-files`}>צילום או בחירת תמונות</label>
+        {/* The native file input shows the browser's own English words; a Hebrew label-button stands in for it.
+            No `capture`: the phone then offers both the camera and choosing several photos from the gallery. */}
         <input
           ref={inputRef}
           id={`${uid}-files`}
-          className="input"
+          className="visually-hidden file-pick-input"
           type="file"
           accept="image/*"
-          capture="environment"
           multiple
+          aria-label="צילום או בחירת תמונות"
           disabled={busy}
-          onChange={() => setState({ status: "idle" })}
+          onChange={(e) => {
+            setPicked(e.target.files?.length ?? 0);
+            setState({ status: "idle" });
+          }}
         />
-        <p className="field-hint">אפשר לצלם עכשיו או לבחור כמה תמונות מהגלריה.</p>
+        <label htmlFor={`${uid}-files`} className="btn btn-secondary file-pick">
+          צילום או בחירת תמונות
+        </label>
+        <p className="field-hint">{picked > 0 ? `נבחרו ${picked} תמונות` : "אפשר לצלם עכשיו או לבחור כמה תמונות מהגלריה."}</p>
       </div>
       <div className="btn-row">
         <button type="button" className="btn btn-primary" onClick={upload} disabled={busy}>

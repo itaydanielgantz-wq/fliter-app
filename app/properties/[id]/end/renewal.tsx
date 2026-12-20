@@ -52,6 +52,7 @@ export function RenewalForm({
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<"idle" | "uploading" | "reading">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [pickedName, setPickedName] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [values, setValues] = useState<Values>(toValues(null));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -118,6 +119,7 @@ export function RenewalForm({
       setError(null);
       setFieldErrors({});
       if (inputRef.current) inputRef.current.value = "";
+      setPickedName(null);
     });
   }
 
@@ -125,19 +127,32 @@ export function RenewalForm({
     return (
       <div className="stack">
         <div className="field">
-          <label htmlFor={`${uid}-file`}>קובץ הנספח או החוזה החדש</label>
+          <span className="label">קובץ הנספח או החוזה החדש</span>
+          {/* The native file input shows the browser's own English words; a Hebrew label-button stands in for it. */}
           <input
             ref={inputRef}
             id={`${uid}-file`}
-            className="input"
+            className="visually-hidden file-pick-input"
             type="file"
             accept="application/pdf,image/jpeg,image/png"
+            aria-label="קובץ הנספח או החוזה החדש"
             disabled={busy}
             aria-describedby={`${uid}-file-hint`}
-            onChange={() => setError(null)}
+            onChange={(e) => {
+              setPickedName(e.target.files?.[0]?.name ?? null);
+              setError(null);
+            }}
           />
+          <label htmlFor={`${uid}-file`} className="btn btn-secondary file-pick">
+            בחירת קובץ
+          </label>
           <p id={`${uid}-file-hint`} className="field-hint">
-            PDF, JPEG או PNG, עד 20 מגה.
+            {pickedName ? (
+              <>
+                נבחר: <bdi>{pickedName}</bdi>.{" "}
+              </>
+            ) : null}
+            <bdi dir="ltr">PDF, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה.
           </p>
         </div>
         {error && (

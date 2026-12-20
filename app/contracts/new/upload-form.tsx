@@ -126,20 +126,26 @@ export function UploadForm() {
       </h2>
       <form onSubmit={onSubmit} aria-labelledby="upload-title" noValidate>
         <div className="field">
-          <label htmlFor="contract-files">קובצי חוזה</label>
+          <span className="label">קובצי חוזה</span>
+          {/* The native file input shows the browser's own English words; a Hebrew label-button stands in for it. */}
           <input
             id="contract-files"
             name="files"
             type="file"
-            className="input"
+            className="visually-hidden file-pick-input"
             accept="application/pdf,image/jpeg,image/png"
             multiple
+            aria-label="קובצי חוזה"
             disabled={busy}
             aria-describedby="contract-files-hint"
             onChange={onPick}
           />
+          <label htmlFor="contract-files" className="btn btn-secondary file-pick">
+            בחירת קבצים
+          </label>
           <p id="contract-files-hint" className="field-hint">
-            PDF, JPEG או PNG, עד 20 מגה לקובץ. אפשר לבחור הרבה קבצים יחד.
+            {rows.length > 0 ? `נבחרו ${rows.length} קבצים. ` : ""}
+            <bdi dir="ltr">PDF, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה לקובץ. אפשר לבחור הרבה קבצים יחד.
           </p>
         </div>
 

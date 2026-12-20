@@ -176,7 +176,8 @@ test.describe("mobile (Tal)", () => {
 
       const input = photos.getByLabel("צילום או בחירת תמונות");
       await expect(input).toHaveAttribute("accept", "image/*");
-      await expect(input).toHaveAttribute("capture", "environment");
+      // No `capture`: it would force the camera and block choosing several photos from the gallery.
+      await expect(input).not.toHaveAttribute("capture");
       await photos.getByLabel("סוג התמונות").selectOption("handover");
       await input.setInputFiles(PHOTO);
       await photos.getByRole("button", { name: "העלאת התמונות" }).click();
