@@ -40,6 +40,9 @@ Never skip, disable or weaken a test to get green.
 | E2E tests (Playwright, projects `desktop` 1280×800 and `mobile` 375×812, system Chrome, dev server on port 3100) | `npx playwright test` (or `npm run test:e2e`); one file: `npx playwright test e2e/smoke.spec.ts` |
 | Type check | `npx tsc --noEmit` (or `npm run typecheck`) |
 | Local Supabase (Docker) | `npx supabase start`, `npx supabase db reset`, `npx supabase status -o env` |
+| DB / RLS tests (need local Supabase running and reset) | `npx supabase db reset && npx vitest run tests/db` |
 
 Environment variables: see `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` and `ANTHROPIC_API_KEY` are server-only.
+`tests/db/*` run against local Supabase: `npx vitest run` (the full unit suite) fails in `tests/db` when Supabase is not running. They read the URL and keys from `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, or else from `npx supabase status -o env`.
+Seed data (`supabase/seed.sql`) has fixed ids, users, passwords and tenant tokens; import them from `tests/fixtures/seed.ts`, never hard-code them.
 Tests never call the real Claude API: unit tests mock the client, e2e runs with `AI_MOCK=1`.

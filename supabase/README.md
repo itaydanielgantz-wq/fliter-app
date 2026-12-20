@@ -5,3 +5,12 @@ This directory holds the local configuration for your Supabase project, along wi
 Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
+
+## Fliter
+
+- `migrations/0001_core.sql`: tables, `is_app_user()`, row-level security (only users in `app_users`; anon gets nothing) and the private storage bucket `private`.
+- `seed.sql`: fake data, loaded by `npx supabase db reset`. Dates are relative to `current_date`. Its fixed ids, emails, passwords and tenant tokens are listed in `tests/fixtures/seed.ts`:
+  - Users: `tal@fliter.test` / `seed-password-tal` and `li@fliter.test` / `seed-password-li` (app users), `stranger@fliter.test` / `seed-password-stranger` (signed in, not an app user). Passwords are for tests; the app signs in with an email code.
+  - Apartments: דיזנגוף 120, תל אביב (in its bedek period), ביאליק 15, רמת גן (lease ends in exactly 100 days), הרצל 40, תל אביב (vacant).
+  - Tenant tokens: `seedtoken-dizengoff-active-0001`, `seedtoken-bialik-active-0002` (active), `seedtoken-dizengoff-ended-0003` (ended lease).
+  - Vendors יוסי (אינסטלציה), מוטי (חשמל), אבי (מזגנים). Exactly one ticket with status `new`.
