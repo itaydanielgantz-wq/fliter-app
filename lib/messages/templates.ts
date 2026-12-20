@@ -95,3 +95,8 @@ export function bedekContractorMessage({
     SIGNATURE,
   );
 }
+
+/** A short generic opener for the vendor book's "שלח הודעה". */
+export function vendorGreetingMessage({ vendorName }: { vendorName: string }): string {
+  return lines(`היי ${vendorName}, מה שלומך?`, "רצינו לבדוק איתך משהו לגבי אחת הדירות שלנו.", SIGNATURE);
+}

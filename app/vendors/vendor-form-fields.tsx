@@ -1,0 +1,38 @@
+import type { VendorFormValues } from "./actions";
+
+/** Name, phone and trades fields, shared by the add and edit forms. */
+export function VendorFormFields({ idPrefix, values }: { idPrefix: string; values?: Partial<VendorFormValues> }) {
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-name`}>שם</label>
+        <input id={`${idPrefix}-name`} name="name" className="input" required defaultValue={values?.name ?? ""} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-phone`}>טלפון</label>
+        <input
+          id={`${idPrefix}-phone`}
+          name="phone"
+          className="input ltr"
+          type="tel"
+          inputMode="tel"
+          dir="ltr"
+          defaultValue={values?.phone ?? ""}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-trades`}>תחומים</label>
+        <input
+          id={`${idPrefix}-trades`}
+          name="trades"
+          className="input"
+          aria-describedby={`${idPrefix}-trades-hint`}
+          defaultValue={values?.trades ?? ""}
+        />
+        <span id={`${idPrefix}-trades-hint`} className="field-hint">
+          מפרידים בפסיק, למשל: חשמל, מזגנים
+        </span>
+      </div>
+    </>
+  );
+}

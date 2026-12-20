@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bedekContractorMessage, ownerApprovalMessage, tenantArrivalMessage, vendorMessage } from "./templates";
+import { bedekContractorMessage, ownerApprovalMessage, tenantArrivalMessage, vendorGreetingMessage, vendorMessage } from "./templates";
 
 const SIGNATURE = "טל ולי";
 
@@ -66,6 +66,14 @@ describe("bedekContractorMessage", () => {
     expect(msg).toContain("בדק");
   });
   it("is signed טל ולי", () => {
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+});
+
+describe("vendorGreetingMessage", () => {
+  const msg = vendorGreetingMessage({ vendorName: "מוטי" });
+  it("greets the vendor by name and is signed טל ולי", () => {
+    expect(msg).toContain("מוטי");
     expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
   });
 });
