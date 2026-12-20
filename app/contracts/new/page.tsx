@@ -23,7 +23,8 @@ export default async function NewContractPage() {
       </header>
       <div className="stack">
         <p className="muted">
-          אפשר להעלות חוזה אחד או כמה חוזים יחד: קובץ PDF או צילום (JPEG או PNG). המערכת קוראת כל חוזה וממלאת טופס. שום
+          אפשר להעלות חוזה אחד או כמה חוזים יחד: קובץ <bdi dir="ltr">PDF</bdi> או צילום (<bdi dir="ltr">JPEG</bdi> או{" "}
+          <bdi dir="ltr">PNG</bdi>). המערכת קוראת כל חוזה וממלאת טופס. שום
           דבר לא נשמר עד שלוחצים &quot;אשר ושמור&quot;.
         </p>
         <UploadForm />
