@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { daysBetween, todayInIsrael } from "../lib/leases/reminders";
 import { SEED_LEASES, SEED_PROPERTIES, SEED_TICKETS, SEED_USERS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
-import { signInAs } from "./helpers/auth";
+import { greetingFor, signInAs } from "./helpers/auth";
 import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
 
 // The morning screen (Task 11), desktop and mobile, on the seed data (after `npx supabase db reset`).
@@ -30,8 +30,8 @@ test("the morning screen shows today's faults and the bialik end120 reminder", a
     const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "בוקר טוב", level: 1 })).toBeVisible();
-    await expect(page.getByText(`שלום ${SEED_USERS.li.name}`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "היום", level: 1 })).toBeVisible();
+    await expect(page.getByText(greetingFor(SEED_USERS.li.name))).toBeVisible();
 
     // Exactly one new fault in the seed: the leak on dizengoff.
     await expect(section(page, "תקלות חדשות").getByRole("link").first()).toBeVisible();
@@ -63,6 +63,28 @@ test("the morning screen shows today's faults and the bialik end120 reminder", a
     await expect(bialik.getByRole("link")).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.bialik.id}`);
     await expect(reminders.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.dizengoff.address })).toHaveCount(0);
 
+    // The KPI row: counts that include the seed rows (other specs add tickets in parallel, so "at least"),
+    // each linking to its list or to its section below.
+    const kpis = page.getByRole("navigation", { name: "מספרים להיום" });
+    const kpiCount = async (label: string) => {
+      const card = kpis.getByRole("link").filter({ hasText: label });
+      await expect(card).toHaveCount(1);
+      return Number(await card.locator(".kpi-value").innerText());
+    };
+    expect(await kpiCount("תקלות חדשות")).toBeGreaterThanOrEqual(1); // the seed leak
+    expect(await kpiCount("תקלות פתוחות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
+    expect(await kpiCount("נקבעו להיום")).toBeGreaterThanOrEqual(1); // the AC visit at 14:00
+    expect(await kpiCount("תזכורות")).toBeGreaterThanOrEqual(1); // bialik's end120 (under the lock)
+    expect(await kpiCount("ממתינות לבעל הדירה")).toBeGreaterThanOrEqual(0);
+    // The KPI counts match the sections below for the lists the seed controls.
+    expect(await kpiCount("תזכורות")).toBe(await section(page, "תזכורות").getByRole("listitem").count());
+    const kpiHref = (label: string) => kpis.getByRole("link").filter({ hasText: label });
+    await expect(kpiHref("תקלות חדשות")).toHaveAttribute("href", "/tickets?status=new");
+    await expect(kpiHref("תקלות פתוחות")).toHaveAttribute("href", "/tickets");
+    await expect(kpiHref("ממתינות לבעל הדירה")).toHaveAttribute("href", "#home-owner");
+    await expect(kpiHref("תזכורות")).toHaveAttribute("href", "#home-reminders");
+    await expect(kpiHref("נקבעו להיום")).toHaveAttribute("href", "#home-today");
+
     // Every section is there; one with nothing in it says so calmly.
     for (const name of ["תקלות חדשות", "תקלות פתוחות הכי הרבה זמן", "ממתינות לאישור בעל הדירה", "תזכורות", "נקבעו להיום"]) {
       await expect(section(page, name)).toBeVisible();
@@ -86,6 +108,32 @@ test("the morning screen shows today's faults and the bialik end120 reminder", a
     await leak.click();
     await expect(page).toHaveURL(new RegExp(`/tickets/${SEED_TICKETS.newLeak.id}$`));
   });
+});
+
+test("the new-faults KPI opens the list of new faults, with the seed leak in it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "מספרים להיום" }).getByRole("link").filter({ hasText: "תקלות חדשות" }).click();
+  await expect(page).toHaveURL(/\/tickets\?status=new$/);
+  await expect(page.getByRole("link", { name: "חדשה", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(`a[href="/tickets/${SEED_TICKETS.newLeak.id}"]`).first()).toBeVisible();
+});
+
+test("the cards rise in, and show at once when the user asks for reduced motion", async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "checked once, on desktop");
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL, reducedMotion });
+    const page = await context.newPage();
+    try {
+      await signInAs(page, "li");
+      await page.goto("/");
+      const card = page.getByRole("navigation", { name: "מספרים להיום" }).getByRole("link").first();
+      await expect(card).toBeVisible();
+      const anim = await card.evaluate((el) => getComputedStyle(el).animationName);
+      expect(anim).toBe(reducedMotion === "reduce" ? "none" : "fliter-reveal");
+    } finally {
+      await context.close();
+    }
+  }
 });
 
 test("the export answers 401 to a signed-out fetch and sends a signed-out page visit to /login", async ({ playwright, baseURL }) => {

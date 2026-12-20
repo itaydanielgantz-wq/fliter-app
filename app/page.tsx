@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { leaseReminders, reminderLabel, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
@@ -48,9 +48,26 @@ function apartment(p: Omit<PropertyRef, "owners"> | null): string {
   return `${p.address}${p.unit ? `, דירה ${p.unit}` : ""}, ${p.city}`;
 }
 
-function Section({ id, title, empty, children }: { id: string; title: string; empty: boolean; children: ReactNode }) {
+/** Entry-animation order (`.reveal`, DESIGN.md "Motion"). */
+function order(i: number): CSSProperties {
+  return { "--i": i } as CSSProperties;
+}
+
+function Section({
+  id,
+  title,
+  empty,
+  index,
+  children,
+}: {
+  id: string;
+  title: string;
+  empty: boolean;
+  index: number;
+  children: ReactNode;
+}) {
   return (
-    <section className="card stack" aria-labelledby={id}>
+    <section className="card stack reveal" style={order(index)} aria-labelledby={id}>
       <h3 id={id} className="card-title">
         {title}
       </h3>
@@ -67,11 +84,31 @@ function Section({ id, title, empty, children }: { id: string; title: string; em
   );
 }
 
+type Kpi = {
+  label: string;
+  count: number;
+  href: string;
+  linkText: string;
+  alert?: boolean;
+};
+
+function KpiCard({ kpi, index }: { kpi: Kpi; index: number }) {
+  return (
+    <Link className={`kpi reveal${kpi.alert ? " kpi-alert" : ""}`} style={order(index)} href={kpi.href}>
+      <span className="kpi-label">{kpi.label}</span>
+      <span className="kpi-value">{kpi.count}</span>
+      <span className="kpi-link">{kpi.linkText}</span>
+    </Link>
+  );
+}
+
 function TicketItem({ t, extra }: { t: TicketRow; extra?: ReactNode }) {
   return (
     <li className="stack" style={{ gap: "var(--space-1)" }}>
       <span className="status-row">
-        {isTicketStatus(t.status) && <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>}
+        {isTicketStatus(t.status) && (
+          <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
+        )}
         {extra}
       </span>
       <Link href={`/tickets/${t.id}`}>
@@ -122,35 +159,93 @@ export default async function HomePage() {
     .flatMap((l) => leaseReminders(l, today).map((r) => ({ lease: l, reminder: r })))
     .sort((a, b) => a.reminder.daysLeft - b.reminder.daysLeft);
 
+  const kpis: Kpi[] = [
+    {
+      label: "תקלות חדשות",
+      count: fresh.length,
+      href: "/tickets?status=new",
+      linkText: "לרשימה",
+      alert: fresh.length > 0,
+    },
+    {
+      label: "תקלות פתוחות",
+      count: open.length,
+      href: "/tickets",
+      linkText: "לרשימה",
+    },
+    {
+      label: "ממתינות לבעל הדירה",
+      count: awaitingOwner.length,
+      href: "#home-owner",
+      linkText: "לפירוט למטה",
+    },
+    {
+      label: "תזכורות",
+      count: reminders.length,
+      href: "#home-reminders",
+      linkText: "לפירוט למטה",
+    },
+    {
+      label: "נקבעו להיום",
+      count: scheduledToday.length,
+      href: "#home-today",
+      linkText: "לפירוט למטה",
+    },
+  ];
+  const todayLabel = new Intl.DateTimeFormat("he-IL", {
+    timeZone: "Asia/Jerusalem",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+  const firstSection = kpis.length;
+
   return (
     <AppShell current="/" user={user}>
       <header className="page-header">
-        <h1>בוקר טוב</h1>
-        <div className="btn-row">
-          <a className="btn btn-secondary" href="/api/export" download>
-            ייצוא כל הנתונים
-          </a>
+        <div>
+          <h1>היום</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            {todayLabel}
+          </p>
         </div>
       </header>
 
       <div className="stack">
-        <p style={{ margin: 0 }}>שלום {user.name}</p>
-        <h2 style={{ margin: 0 }}>היום</h2>
+        <nav className="kpi-row" aria-label="מספרים להיום">
+          {kpis.map((k, i) => (
+            <KpiCard key={k.label} kpi={k} index={i} />
+          ))}
+        </nav>
 
         <div className="grid-2">
-          <Section id="home-new" title="תקלות חדשות" empty={fresh.length === 0}>
+          <Section id="home-new" index={firstSection + 0} title="תקלות חדשות" empty={fresh.length === 0}>
             {fresh.map((t) => (
               <TicketItem key={t.id} t={t} />
             ))}
           </Section>
 
-          <Section id="home-longest" title="תקלות פתוחות הכי הרבה זמן" empty={longest.length === 0}>
+          <Section
+            id="home-longest"
+            index={firstSection + 1}
+            title="תקלות פתוחות הכי הרבה זמן"
+            empty={longest.length === 0}
+          >
             {longest.map((t) => (
-              <TicketItem key={t.id} t={t} extra={<span className="muted">פתוחה {daysOpen(t.created_at, now)} ימים</span>} />
+              <TicketItem
+                key={t.id}
+                t={t}
+                extra={<span className="muted">פתוחה {daysOpen(t.created_at, now)} ימים</span>}
+              />
             ))}
           </Section>
 
-          <Section id="home-owner" title="ממתינות לאישור בעל הדירה" empty={awaitingOwner.length === 0}>
+          <Section
+            id="home-owner"
+            index={firstSection + 2}
+            title="ממתינות לאישור בעל הדירה"
+            empty={awaitingOwner.length === 0}
+          >
             {awaitingOwner.map((t) => (
               <TicketItem
                 key={t.id}
@@ -164,7 +259,7 @@ export default async function HomePage() {
             ))}
           </Section>
 
-          <Section id="home-reminders" title="תזכורות" empty={reminders.length === 0}>
+          <Section id="home-reminders" index={firstSection + 3} title="תזכורות" empty={reminders.length === 0}>
             {reminders.map(({ lease, reminder }: { lease: LeaseRow; reminder: Reminder }) => {
               const p = one(lease.properties);
               return (
@@ -180,7 +275,7 @@ export default async function HomePage() {
             })}
           </Section>
 
-          <Section id="home-today" title="נקבעו להיום" empty={scheduledToday.length === 0}>
+          <Section id="home-today" index={firstSection + 4} title="נקבעו להיום" empty={scheduledToday.length === 0}>
             {scheduledToday.map((t) => (
               <TicketItem
                 key={t.id}

@@ -31,6 +31,9 @@ export default defineConfig({
     baseURL,
     channel: "chrome",
     locale: "he-IL",
+    // The entry animation (.reveal) moves cards for ~1s after load; tests that measure layout run with it off.
+    // e2e/home.spec.ts checks the animation itself in a context with motion on.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
   projects: [

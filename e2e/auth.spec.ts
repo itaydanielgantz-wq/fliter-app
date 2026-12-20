@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SEED_LEASES, SEED_USERS } from "../tests/fixtures/seed";
-import { signInAs, signInWithEmailCode } from "./helpers/auth";
+import { greetingFor, signInAs, signInWithEmailCode } from "./helpers/auth";
 
 test("signed out, / goes to /login", async ({ page }) => {
   await page.goto("/");
@@ -20,7 +20,7 @@ test("the seed user signs in with an email code and reaches /", async ({ page },
   const user = testInfo.project.name === "mobile" ? SEED_USERS.li : SEED_USERS.tal;
   await signInWithEmailCode(page, user.email);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText(`שלום ${user.name}`)).toBeVisible();
+  await expect(page.getByText(greetingFor(user.name))).toBeVisible();
   const menu = page.getByRole("navigation", { name: "תפריט ראשי" });
   for (const item of ["בוקר", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]) {
     await expect(menu.getByRole("link", { name: item, exact: true })).toBeVisible();
@@ -40,7 +40,7 @@ test("a signed-in user who is not allowed sees אין לך גישה and can sign
 test("the password helper signs an app user in (used by later tests)", async ({ page }) => {
   await signInAs(page, "li");
   await page.goto("/");
-  await expect(page.getByText(`שלום ${SEED_USERS.li.name}`)).toBeVisible();
+  await expect(page.getByText(greetingFor(SEED_USERS.li.name))).toBeVisible();
 });
 
 test("an email that is not Tal's or Li's gets a Hebrew error and no code is sent", async ({ page }) => {

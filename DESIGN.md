@@ -1,11 +1,13 @@
 # Fliter design rules
 
-> **PROVISIONAL.** `demo.html` (the look reference) has not arrived yet. These rules and `app/globals.css`
-> were written from the brand brief only (Fliter, gold accent `#C9A25E`, Heebo, calm neutral background,
-> high contrast for a technophobe user). When `demo.html` is copied into `docs/fliter/`, port its tokens
-> and components into `app/globals.css` and rewrite this file from it. Until then, this file is the rule.
+> Based on the reel reference in `docs/design-reference/` (light adaptation). The reel is dark frosted glass;
+> Fliter takes its structure and feel (floating menu panel with a filled active item, a top bar with greeting,
+> search and an action, a row of KPI cards, soft-bordered rounded cards, a staggered rise-in) and keeps its own
+> brand: light, high contrast, gold `#C9A25E`, Heebo. Nothing from the reel's brand, name or assets is used.
 
 The tokens live as CSS custom properties in `:root` of `app/globals.css`. Use the token, never a raw value.
+**Theme rule:** every color, border and shadow is a token, so a dark theme can be added later by overriding the
+tokens only (for example under `[data-theme="dark"]`), without touching a component. No dark theme is built yet.
 
 ## Principles
 
@@ -21,17 +23,21 @@ The tokens live as CSS custom properties in `:root` of `app/globals.css`. Use th
 |---|---|---|
 | `--color-accent` | `#C9A25E` | Fliter gold: primary button fill, focus ring, selected-menu bar, brand underline. Never body text. |
 | `--color-accent-strong` | `#7A5C26` | Gold for text and links (5.6:1 on bg). |
-| `--color-accent-soft` | `#F4EAD8` | Selected menu item background, highlights. |
-| `--color-on-accent` | `#1F1A12` | Text on a gold fill (7.3:1). |
-| `--color-bg` | `#F6F4EF` | Page background (calm warm neutral). |
-| `--color-surface` | `#FFFFFF` | Cards, tables, menu. |
+| `--color-accent-soft` | `#F4EAD8` | Selected chip background, highlights. |
+| `--color-accent-hover` | `#B98F48` | Gold fill on hover (dark text on it 5.8:1). |
+| `--color-on-accent` | `#1F1A12` | Text on a gold fill (7.3:1): primary buttons and the **active menu item**. |
+| `--color-bg` | `#F3F0E9` | Page background (soft warm neutral). |
+| `--color-surface` | `#FFFFFF` | Cards, tables, menu panel, search field. |
 | `--color-surface-muted` | `#EFECE5` | Table header, hover, disabled fills. |
-| `--color-border` | `#D9D4C9` | Card and table borders. |
-| `--color-border-strong` | `#A8A194` | Input and secondary-button borders. |
-| `--color-text` | `#1C1B19` | Main text (15.7:1 on bg). |
-| `--color-text-muted` | `#55514A` | Secondary text (7.2:1 on bg). |
+| `--color-row-hover` | `#FAF8F3` | Table row hover. |
+| `--color-border-soft` | `#E6E1D6` | The subtle 1px line around cards, KPI cards, tables and the menu panel (decorative). |
+| `--color-border` | `#D9D4C9` | Dividers inside cards and tables. |
+| `--color-border-strong` | `#8A8377` | Input and secondary-button borders (3.7:1 on white). |
+| `--color-text` | `#1C1B19` | Main text (17.2:1 on white, 15.1:1 on bg). |
+| `--color-text-muted` | `#55514A` | Secondary text (7.9:1 on white, 6.9:1 on bg). |
 | `--color-danger` | `#B3261E` | Errors, destructive buttons. |
 | `--color-success` | `#1E6B33` | Success text. |
+| `--color-whatsapp` / `--color-on-whatsapp` | `#1F7A45` / `#FFFFFF` | The WhatsApp button (5.4:1). |
 
 All text/background pairs meet WCAG AA (4.5:1) and most meet AAA (7:1).
 
@@ -54,8 +60,11 @@ Weights: 400 regular, 500 medium (menu), 700 bold (headings, buttons, labels). L
 ## Spacing and shape
 
 4px base: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 24, `--space-6` 32, `--space-7` 48.
-Radii: `--radius-sm` 6, `--radius-md` 10 (buttons, inputs), `--radius-lg` 14 (cards, tables), `--radius-pill` (status labels).
-Controls: `--control-height` 48px for buttons and inputs. Card shadow: `--shadow-card`. Focus: `--focus-ring` (gold, 3px).
+Radii: `--radius-sm` 6, `--radius-md` 10 (buttons, inputs, menu items), `--radius-lg` 16 (cards, tables, KPI cards),
+`--radius-xl` 20 (the menu panel), `--radius-pill` (chips, status labels, the search field).
+Controls: `--control-height` 48px for buttons and inputs. Cards: white, `1px solid var(--color-border-soft)`,
+soft shadow `--shadow-card` (hover on a link card: `--shadow-raised`), 24px padding, 16px gaps between cards.
+Focus: `--focus-ring` (gold, 3px).
 
 ## Components (classes in `app/globals.css`)
 
@@ -74,6 +83,12 @@ Controls: `--control-height` 48px for buttons and inputs. Card shadow: `--shadow
   For a choice in a form, use `<label class="chip chip-choice"><input type="radio">…</label>` (the checked one gets the same
   gold tint). Used for the tenant link's fault category. A file picker hides the native input (`.visually-hidden`) and shows
   a `<label class="btn btn-secondary file-pick">` with Hebrew words instead.
+- **KPI card:** `<nav class="kpi-row" aria-label="…">` with `<a class="kpi reveal" style="--i:N">` cards, each holding
+  `.kpi-label` (Hebrew, bold, two lines reserved), `.kpi-value` (44px bold number, `--color-text`, 17.2:1 on white) and
+  `.kpi-link` (gold text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
+  the number in the "new" red (7.5:1 on white) with a red top bar and border. The row fits 5 cards at 1280px and is
+  2 per row under 768px.
+- **Search results:** `.card` groups with a `<ul class="result-list">`; trade links use `.chip.chip-sm`.
 - **Helpers:** `.muted`, `.ltr`, `.visually-hidden`, `.stack`, `.grid-2`, `.page-header`.
 
 ## Status labels
@@ -108,24 +123,46 @@ Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legen
 
 ```html
 <div class="app-shell">
-  <nav class="app-menu">            <!-- first grid column = the RIGHT side in RTL -->
+  <nav class="app-menu" aria-label="תפריט ראשי">   <!-- first grid column = the RIGHT side in RTL -->
     <p class="brand-mark">פליטר</p>
-    <a class="menu-link" href="/" aria-current="page">בוקר טוב</a>
+    <a class="menu-link" href="/" aria-current="page">בוקר</a>
     …
+    <form class="menu-footer">…יציאה</form>
   </nav>
-  <main class="app-main">
-    <header class="page-header"><h1>…</h1><div class="btn-row">…</div></header>
-    …
-  </main>
+  <div class="app-body">
+    <header class="topbar">…</header>
+    <main class="app-main">
+      <header class="page-header"><h1>…</h1><div class="btn-row">…</div></header>
+      …
+    </main>
+  </div>
 </div>
 ```
 
-The menu is a 248px white column on the right, sticky, full height, with a border on its inner (left) edge.
-The current page's link has `aria-current="page"`: gold-tint background and a gold bar on its right edge.
-Content is capped at 1200px with 32px padding. Li's screens use tables and lists, not dashboards.
+The menu is a 248px floating white panel on the right (16px from the window edges, `--radius-xl`, soft border and
+shadow), sticky, full height. Links are plain with a muted hover; the current page's link has `aria-current="page"`
+and is **filled gold** (`--color-accent`) with dark bold text (`--color-on-accent`, 7.3:1). The user's name and
+"יציאה" sit at the bottom. Content is capped at 1200px with 32px side padding. Li's screens use tables and lists;
+the morning screen adds one row of KPI cards on top.
+
+**Top bar** (`.topbar`, on every staff page, rendered by `AppShell`): on the start (right) side the greeting
+`.topbar-greeting` "בוקר טוב, <name>" (05:00-11:59 Israel time), "צהריים טובים" (12:00-16:59) or "ערב טוב" (otherwise);
+on the end (left) side `.topbar-actions`: the search form (`role="search"`, a pill `.input` "חיפוש דירה, דייר או ספק"
+and a "חיפוש" button, GET to `/search?q=`) and the shell's action, "ייצוא כל הנתונים" (secondary, so each page's own
+gold primary button stays the one main action). The page title is below it, in the page header.
 
 **Mobile (Tal, under 768px; must work at 375px):** the shell stacks. The menu becomes a wrapping row at the top
-(brand on the right, links after it), content padding drops to 16px, `.grid-2` becomes one column, page-header actions
-stack, buttons in a `.btn-row` go full width, and `.table-stack` tables become one card per row.
+(brand on the right, links after it, the active one still filled gold), then the top bar stacks: greeting, the search
+row (field and button), then the export button full width. Content padding drops to 16px, `.grid-2` becomes one column,
+KPI cards go 2 per row, page-header actions stack, buttons in a `.btn-row` go full width, and `.table-stack` tables
+become one card per row.
+
+## Motion
+
+Cards enter in reading order with a short rise: `.reveal` on a card plus `style="--i:N"` (0, 1, 2… in reading order).
+Opacity 0→1, `translateY(26px)`→0, `scale(.985)`→1, 0.8s, expo-out (`--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)`),
+each card delayed `--i × 60ms` (`--reveal-stagger`). CSS only, no animation library. Only on page load: nothing moves
+while Li works. Under `prefers-reduced-motion: reduce` there is no animation and cards show at once. Use it on the
+main cards of a page (KPI cards, section cards, result groups), not on rows, buttons or form fields.
 
 **Standalone pages** (login, tenant link): `.auth-page` centers one `.auth-card` (max 420px).

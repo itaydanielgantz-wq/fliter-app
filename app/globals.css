@@ -1,28 +1,37 @@
 /*
  * Fliter design tokens and base components.
- * PROVISIONAL until demo.html is ported (see DESIGN.md).
+ * Based on the reel reference in docs/design-reference/ (light adaptation); see DESIGN.md.
  * RTL first: use logical properties (inline-start / inline-end), never left/right.
+ * Theme: every color, shadow and border lives in a token below. A dark theme later overrides
+ * these tokens only (for example under [data-theme="dark"]); components never use raw colors.
  */
 
 :root {
+  color-scheme: light;
+
   /* Brand */
   --color-accent: #c9a25e; /* Fliter gold: fills, borders, focus, never body text */
   --color-accent-strong: #7a5c26; /* gold dark enough for text/links (5.6:1 on bg, 6.2:1 on white) */
-  --color-accent-soft: #f4ead8; /* gold tint: selected menu item, highlights */
+  --color-accent-soft: #f4ead8; /* gold tint: selected chip, highlights */
+  --color-accent-hover: #b98f48; /* gold fill on hover (on-accent text 5.8:1) */
   --color-on-accent: #1f1a12; /* text on a gold fill (7.3:1) */
 
   /* Neutrals (calm, warm) */
-  --color-bg: #f6f4ef; /* page background */
-  --color-surface: #ffffff; /* cards, tables, menu */
-  --color-surface-muted: #efece5; /* table header, zebra rows, disabled fills */
-  --color-border: #d9d4c9;
-  --color-border-strong: #a8a194;
-  --color-text: #1c1b19; /* main text (15.7:1 on bg) */
-  --color-text-muted: #55514a; /* secondary text (7.2:1 on bg) */
+  --color-bg: #f3f0e9; /* page background: soft warm neutral */
+  --color-surface: #ffffff; /* cards, tables, menu panel, search field */
+  --color-surface-muted: #efece5; /* table header, hover, disabled fills */
+  --color-row-hover: #faf8f3; /* table row hover */
+  --color-border-soft: #e6e1d6; /* the 1px line around cards and panels (decorative) */
+  --color-border: #d9d4c9; /* dividers inside cards and tables */
+  --color-border-strong: #8a8377; /* inputs and secondary buttons (3.7:1 on white, non-text) */
+  --color-text: #1c1b19; /* main text (17.2:1 on white, 15.1:1 on bg) */
+  --color-text-muted: #55514a; /* secondary text (7.9:1 on white, 6.9:1 on bg) */
 
   /* Feedback */
   --color-danger: #b3261e;
   --color-success: #1e6b33;
+  --color-whatsapp: #1f7a45;
+  --color-on-whatsapp: #ffffff; /* 5.4:1 */
 
   /* Status labels: text / background / border */
   --status-new-fg: #a3231a; /* red = new */
@@ -64,13 +73,22 @@
   /* Shape and depth */
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.06), 0 2px 8px rgb(28 27 25 / 0.05);
+  --radius-lg: 16px; /* cards, tables, KPI cards */
+  --radius-xl: 20px; /* the menu panel */
+  --radius-pill: 999px; /* chips, status labels, search field */
+  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.04), 0 6px 20px rgb(28 27 25 / 0.05);
+  --shadow-raised: 0 2px 4px rgb(28 27 25 / 0.06), 0 12px 28px rgb(28 27 25 / 0.09);
   --focus-ring: 0 0 0 3px rgb(201 162 94 / 0.55);
+
+  /* Motion (see DESIGN.md "Motion"): cards rise in, in reading order */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --reveal-duration: 0.8s;
+  --reveal-stagger: 60ms;
+  --reveal-distance: 26px;
 
   /* Layout */
   --menu-width: 248px;
+  --shell-gap: 16px; /* space around the floating menu panel */
   --content-max: 1200px;
   --control-height: 48px; /* buttons and inputs: big, easy targets */
   --breakpoint-mobile: 768px; /* reference only; media queries use the literal */
@@ -175,7 +193,7 @@ a {
   color: var(--color-on-accent);
 }
 .btn-primary:hover {
-  background: #b98f48;
+  background: var(--color-accent-hover);
 }
 
 .btn-secondary {
@@ -194,8 +212,8 @@ a {
 }
 
 .btn-whatsapp {
-  background: #1f7a45;
-  color: #ffffff;
+  background: var(--color-whatsapp);
+  color: var(--color-on-whatsapp);
 }
 
 .btn:disabled,
@@ -216,7 +234,7 @@ a {
 
 .card {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   padding: var(--space-5);
@@ -233,8 +251,9 @@ a {
 .table-wrap {
   overflow-x: auto;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .table {
@@ -259,7 +278,7 @@ a {
   border-block-end: none;
 }
 .table tbody tr:hover {
-  background: #faf8f3;
+  background: var(--color-row-hover);
 }
 
 /* ---------- Form fields ---------- */
@@ -489,24 +508,30 @@ a {
   overflow-wrap: anywhere;
 }
 
-/* ---------- Desktop shell: menu on the right (inline-start in RTL) ---------- */
+/* ---------- Desktop shell: a floating menu panel on the right (inline-start in RTL) ---------- */
 
 .app-shell {
   display: grid;
-  grid-template-columns: var(--menu-width) 1fr;
+  grid-template-columns: var(--menu-width) minmax(0, 1fr);
+  gap: var(--shell-gap);
   min-height: 100vh;
+  padding: var(--shell-gap);
+  padding-inline-end: 0;
 }
 
 .app-menu {
   position: sticky;
-  inset-block-start: 0;
-  height: 100vh;
+  inset-block-start: var(--shell-gap);
+  height: calc(100vh - 2 * var(--shell-gap));
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-5) var(--space-3);
   background: var(--color-surface);
-  border-inline-end: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  overflow-y: auto;
 }
 
 .brand-mark {
@@ -517,6 +542,9 @@ a {
   border-block-end: 3px solid var(--color-accent);
   padding-block-end: var(--space-2);
   width: fit-content;
+}
+.app-menu .brand-mark {
+  margin-inline: var(--space-3);
 }
 
 .menu-link {
@@ -532,14 +560,65 @@ a {
 .menu-link:hover {
   background: var(--color-surface-muted);
 }
+/* The current page: filled gold, dark text (7.3:1). */
 .menu-link[aria-current="page"] {
-  background: var(--color-accent-soft);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: var(--weight-bold);
-  box-shadow: inset -4px 0 0 var(--color-accent); /* bar on the right edge in RTL */
+}
+.menu-link[aria-current="page"]:hover {
+  background: var(--color-accent-hover);
+}
+
+.menu-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: auto;
+  padding: var(--space-4) var(--space-3) 0;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.app-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Top bar: greeting on the start side, search and the shell action on the end side ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  max-width: var(--content-max);
+  width: 100%;
+  padding: var(--space-3) var(--space-6) 0;
+}
+.topbar-greeting {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.topbar-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.topbar-search .input {
+  width: 320px;
+  border-radius: var(--radius-pill);
+  padding-inline: var(--space-5);
 }
 
 .app-main {
-  padding: var(--space-6);
+  padding: var(--space-5) var(--space-6) var(--space-6);
   max-width: var(--content-max);
   width: 100%;
 }
@@ -586,6 +665,9 @@ a {
 @media (max-width: 767px) {
   .app-shell {
     grid-template-columns: 1fr;
+    align-content: start; /* short pages: rows keep their height instead of stretching to 100vh */
+    gap: 0;
+    padding: 0;
   }
 
   .app-menu {
@@ -596,8 +678,11 @@ a {
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
-    border-inline-end: none;
-    border-block-end: 1px solid var(--color-border);
+    border: none;
+    border-block-end: 1px solid var(--color-border-soft);
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
   }
   .app-menu .brand-mark {
     margin: 0;
@@ -608,8 +693,31 @@ a {
     min-height: 44px;
     padding: 0 var(--space-3);
   }
-  .menu-link[aria-current="page"] {
-    box-shadow: inset 0 -3px 0 var(--color-accent);
+  .menu-footer {
+    flex-direction: row;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) 0;
+  }
+  .topbar-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .topbar-search .input {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .topbar-search .btn {
+    flex: none;
   }
 
   .app-main {
@@ -750,4 +858,118 @@ a {
 }
 .file-pick-input:focus-visible + .file-pick {
   box-shadow: var(--focus-ring);
+}
+
+/* ---------- KPI cards (the morning screen's row of counts; each card is a link to its list) ---------- */
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-4);
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 148px;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.kpi:hover {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-raised);
+}
+.kpi-label {
+  min-height: calc(2em * var(--leading-tight)); /* two lines, so every number sits on one line */
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+.kpi-value {
+  font-size: 2.75rem; /* 44px: read from across the desk */
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  color: var(--color-text); /* 17.2:1 on white */
+}
+/* New faults waiting: the number in the "new" red (7.5:1 on white), a red border and a red bar on top. */
+.kpi-alert {
+  border-color: var(--status-new-border);
+  box-shadow: inset 0 4px 0 var(--status-new-fg), var(--shadow-card);
+}
+.kpi-alert:hover {
+  border-color: var(--status-new-fg);
+  box-shadow: inset 0 4px 0 var(--status-new-fg), var(--shadow-raised);
+}
+.kpi-alert .kpi-value {
+  color: var(--status-new-fg);
+}
+.kpi-link {
+  margin-block-start: auto;
+  font-size: var(--text-sm);
+  color: var(--color-accent-strong); /* 6.2:1 on white */
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  .kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .kpi {
+    min-height: 0;
+    padding: var(--space-4);
+  }
+}
+
+/* ---------- Search results ---------- */
+
+.result-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.result-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+}
+.result-list li:last-child {
+  border-block-end: none;
+}
+.chip-sm {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Motion: cards rise in, in reading order (set --i on each: 0, 1, 2...) ---------- */
+
+.reveal {
+  animation: fliter-reveal var(--reveal-duration) var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * var(--reveal-stagger));
+}
+
+@keyframes fliter-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-distance)) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
 }

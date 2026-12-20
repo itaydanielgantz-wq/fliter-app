@@ -92,3 +92,8 @@ export async function signInWithEmailCode(page: Page, email: string): Promise<vo
   await codeField.fill(code);
   await page.getByRole("button", { name: "כניסה" }).click();
 }
+
+/** The top bar's greeting for a signed-in app user ("בוקר טוב, לי" etc., by the hour in Israel). */
+export function greetingFor(name: string): RegExp {
+  return new RegExp(`^(בוקר טוב|צהריים טובים|ערב טוב), ${name}$`);
+}
