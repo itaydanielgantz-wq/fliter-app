@@ -80,7 +80,7 @@ export default async function PropertyCardPage({
 }) {
   const user = await requireAppUser();
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, renewed, ended } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   // RLS client (signed-in app user) for everything, including signed URLs from the private bucket.
@@ -139,6 +139,11 @@ export default async function PropertyCardPage({
           {property.unit ? `, דירה ${property.unit as string}` : ""}
         </h1>
         <div className="btn-row">
+          {lease && (
+            <Link className="btn btn-secondary" href={`/properties/${property.id as string}/end`}>
+              סיום חוזה / חידוש
+            </Link>
+          )}
           <Link className="btn btn-secondary" href="/properties">
             חזרה לדירות
           </Link>
@@ -149,6 +154,16 @@ export default async function PropertyCardPage({
         {saved === "1" && (
           <p className="notice" role="status">
             החוזה נשמר. הדירה, החוזה, הדיירים והבטוחות נוספו.
+          </p>
+        )}
+        {renewed === "1" && (
+          <p className="notice" role="status">
+            החוזה חודש. התאריכים ושכר הדירה עודכנו, והנספח נוסף למסמכים.
+          </p>
+        )}
+        {ended === "1" && (
+          <p className="notice" role="status">
+            החוזה הסתיים. הדירה מסומנת פנויה, והקישור לדייר כבר לא פעיל.
           </p>
         )}
 

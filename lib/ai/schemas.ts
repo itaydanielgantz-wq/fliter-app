@@ -72,7 +72,7 @@ const optionalText = (max: number) =>
     .optional()
     .transform((v) => v ?? null);
 
-const optionalDate = z
+export const optionalDate = z
   .string()
   .trim()
   .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)), "תאריך לא תקין")
@@ -81,7 +81,7 @@ const optionalDate = z
   .optional()
   .transform((v) => v ?? null);
 
-const optionalNumber = (opts: { int?: boolean }) =>
+export const optionalNumber = (opts: { int?: boolean }) =>
   z
     .union([z.number(), z.string().trim()])
     .nullable()

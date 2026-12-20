@@ -4,6 +4,7 @@ import { SEED_LEASES, SEED_OWNERS, SEED_PROPERTIES, SEED_TENANTS, PRIVATE_BUCKET
 import { serviceClient } from "../tests/db/env";
 import { daysBetween, todayInIsrael } from "../lib/leases/reminders";
 import { signInAs } from "./helpers/auth";
+import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
 
 const PHOTO = path.join(__dirname, "fixtures", "photo.jpg");
 
@@ -16,68 +17,70 @@ test.beforeEach(async ({ page }) => {
 test.describe("desktop (Li)", () => {
   test.skip(({ isMobile }) => isMobile, "Li's apartment list and card are tested at desktop size");
 
-  test("the list shows the seed apartments and the status filter works", async ({ page }) => {
-    await page.goto("/properties");
-    await expect(page.getByRole("heading", { name: "דירות", level: 1 })).toBeVisible();
-    for (const p of Object.values(SEED_PROPERTIES)) await expect(tableRow(page, p.address)).toBeVisible();
-    await expect(tableRow(page, SEED_PROPERTIES.herzl.address).getByText("פנויה")).toBeVisible();
-    await expect(tableRow(page, SEED_PROPERTIES.bialik.address).getByText("מושכרת")).toBeVisible();
-    await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toContainText(SEED_TENANTS.roni.name);
-    await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toContainText("החוזה מסתיים בעוד");
+  test("the list shows the seed apartments and the status filter works", async ({ page }) =>
+    withLock(BIALIK_LEASE_LOCK, async () => {
+      await page.goto("/properties");
+      await expect(page.getByRole("heading", { name: "דירות", level: 1 })).toBeVisible();
+      for (const p of Object.values(SEED_PROPERTIES)) await expect(tableRow(page, p.address)).toBeVisible();
+      await expect(tableRow(page, SEED_PROPERTIES.herzl.address).getByText("פנויה")).toBeVisible();
+      await expect(tableRow(page, SEED_PROPERTIES.bialik.address).getByText("מושכרת")).toBeVisible();
+      await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toContainText(SEED_TENANTS.roni.name);
+      await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toContainText("החוזה מסתיים בעוד");
 
-    const filters = page.getByRole("navigation", { name: "סינון דירות" });
-    await filters.getByRole("link", { name: "פנויה", exact: true }).click();
-    await expect(page).toHaveURL(/status=vacant/);
-    await expect(tableRow(page, SEED_PROPERTIES.herzl.address)).toBeVisible();
-    await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toHaveCount(0);
-    await expect(tableRow(page, SEED_PROPERTIES.dizengoff.address)).toHaveCount(0);
+      const filters = page.getByRole("navigation", { name: "סינון דירות" });
+      await filters.getByRole("link", { name: "פנויה", exact: true }).click();
+      await expect(page).toHaveURL(/status=vacant/);
+      await expect(tableRow(page, SEED_PROPERTIES.herzl.address)).toBeVisible();
+      await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toHaveCount(0);
+      await expect(tableRow(page, SEED_PROPERTIES.dizengoff.address)).toHaveCount(0);
 
-    // Filters combine: פנויה + עם תזכורת shows nothing from the seed.
-    await filters.getByRole("link", { name: "עם תזכורת", exact: true }).click();
-    await expect(page).toHaveURL(/status=vacant&reminders=1/);
-    await expect(tableRow(page, SEED_PROPERTIES.herzl.address)).toHaveCount(0);
-    await filters.getByRole("link", { name: "הכל", exact: true }).click();
-    await expect(page).toHaveURL(/\/properties\?reminders=1$/);
-    await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toBeVisible();
-    await expect(tableRow(page, SEED_PROPERTIES.dizengoff.address)).toHaveCount(0);
-    await expect(tableRow(page, SEED_PROPERTIES.herzl.address)).toHaveCount(0);
+      // Filters combine: פנויה + עם תזכורת shows nothing from the seed.
+      await filters.getByRole("link", { name: "עם תזכורת", exact: true }).click();
+      await expect(page).toHaveURL(/status=vacant&reminders=1/);
+      await expect(tableRow(page, SEED_PROPERTIES.herzl.address)).toHaveCount(0);
+      await filters.getByRole("link", { name: "הכל", exact: true }).click();
+      await expect(page).toHaveURL(/\/properties\?reminders=1$/);
+      await expect(tableRow(page, SEED_PROPERTIES.bialik.address)).toBeVisible();
+      await expect(tableRow(page, SEED_PROPERTIES.dizengoff.address)).toHaveCount(0);
+      await expect(tableRow(page, SEED_PROPERTIES.herzl.address)).toHaveCount(0);
 
-    await tableRow(page, SEED_PROPERTIES.bialik.address).getByRole("link", { name: SEED_PROPERTIES.bialik.address }).click();
-    await expect(page).toHaveURL(new RegExp(`/properties/${SEED_PROPERTIES.bialik.id}$`));
-  });
+      await tableRow(page, SEED_PROPERTIES.bialik.address).getByRole("link", { name: SEED_PROPERTIES.bialik.address }).click();
+      await expect(page).toHaveURL(new RegExp(`/properties/${SEED_PROPERTIES.bialik.id}$`));
+    }));
 
-  test("the bialik card: owner, tenant, lease, end120 reminder, guarantees, fault history", async ({ page }) => {
-    const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
-    const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
+  test("the bialik card: owner, tenant, lease, end120 reminder, guarantees, fault history", async ({ page }) =>
+    withLock(BIALIK_LEASE_LOCK, async () => {
+      const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
+      const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
 
-    await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(SEED_PROPERTIES.bialik.address);
+      await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(SEED_PROPERTIES.bialik.address);
 
-    const reminders = page.getByRole("region", { name: "תזכורות" });
-    await expect(reminders).toContainText(`החוזה מסתיים בעוד ${daysLeft} ימים`);
-    await expect(reminders.getByText(/החוזה מסתיים/)).toHaveCount(1);
-    await expect(reminders).not.toContainText("אופציה");
+      const reminders = page.getByRole("region", { name: "תזכורות" });
+      await expect(reminders).toContainText(`החוזה מסתיים בעוד ${daysLeft} ימים`);
+      await expect(reminders.getByText(/החוזה מסתיים/)).toHaveCount(1);
+      await expect(reminders).not.toContainText("אופציה");
 
-    const owner = page.getByRole("region", { name: "בעל הדירה" });
-    await expect(owner).toContainText(SEED_OWNERS.levi.name);
-    await expect(owner).toContainText(SEED_OWNERS.levi.phone);
-    await expect(owner).toContainText("500");
+      const owner = page.getByRole("region", { name: "בעל הדירה" });
+      await expect(owner).toContainText(SEED_OWNERS.levi.name);
+      await expect(owner).toContainText(SEED_OWNERS.levi.phone);
+      await expect(owner).toContainText("500");
 
-    await expect(page.getByRole("region", { name: "דיירים" })).toContainText(SEED_TENANTS.roni.name);
-    const leaseCard = page.getByRole("region", { name: "החוזה" });
-    await expect(leaseCard).toContainText("5,800");
+      await expect(page.getByRole("region", { name: "דיירים" })).toContainText(SEED_TENANTS.roni.name);
+      const leaseCard = page.getByRole("region", { name: "החוזה" });
+      await expect(leaseCard).toContainText("5,800");
 
-    const guarantees = page.getByRole("region", { name: "בטוחות" });
-    await expect(guarantees).toContainText("ערבות בנקאית");
-    await expect(guarantees).toContainText("17,400");
+      const guarantees = page.getByRole("region", { name: "בטוחות" });
+      await expect(guarantees).toContainText("ערבות בנקאית");
+      await expect(guarantees).toContainText("17,400");
 
-    const faults = page.getByRole("region", { name: "היסטוריית תקלות" });
-    await expect(faults.getByRole("row").filter({ hasText: "שקע בסלון לא עובד" }).getByText("אצל ספק")).toBeVisible();
-    await expect(faults.getByRole("row").filter({ hasText: "המזגן בחדר השינה מטפטף" }).getByText("נקבע מועד")).toBeVisible();
-    await expect(faults.getByRole("link", { name: "פתח תקלה" }).first()).toHaveAttribute("href", /^\/tickets\//);
+      const faults = page.getByRole("region", { name: "היסטוריית תקלות" });
+      await expect(faults.getByRole("row").filter({ hasText: "שקע בסלון לא עובד" }).getByText("אצל ספק")).toBeVisible();
+      await expect(faults.getByRole("row").filter({ hasText: "המזגן בחדר השינה מטפטף" }).getByText("נקבע מועד")).toBeVisible();
+      await expect(faults.getByRole("link", { name: "פתח תקלה" }).first()).toHaveAttribute("href", /^\/tickets\//);
 
-    await expect(page.getByText(/תקופת בדק/)).toHaveCount(0);
-  });
+      await expect(page.getByText(/תקופת בדק/)).toHaveCount(0);
+    }));
 
   test("the dizengoff card shows the bedek notice", async ({ page }) => {
     await page.goto(`/properties/${SEED_PROPERTIES.dizengoff.id}`);
@@ -95,62 +98,64 @@ test.describe("desktop (Li)", () => {
     await expect(page.getByText("אין חוזה פעיל לדירה הזו.")).toBeVisible();
   });
 
-  test("צור קישור חדש replaces the tenant link (after a confirmation)", async ({ page }) => {
-    const leaseId = SEED_LEASES.bialikActive.id;
-    const seedToken = SEED_LEASES.bialikActive.token;
-    try {
-      await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
-      const card = page.getByRole("region", { name: "קישור לדייר" });
-      const link = card.getByTestId("tenant-link");
-      await expect(link).toContainText(`/t/${seedToken}`);
-      await expect(card.getByRole("button", { name: "העתק קישור" })).toBeVisible();
+  test("צור קישור חדש replaces the tenant link (after a confirmation)", async ({ page }) =>
+    withLock(BIALIK_LEASE_LOCK, async () => {
+      const leaseId = SEED_LEASES.bialikActive.id;
+      const seedToken = SEED_LEASES.bialikActive.token;
+      try {
+        await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
+        const card = page.getByRole("region", { name: "קישור לדייר" });
+        const link = card.getByTestId("tenant-link");
+        await expect(link).toContainText(`/t/${seedToken}`);
+        await expect(card.getByRole("button", { name: "העתק קישור" })).toBeVisible();
 
-      await card.getByRole("button", { name: "צור קישור חדש" }).click();
-      await expect(card).toContainText("הקישור הישן יפסיק לעבוד");
-      await card.getByRole("button", { name: "ביטול" }).click();
-      await expect(link).toContainText(`/t/${seedToken}`);
+        await card.getByRole("button", { name: "צור קישור חדש" }).click();
+        await expect(card).toContainText("הקישור הישן יפסיק לעבוד");
+        await card.getByRole("button", { name: "ביטול" }).click();
+        await expect(link).toContainText(`/t/${seedToken}`);
 
-      await card.getByRole("button", { name: "צור קישור חדש" }).click();
-      await card.getByRole("button", { name: "כן, צור קישור חדש" }).click();
-      await expect(card).toContainText("נוצר קישור חדש");
-      await expect(link).not.toContainText(seedToken);
+        await card.getByRole("button", { name: "צור קישור חדש" }).click();
+        await card.getByRole("button", { name: "כן, צור קישור חדש" }).click();
+        await expect(card).toContainText("נוצר קישור חדש");
+        await expect(link).not.toContainText(seedToken);
 
-      const { data } = await serviceClient().from("leases").select("token").eq("id", leaseId).single();
-      expect(data!.token).not.toBe(seedToken);
-      await expect(link).toContainText(`/t/${data!.token}`);
-    } finally {
-      const { error } = await serviceClient().from("leases").update({ token: seedToken }).eq("id", leaseId);
-      if (error) throw new Error(`restoring the seed token failed: ${error.message}`);
-    }
-  });
+        const { data } = await serviceClient().from("leases").select("token").eq("id", leaseId).single();
+        expect(data!.token).not.toBe(seedToken);
+        await expect(link).toContainText(`/t/${data!.token}`);
+      } finally {
+        const { error } = await serviceClient().from("leases").update({ token: seedToken }).eq("id", leaseId);
+        if (error) throw new Error(`restoring the seed token failed: ${error.message}`);
+      }
+    }));
 
-  test("פתח on a document redirects to a signed URL", async ({ page, request }) => {
-    // Give bialik's lease a document for this test only.
-    const svc = serviceClient();
-    const objectPath = `contracts/e2e-property-${Date.now()}.pdf`;
-    await svc.storage.from(PRIVATE_BUCKET).upload(objectPath, Buffer.from("%PDF-1.4\n%%EOF\n"), { contentType: "application/pdf" });
-    const { data: doc, error } = await svc
-      .from("lease_documents")
-      .insert({ lease_id: SEED_LEASES.bialikActive.id, path: objectPath, kind: "contract" })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    try {
-      await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
-      const docs = page.getByRole("region", { name: "מסמכים" });
-      const open = docs.getByRole("link", { name: "פתח" });
-      await expect(open).toHaveAttribute("href", `/api/contract-file/${doc!.id}`);
-      const res = await page.context().request.get(`/api/contract-file/${doc!.id}?page=2`, { maxRedirects: 0 });
-      expect(res.status()).toBe(307);
-      expect(res.headers().location).toMatch(/\/storage\/v1\/object\/sign\/private\/contracts\/.+token=.+#page=2$/);
-      // Signed out: no file.
-      const anon = await request.get(`/api/contract-file/${doc!.id}`, { maxRedirects: 0 });
-      expect(anon.headers().location ?? "").not.toMatch(/storage/);
-    } finally {
-      await svc.from("lease_documents").delete().eq("id", doc!.id);
-      await svc.storage.from(PRIVATE_BUCKET).remove([objectPath]);
-    }
-  });
+  test("פתח on a document redirects to a signed URL", async ({ page, request }) =>
+    withLock(BIALIK_LEASE_LOCK, async () => {
+      // Give bialik's lease a document for this test only.
+      const svc = serviceClient();
+      const objectPath = `contracts/e2e-property-${Date.now()}.pdf`;
+      await svc.storage.from(PRIVATE_BUCKET).upload(objectPath, Buffer.from("%PDF-1.4\n%%EOF\n"), { contentType: "application/pdf" });
+      const { data: doc, error } = await svc
+        .from("lease_documents")
+        .insert({ lease_id: SEED_LEASES.bialikActive.id, path: objectPath, kind: "contract" })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      try {
+        await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
+        const docs = page.getByRole("region", { name: "מסמכים" });
+        const open = docs.getByRole("link", { name: "פתח" });
+        await expect(open).toHaveAttribute("href", `/api/contract-file/${doc!.id}`);
+        const res = await page.context().request.get(`/api/contract-file/${doc!.id}?page=2`, { maxRedirects: 0 });
+        expect(res.status()).toBe(307);
+        expect(res.headers().location).toMatch(/\/storage\/v1\/object\/sign\/private\/contracts\/.+token=.+#page=2$/);
+        // Signed out: no file.
+        const anon = await request.get(`/api/contract-file/${doc!.id}`, { maxRedirects: 0 });
+        expect(anon.headers().location ?? "").not.toMatch(/storage/);
+      } finally {
+        await svc.from("lease_documents").delete().eq("id", doc!.id);
+        await svc.storage.from(PRIVATE_BUCKET).remove([objectPath]);
+      }
+    }));
 });
 
 test.describe("mobile (Tal)", () => {
