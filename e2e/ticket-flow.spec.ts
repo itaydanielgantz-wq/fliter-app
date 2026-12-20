@@ -207,6 +207,23 @@ test.describe("desktop (Li)", () => {
 test.describe("mobile (Tal)", () => {
   test.skip(({ isMobile }) => !isMobile, "Tal opens a fault from his phone");
 
+  test("an error keeps what Tal typed and picked (6 photos is one too many)", async ({ page }) => {
+    await page.goto("/tickets/new");
+    const description = `לא נשמר ${randomUUID()}`;
+    await page.getByLabel("דירה").selectOption(SEED_PROPERTIES.bialik.id);
+    await page.getByRole("radio", { name: "אחר" }).check();
+    await page.getByLabel("מה קרה?").fill(description);
+    await page.getByLabel(/תמונות/).setInputFiles(Array.from({ length: 6 }, () => PHOTO));
+    await page.getByRole("button", { name: "פתיחת התקלה" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "אפשר לצרף עד 5 תמונות." })).toBeVisible();
+    await expect(page).toHaveURL(/\/tickets\/new$/);
+    await expect(page.getByLabel("מה קרה?")).toHaveValue(description);
+    await expect(page.getByLabel("דירה")).toHaveValue(SEED_PROPERTIES.bialik.id);
+    await expect(page.getByRole("radio", { name: "אחר" })).toBeChecked();
+    expect(await page.getByLabel(/תמונות/).evaluate((el) => (el as HTMLInputElement).files?.length)).toBe(6);
+  });
+
   test("opening a fault for a tenant who called, at 375px", async ({ page }) => {
     const db = serviceClient();
     const description = `תקלה מהטלפון ${randomUUID()}`;

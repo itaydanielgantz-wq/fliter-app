@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
 import { MAX_DESCRIPTION_LENGTH, MAX_PHOTOS, PHOTO_EXTENSIONS, isAllowedPhotoType, validateUploads, type PhotoType } from "@/lib/tenant/limits";
@@ -34,7 +34,12 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
   const [picked, setPicked] = useState(0);
   const busy = state.status === "busy";
 
-  async function submit(formData: FormData) {
+  // onSubmit (not a form action): React resets a form after its action runs, and an error must keep what Tal
+  // typed and picked (apartment, category, description, photos).
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const formData = new FormData(e.currentTarget);
     const files = Array.from(filesRef.current?.files ?? []).filter((f) => f.size > 0);
     const check = validateUploads(files.map((f) => ({ type: f.type, size: f.size })));
     if (check !== "ok") return setState({ status: "error", message: FILE_MESSAGES[check] });
@@ -69,7 +74,7 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
   }
 
   return (
-    <form action={submit} className="stack">
+    <form onSubmit={submit} className="stack">
       <div className="field">
         <label htmlFor={`${uid}-property`}>דירה</label>
         <select id={`${uid}-property`} name="propertyId" className="select" required defaultValue="" disabled={busy}>
