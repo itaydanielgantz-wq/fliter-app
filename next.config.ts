@@ -1,10 +1,25 @@
 import type { NextConfig } from "next";
 
 // cacheComponents is off: every screen reads the Supabase session cookie, so pages are dynamic.
+// Sent on every response. No script CSP (Next dev and its inline bootstrap scripts would need nonces);
+// the CSP here only forbids framing, plugins and <base> hijacking. HSTS is ignored by browsers over plain http (local dev).
+const SECURITY_HEADERS = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Tal takes handover and fault photos with the phone camera.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
 const nextConfig: NextConfig = {
-  // The tenant link carries its secret in the path: never send it on as a Referer, and keep it out of search engines.
+  poweredByHeader: false,
   async headers() {
     return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // The tenant link carries its secret in the path: never send it on as a Referer, and keep it out of search
+      // engines. Listed after the global rule so its Referrer-Policy wins (the last matching key overrides).
       {
         source: "/t/:path*",
         headers: [
