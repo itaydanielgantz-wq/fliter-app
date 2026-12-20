@@ -49,7 +49,12 @@ export default async function ReviewContractPage({ params }: { params: Promise<{
         <p className="muted">
           קובץ: <span>{draft.original_name as string}</span>
         </p>
-        {!extracted && (
+        {!extracted && (draft.status === "waiting" || draft.status === "reading") && (
+          <p className="notice notice-warning" role="status">
+            החוזה עוד לא נקרא. אפשר לחזור לרשימה וללחוץ &quot;קרא עכשיו&quot;, או למלא ידנית.
+          </p>
+        )}
+        {!extracted && draft.status !== "waiting" && draft.status !== "reading" && (
           <p className="notice notice-error" role="alert">
             לא הצלחתי לקרוא, מלאו ידנית
           </p>

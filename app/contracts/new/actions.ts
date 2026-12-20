@@ -1,95 +1,46 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { extractContract, type ContractFile } from "@/lib/ai/contract-extract";
 import { ApprovedContractSchema } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
+import { createDraftRows, readDraft, type CreateDraftsResult, type ReadDraftResult } from "@/lib/contracts/drafts-server";
 import { saveApprovedContract } from "@/lib/contracts/save";
 import { createClient } from "@/lib/supabase/server";
 
 const BUCKET = "private";
-const MAX_FILES = 10;
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const EXTENSIONS: Record<ContractFile["mediaType"], string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-};
+const DraftId = z.uuid();
 
-export type UploadState = { status: "idle" } | { status: "error"; message: string };
-
-function mediaTypeOf(file: File): ContractFile["mediaType"] | null {
-  const type = file.type.toLowerCase();
-  if (type === "application/pdf" || type === "image/jpeg" || type === "image/png") return type;
-  if (type === "image/jpg") return "image/jpeg";
-  return null;
+/**
+ * "העלאה וקריאה", step 2: the browser has already uploaded every file straight to the private bucket
+ * (contracts/<uuid>.<ext>, RLS lets only Tal and Li write there), so no file passes through this request.
+ * Creates one "waiting" contract_drafts row per file; the reading happens one draft per request after this.
+ * Saves nothing into properties/leases: that happens only on "אשר ושמור".
+ */
+export async function createDrafts(items: { path: string; originalName: string }[]): Promise<CreateDraftsResult> {
+  await requireAppUser();
+  // RLS client: the private bucket and contract_drafts are open only to Tal and Li.
+  const result = await createDraftRows(await createClient(), items);
+  revalidatePath("/contracts/queue");
+  return result;
 }
 
 /**
- * "חוזה חדש": uploads each file to the private bucket (contracts/<uuid>.<ext>), creates a contract_drafts
- * row, then reads every file with Claude on its own, so one failure doesn't stop the others.
- * Saves nothing into properties/leases: that happens only on "אשר ושמור".
+ * Reads ONE draft with Claude (waiting or failed → reading → ready / failed). Used by "נסו לקרוא שוב" and
+ * "קרא עכשיו" on the queue. A draft that is being read, ready, approved or cancelled is left as it is.
+ * The upload page reads many drafts in parallel through POST /api/contracts/drafts/<id>/read instead, because
+ * the browser runs Server Actions one at a time.
  */
-export async function uploadContracts(_prev: UploadState, formData: FormData): Promise<UploadState> {
+export async function extractDraft(draftId: string): Promise<ReadDraftResult> {
   await requireAppUser();
-  const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  if (files.length === 0) return { status: "error", message: "בחרו לפחות קובץ אחד." };
-  if (files.length > MAX_FILES) return { status: "error", message: `אפשר להעלות עד ${MAX_FILES} קבצים בכל פעם.` };
-  for (const f of files) {
-    if (!mediaTypeOf(f)) return { status: "error", message: `הקובץ "${f.name}" אינו PDF או תמונה (JPEG או PNG).` };
-    if (f.size > MAX_FILE_BYTES) return { status: "error", message: `הקובץ "${f.name}" גדול מ-20 מגה.` };
-  }
-
-  // RLS client: the private bucket and contract_drafts are open only to Tal and Li.
-  const supabase = await createClient();
-  const uploaded: { id: string; file: ContractFile }[] = [];
-  let failedUploads = 0;
-  for (const f of files) {
-    const mediaType = mediaTypeOf(f)!;
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    const path = `contracts/${randomUUID()}.${EXTENSIONS[mediaType]}`;
-    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: mediaType });
-    if (uploadError) {
-      failedUploads++;
-      continue;
-    }
-    const { data, error } = await supabase
-      .from("contract_drafts")
-      .insert({ path, original_name: f.name.slice(0, 200), status: "waiting" })
-      .select("id")
-      .single();
-    if (error || !data) {
-      await supabase.storage.from(BUCKET).remove([path]);
-      failedUploads++;
-      continue;
-    }
-    uploaded.push({ id: data.id as string, file: { bytes, mediaType } });
-  }
-  if (uploaded.length === 0) return { status: "error", message: "לא הצלחנו להעלות את הקבצים. נסו שוב." };
-
-  // Each file on its own: extractContract never throws, and allSettled keeps the others going regardless.
-  await Promise.allSettled(
-    uploaded.map(async ({ id, file }) => {
-      const extracted = await extractContract(file);
-      await supabase
-        .from("contract_drafts")
-        .update(
-          extracted
-            ? { status: "ready", extracted, error: null }
-            : { status: "failed", extracted: null, error: "extraction_failed" },
-        )
-        .eq("id", id);
-    }),
-  );
-
+  const id = DraftId.safeParse(draftId);
+  if (!id.success) return "skipped";
+  const result = await readDraft(await createClient(), id.data);
   revalidatePath("/contracts/queue");
-  redirect(failedUploads > 0 ? `/contracts/queue?uploadFailed=${failedUploads}` : "/contracts/queue");
+  return result;
 }
 
-const DraftId = z.uuid();
 
 export type ApproveState = { status: "idle" } | { status: "error"; message: string; fieldErrors: Record<string, string> };
 

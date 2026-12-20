@@ -4,8 +4,9 @@ import { requireAppUser } from "@/lib/auth";
 import { UploadForm } from "./upload-form";
 
 export const metadata = { title: "חוזה חדש · פליטר" };
-// Reading several contracts runs inside the upload Server Action: give it time.
-export const maxDuration = 300;
+// The files go straight from the browser to storage and each contract is read in its own request
+// (app/api/contracts/drafts/[id]/read), so the one Server Action here (createDrafts) only adds rows.
+export const maxDuration = 60;
 
 // "חוזה חדש": upload one or many contracts (PDF or photo). Each goes to the review queue.
 export default async function NewContractPage() {

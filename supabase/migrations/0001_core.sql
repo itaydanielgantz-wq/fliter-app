@@ -138,9 +138,11 @@ create table public.contract_drafts (
   id uuid primary key default gen_random_uuid(),
   path text not null unique, -- object name in the private bucket, e.g. contracts/<uuid>.pdf
   original_name text not null,
-  status text not null default 'waiting' check (status in ('waiting', 'ready', 'failed', 'approved', 'cancelled')),
+  -- waiting = uploaded, not read yet; reading = one extractDraft call has claimed it (read_started_at says when).
+  status text not null default 'waiting' check (status in ('waiting', 'reading', 'ready', 'failed', 'approved', 'cancelled')),
   extracted jsonb,
   error text,
+  read_started_at timestamptz,
   created_at timestamptz not null default now(),
   created_by uuid default auth.uid() references auth.users (id) on delete set null
 );
@@ -232,7 +234,7 @@ begin
   -- Lock the draft so a double click cannot save the same contract twice.
   select id into v_draft_id
   from public.contract_drafts
-  where path = p_document_path and status in ('waiting', 'ready', 'failed')
+  where path = p_document_path and status in ('waiting', 'reading', 'ready', 'failed')
   for update;
   if v_draft_id is null then
     raise exception 'contract draft not found or already handled' using errcode = 'P0002';

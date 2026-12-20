@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { MOCK_CONTRACT_FIELDS } from "../lib/ai/mock-data";
+import { randomUUID } from "node:crypto";
+import { MOCK_CONTRACT_FIELDS, MOCK_FAIL_ONCE_MARKER } from "../lib/ai/mock-data";
+import { STALE_READING_MS } from "../lib/contracts/drafts";
 import { PRIVATE_BUCKET } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
@@ -9,6 +11,8 @@ import { acquireLock, ROW_COUNTS_LOCK } from "./helpers/lock";
 
 // Runs with AI_MOCK=1 (playwright.config.ts sets it for the dev server): the mock "reads" contract.pdf as
 // MOCK_CONTRACT_FIELDS, fails on contract-fail.pdf, and answers not-a-lease.pdf with isLease:false.
+// The browser uploads each file straight to storage, createDrafts adds "waiting" drafts, then each draft is read
+// in its own request (POST /api/contracts/drafts/<id>/read), and the queue opens.
 test.skip(({ isMobile }) => isMobile, "Li uploads and approves contracts on desktop (mobile project skipped)");
 // The tests count properties/leases before and after, so they must not run alongside each other.
 test.describe.configure({ mode: "serial" });
@@ -45,14 +49,22 @@ async function draftsOfRun() {
   return data ?? [];
 }
 
-async function upload(page: Page, files: { name: string; buffer: Buffer }[]) {
+type PickedFile = { name: string; buffer: Buffer; mimeType?: string };
+
+async function pick(page: Page, files: PickedFile[]) {
   await page.goto("/contracts/new");
   await expect(page.getByRole("heading", { name: "חוזה חדש", level: 1 })).toBeVisible();
-  await page.getByLabel("קובצי חוזה").setInputFiles(files.map((f) => ({ ...f, mimeType: "application/pdf" })));
+  await page.getByLabel("קובצי חוזה").setInputFiles(files.map((f) => ({ mimeType: "application/pdf", ...f })));
+}
+
+async function upload(page: Page, files: PickedFile[]) {
+  await pick(page, files);
   await page.getByRole("button", { name: "העלאה וקריאה" }).click();
   await expect(page).toHaveURL(/\/contracts\/queue/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "חוזים לבדיקה", level: 1 })).toBeVisible();
 }
+
+const pickedFile = (page: Page, name: string) => page.getByRole("list", { name: "הקבצים שנבחרו" }).getByRole("listitem").filter({ hasText: name });
 
 const queueRow = (page: Page, name: string) => page.getByRole("table").getByRole("row").filter({ hasText: name });
 
@@ -223,11 +235,32 @@ test("bulk: 3 files make 3 drafts, one failure doesn't stop the others, approvin
   const a = fileName("חוזה א");
   const b = fileName("חוזה ב");
   const bad = fileName("סריקה גרועה");
-  await upload(page, [
+  // Hold the reads until the progress has been checked: every file is uploaded first, then read.
+  let releaseReads!: () => void;
+  const readsHeld = new Promise<void>((r) => (releaseReads = r));
+  const reads: string[] = [];
+  await page.route("**/api/contracts/drafts/*/read", async (route) => {
+    reads.push(route.request().url());
+    await readsHeld;
+    await route.continue();
+  });
+  await pick(page, [
     { name: a, buffer: CONTRACT },
     { name: bad, buffer: CONTRACT_FAIL },
     { name: b, buffer: CONTRACT },
   ]);
+  for (const n of [a, bad, b]) await expect(pickedFile(page, n)).toContainText("מוכן להעלאה");
+  await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "קורא את החוזים" })).toHaveText("קורא את החוזים… (0 מתוך 3)");
+  for (const n of [a, bad, b]) await expect(pickedFile(page, n)).toContainText("הועלה");
+  // Three drafts wait in the DB before anything is read; at most 3 reads at a time.
+  const waiting = await draftsOfRun();
+  expect(waiting).toHaveLength(3);
+  expect(waiting.every((d) => d.status === "waiting" || d.status === "reading")).toBe(true);
+  await expect.poll(() => reads.length).toBe(3);
+  releaseReads();
+  await expect(page).toHaveURL(/\/contracts\/queue$/, { timeout: 30_000 });
+  await page.unroute("**/api/contracts/drafts/*/read");
 
   const drafts = await draftsOfRun();
   expect(drafts).toHaveLength(3);
@@ -287,3 +320,90 @@ test("a file that is not a lease shows the notice; ביטול deletes the file a
   expect(folder.data ?? []).toHaveLength(0);
   expect(await counts()).toEqual(before);
 });
+
+test("a file that is not a PDF or photo gets its own Hebrew error and is not uploaded; the others are", async ({ page }) => {
+  const good = fileName("חוזה טוב");
+  const word = `מסמך-${RUN}-${++counter}.docx`;
+  await pick(page, [
+    { name: good, buffer: CONTRACT },
+    { name: word, buffer: Buffer.from("not a contract"), mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  ]);
+  await expect(pickedFile(page, word)).toContainText(`הקובץ "${word}" אינו PDF או תמונה (JPEG או PNG).`);
+  await expect(pickedFile(page, good)).toContainText("מוכן להעלאה");
+  await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue\?uploadFailed=1$/, { timeout: 30_000 });
+  await expect(page.getByRole("alert").filter({ hasText: "חלק מהקבצים לא הועלו (1)" })).toBeVisible();
+  await expect(queueRow(page, good).getByText("מוכן לבדיקה")).toBeVisible();
+  const drafts = await draftsOfRun();
+  expect(drafts.map((d) => [d.original_name, d.status])).toEqual([[good, "ready"]]);
+});
+
+test("נסו לקרוא שוב on a failed draft reads it again: still failing stays failed, a passing read turns ready", async ({ page }) => {
+  const stuck = fileName("סריקה גרועה");
+  const flaky = fileName("סריקה חלקית");
+  // Fails the first time these exact bytes are read (RUN makes them unique to this run), then reads fine.
+  const FLAKY = Buffer.concat([CONTRACT, Buffer.from(`\n% ${MOCK_FAIL_ONCE_MARKER} ${RUN}\n`)]);
+  await upload(page, [
+    { name: stuck, buffer: CONTRACT_FAIL },
+    { name: flaky, buffer: FLAKY },
+  ]);
+  await expect(queueRow(page, stuck).getByText("נכשל")).toBeVisible();
+  await expect(queueRow(page, flaky).getByText("נכשל")).toBeVisible();
+  // Only failed drafts offer it.
+  await expect(page.getByRole("table").getByRole("row").filter({ hasText: RUN }).getByRole("button", { name: /נסו לקרוא שוב/ })).toHaveCount(2);
+
+  const reads = waitForReadAction(page);
+  await queueRow(page, stuck).getByRole("button", { name: "נסו לקרוא שוב" }).click();
+  await reads;
+  await expect(queueRow(page, stuck).getByRole("alert")).toHaveText("עדיין לא הצלחתי לקרוא. אפשר למלא ידנית.");
+  await expect(queueRow(page, stuck).getByText("נכשל")).toBeVisible();
+
+  await queueRow(page, flaky).getByRole("button", { name: "נסו לקרוא שוב" }).click();
+  await expect(queueRow(page, flaky).getByText("מוכן לבדיקה")).toBeVisible();
+  await expect(queueRow(page, flaky).getByRole("button", { name: "נסו לקרוא שוב" })).toHaveCount(0);
+
+  const byName = Object.fromEntries((await draftsOfRun()).map((d) => [d.original_name, d]));
+  expect(byName[stuck]).toMatchObject({ status: "failed", extracted: null, error: "extraction_failed" });
+  expect(byName[flaky]).toMatchObject({ status: "ready", extracted: MOCK_CONTRACT_FIELDS, error: null });
+});
+
+test("a draft never read (the tab was closed) offers קרא עכשיו; one being read shows בקריאה", async ({ page }) => {
+  const db = serviceClient();
+  const make = async (label: string, status: string, readStartedAt: string | null) => {
+    const name = fileName(label);
+    const p = `contracts/${randomUUID()}.pdf`;
+    const { error: upErr } = await db.storage.from(PRIVATE_BUCKET).upload(p, CONTRACT, { contentType: "application/pdf" });
+    if (upErr) throw new Error(upErr.message);
+    const { error } = await db.from("contract_drafts").insert({ path: p, original_name: name, status, read_started_at: readStartedAt });
+    if (error) throw new Error(error.message);
+    return name;
+  };
+  const waiting = await make("לא נקרא", "waiting", null);
+  const reading = await make("בקריאה עכשיו", "reading", new Date().toISOString());
+  const stuck = await make("תקוע", "reading", new Date(Date.now() - STALE_READING_MS - 60_000).toISOString());
+
+  await page.goto("/contracts/queue");
+  await expect(queueRow(page, waiting).getByText("ממתין")).toBeVisible();
+  await expect(queueRow(page, reading).getByText("בקריאה", { exact: true })).toBeVisible();
+  await expect(queueRow(page, reading).getByRole("button")).toHaveCount(0);
+  await expect(queueRow(page, stuck).getByRole("button", { name: "קרא עכשיו" })).toBeVisible();
+
+  // Opening one that was not read yet says so (not "couldn't read").
+  await openReview(page, waiting);
+  await expect(page.getByText("החוזה עוד לא נקרא.")).toBeVisible();
+  await expect(page.getByText("לא הצלחתי לקרוא, מלאו ידנית")).toHaveCount(0);
+  await page.getByRole("link", { name: "חזרה לרשימה" }).click();
+
+  await queueRow(page, waiting).getByRole("button", { name: "קרא עכשיו" }).click();
+  await expect(queueRow(page, waiting).getByText("מוכן לבדיקה")).toBeVisible();
+  await queueRow(page, stuck).getByRole("button", { name: "קרא עכשיו" }).click();
+  await expect(queueRow(page, stuck).getByText("מוכן לבדיקה")).toBeVisible();
+
+  const byName = Object.fromEntries((await draftsOfRun()).map((d) => [d.original_name, d.status]));
+  expect(byName).toEqual({ [waiting]: "ready", [reading]: "reading", [stuck]: "ready" });
+});
+
+/** Resolves when the next Server Action POST (extractDraft) on the queue page has answered. */
+function waitForReadAction(page: Page) {
+  return page.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"] && r.url().includes("/contracts/queue"));
+}

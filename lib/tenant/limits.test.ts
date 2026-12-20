@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PHOTO_BYTES, isRateLimited, sniffImageType, validateUploads } from "./limits";
+import { MAX_PHOTO_BYTES, MAX_TENANT_BODY_BYTES, fitsInOneRequest, isRateLimited, sniffImageType, validateUploads } from "./limits";
 
 const jpeg = (size = 100_000) => ({ type: "image/jpeg", size });
 const MB = 1024 * 1024;
@@ -31,6 +31,17 @@ describe("validateUploads", () => {
     expect(validateUploads([jpeg(20 * MB)])).toBe("size");
     expect(validateUploads([jpeg(10 * MB + 1)])).toBe("size");
     expect(validateUploads([jpeg(10 * MB)])).toBe("ok");
+  });
+});
+
+describe("fitsInOneRequest (the photos travel in one Server Action request, capped at 4 MB)", () => {
+  it("allows five shrunk photos and refuses photos that together pass 3.5 MB", () => {
+    expect(MAX_TENANT_BODY_BYTES).toBeLessThan(4 * MB);
+    expect(fitsInOneRequest([])).toBe(true);
+    expect(fitsInOneRequest([500_000, 500_000, 500_000, 500_000, 500_000])).toBe(true);
+    expect(fitsInOneRequest([MAX_TENANT_BODY_BYTES])).toBe(true);
+    expect(fitsInOneRequest([MAX_TENANT_BODY_BYTES, 1])).toBe(false);
+    expect(fitsInOneRequest([3 * MB, 1 * MB])).toBe(false);
   });
 });
 

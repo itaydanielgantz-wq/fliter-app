@@ -3,15 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
-import { MAX_DESCRIPTION_LENGTH, validateUploads } from "@/lib/tenant/limits";
+import { MAX_DESCRIPTION_LENGTH, fitsInOneRequest, validateUploads } from "@/lib/tenant/limits";
 import { submitTenantTicket, type SubmitResult } from "./actions";
-import { FILE_MESSAGES, SENT, SUBMIT_MESSAGES } from "./messages";
+import { FILE_MESSAGES, PHOTOS_TOO_BIG_TOGETHER, SENT, SUBMIT_MESSAGES } from "./messages";
 
 // Phone photos are big. The browser shrinks each one (longest side 1600px, JPEG quality 0.8) before sending,
-// so five photos stay well under a hosting request limit (about 4.5 MB on Vercel). A photo the browser
-// can't decode (HEIC outside Safari) is sent as it is; the server checks every file again.
+// so five photos stay well under the Server Action body limit (4 MB in next.config.ts, under Vercel's ~4.5 MB).
+// If they are still too big together, it shrinks them harder (1200px, 0.7), and if even that is too much
+// (e.g. HEIC photos Chrome can't decode, sent as they are) it asks for fewer photos instead of failing.
+// The server checks every file again.
 const MAX_SIDE = 1600;
 const JPEG_QUALITY = 0.8;
+const SMALLER = { maxSide: 1200, quality: 0.7 };
 
 /** The file's type; some browsers leave HEIC photos with an empty type, so fall back to the extension. */
 function typeOf(file: File): string {
@@ -22,7 +25,7 @@ function typeOf(file: File): string {
   return "";
 }
 
-async function shrink(file: File): Promise<File> {
+async function shrink(file: File, { maxSide, quality } = { maxSide: MAX_SIDE, quality: JPEG_QUALITY }): Promise<File> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -30,7 +33,7 @@ async function shrink(file: File): Promise<File> {
     return file; // can't decode here (e.g. HEIC in Chrome): send the original
   }
   try {
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
     const width = Math.round(bitmap.width * scale);
     const height = Math.round(bitmap.height * scale);
     const canvas = document.createElement("canvas");
@@ -41,7 +44,7 @@ async function shrink(file: File): Promise<File> {
     ctx.fillStyle = "#fff"; // a transparent PNG would otherwise turn black as JPEG
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     if (!blob || (blob.size >= file.size && typeOf(file) === "image/jpeg")) return file;
     return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "photo"}.jpg`, { type: "image/jpeg" });
   } catch {
@@ -92,7 +95,9 @@ export function TenantTicketForm({ token }: { token: string }) {
     setBusy(true);
     setError(null);
     try {
-      const photos = await Promise.all(files.map(shrink));
+      let photos = await Promise.all(files.map((f) => shrink(f)));
+      if (!fitsInOneRequest(photos.map((p) => p.size))) photos = await Promise.all(files.map((f) => shrink(f, SMALLER)));
+      if (!fitsInOneRequest(photos.map((p) => p.size))) return setError(PHOTOS_TOO_BIG_TOGETHER);
       const check = validateUploads(photos.map((f) => ({ type: typeOf(f), size: f.size })));
       if (check !== "ok") return setError(FILE_MESSAGES[check]);
 

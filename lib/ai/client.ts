@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import {
   MOCK_CONTRACT_FIELDS,
   MOCK_FAIL_MARKER,
+  MOCK_FAIL_ONCE_MARKER,
   MOCK_NOT_LEASE_MARKER,
   MOCK_QA_ANSWER,
   MOCK_QA_FAIL_MARKER,
@@ -36,6 +37,9 @@ export function getAiClient(): AiClient {
 // ---------------------------------------------------------------------------
 // AI_MOCK=1: deterministic answers for e2e.
 //   - a file whose bytes contain MOCK_FAIL_MARKER: the call fails (refusal, no output) -> extraction null
+//   - a file whose bytes contain MOCK_FAIL_ONCE_MARKER: fails the first time these exact bytes are read in this
+//     server process, then reads as MOCK_CONTRACT_FIELDS (kept on globalThis: route handlers and pages are
+//     separate bundles in dev, each with its own copy of this module)
 //   - a file whose bytes contain MOCK_NOT_LEASE_MARKER: isLease false, nothing found
 //   - any other file: MOCK_CONTRACT_FIELDS (matches e2e/fixtures/contract.pdf)
 // ---------------------------------------------------------------------------
@@ -55,7 +59,11 @@ function attachedBytes(params: unknown): string {
 
 const mockParse = async (params: unknown) => {
   const bytes = attachedBytes(params);
-  if (bytes.includes(MOCK_FAIL_MARKER)) {
+  const g = globalThis as { __fliterMockSeen?: Set<string> };
+  const seen = (g.__fliterMockSeen ??= new Set<string>());
+  const failOnce = bytes.includes(MOCK_FAIL_ONCE_MARKER) && !seen.has(bytes);
+  if (failOnce) seen.add(bytes);
+  if (failOnce || bytes.includes(MOCK_FAIL_MARKER)) {
     return { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: null }, content: [], parsed_output: null };
   }
   const fields = bytes.includes(MOCK_NOT_LEASE_MARKER)

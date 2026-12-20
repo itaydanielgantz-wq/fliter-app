@@ -15,11 +15,12 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
-    // "חוזה חדש" uploads several contracts (PDFs, phone photos) in one Server Action.
-    // Each file is capped at 20 MB in app/contracts/new/actions.ts; up to 10 files at once is enforced there too.
-    serverActions: { bodySizeLimit: "60mb" },
+    // No file goes through a Server Action except the tenant link's photos (app/t/[token]/actions.ts), which the
+    // browser shrinks first and keeps under MAX_TENANT_BODY_BYTES (lib/tenant/limits.ts). Contracts, staff photos
+    // and documents go straight from the browser to storage. 4 MB stays under Vercel's ~4.5 MB request limit.
+    serverActions: { bodySizeLimit: "4mb" },
     // proxy.ts runs on every request, so the proxy must buffer the same body size.
-    proxyClientMaxBodySize: "60mb",
+    proxyClientMaxBodySize: "4mb",
   },
 };
 

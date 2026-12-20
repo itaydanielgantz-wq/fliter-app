@@ -6,6 +6,16 @@ export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 /** Submissions allowed per link per hour. The next one (the 6th) is refused. */
 export const MAX_SUBMISSIONS_PER_HOUR = 5;
 export const MAX_DESCRIPTION_LENGTH = 1000;
+/**
+ * The photos of one submission together. They travel in one Server Action request, whose body is capped at
+ * 4 MB (next.config.ts, under Vercel's ~4.5 MB): this leaves room for the form fields and multipart overhead.
+ */
+export const MAX_TENANT_BODY_BYTES = 3.5 * 1024 * 1024;
+
+/** Whether these (already shrunk) photos fit in one submission request. */
+export function fitsInOneRequest(sizes: number[]): boolean {
+  return sizes.reduce((sum, n) => sum + n, 0) <= MAX_TENANT_BODY_BYTES;
+}
 
 export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp"] as const;
 export type PhotoType = (typeof ALLOWED_PHOTO_TYPES)[number];

@@ -4,6 +4,8 @@ import type { ContractFields } from "./schemas";
 
 /** A file whose bytes contain this makes the mock extraction fail. */
 export const MOCK_FAIL_MARKER = "FLITER-MOCK-FAIL";
+/** A file whose bytes contain this fails the first time it is read and reads fine after (e2e "נסו לקרוא שוב"). */
+export const MOCK_FAIL_ONCE_MARKER = "FLITER-MOCK-FLAKY";
 /** A file whose bytes contain this is answered as "not a lease". */
 export const MOCK_NOT_LEASE_MARKER = "FLITER-MOCK-NOT-LEASE";
 

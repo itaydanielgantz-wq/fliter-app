@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
+import { isStuckReading } from "@/lib/contracts/drafts";
 import { createClient } from "@/lib/supabase/server";
+import { ReadButton } from "./read-button";
 
 export const metadata = { title: "חוזים לבדיקה · פליטר" };
+// "נסו לקרוא שוב" / "קרא עכשיו" read one contract with Claude in a Server Action on this page.
+export const maxDuration = 300;
 
 const DRAFT_STATUS_LABELS = {
   waiting: "ממתין",
+  reading: "בקריאה",
   ready: "מוכן לבדיקה",
   failed: "נכשל",
 } as const;
@@ -31,10 +36,16 @@ export default async function ContractQueuePage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contract_drafts")
-    .select("id, original_name, status, created_at")
-    .in("status", ["waiting", "ready", "failed"])
+    .select("id, original_name, status, created_at, read_started_at")
+    .in("status", ["waiting", "reading", "ready", "failed"])
     .order("created_at", { ascending: true });
-  const drafts = (data ?? []) as { id: string; original_name: string; status: OpenStatus; created_at: string }[];
+  const drafts = (data ?? []) as {
+    id: string;
+    original_name: string;
+    status: OpenStatus;
+    created_at: string;
+    read_started_at: string | null;
+  }[];
 
   return (
     <AppShell current="/contracts/new" user={user}>
@@ -85,9 +96,17 @@ export default async function ContractQueuePage({
                       <span className={`status status-draft-${d.status}`}>{DRAFT_STATUS_LABELS[d.status]}</span>
                     </td>
                     <td data-label="פעולות">
-                      <Link className="btn btn-secondary" href={`/contracts/queue/${d.id}`}>
-                        בדיקה
-                      </Link>
+                      <div className="btn-row">
+                        <Link className="btn btn-secondary" href={`/contracts/queue/${d.id}`}>
+                          בדיקה
+                        </Link>
+                        {d.status === "failed" && (
+                          <ReadButton draftId={d.id} label="נסו לקרוא שוב" fileName={d.original_name} />
+                        )}
+                        {(d.status === "waiting" || isStuckReading(d.status, d.read_started_at)) && (
+                          <ReadButton draftId={d.id} label="קרא עכשיו" fileName={d.original_name} />
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

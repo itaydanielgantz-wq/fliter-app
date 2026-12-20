@@ -74,3 +74,102 @@ describe("contract_drafts and save_approved_contract", () => {
     expect(lease!.token).toMatch(/^[0-9a-f]{48}$/);
   });
 });
+
+// createDraftRows (Task 5 fix): after the browser uploaded the files, one "waiting" draft per file, as Li.
+describe("createDraftRows", async () => {
+  const { createDraftRows } = await import("@/lib/contracts/drafts-server");
+  const { MAX_CONTRACT_BYTES } = await import("@/lib/contracts/drafts");
+  const { PRIVATE_BUCKET } = await import("../fixtures/seed");
+  const mine: string[] = [];
+  const newPath = () => {
+    const p = `contracts/${randomUUID()}.pdf`;
+    mine.push(p);
+    return p;
+  };
+  const put = async (p: string, bytes: Uint8Array = new TextEncoder().encode("%PDF-1.4\n%%EOF\n")) => {
+    const { error } = await service.storage.from(PRIVATE_BUCKET).upload(p, bytes, { contentType: "application/pdf" });
+    if (error) throw new Error(error.message);
+  };
+
+  afterAll(async () => {
+    await service.from("contract_drafts").delete().in("path", mine);
+    await service.storage.from(PRIVATE_BUCKET).remove(mine);
+  });
+
+  it("adds a waiting draft per uploaded file, in order, and null for a file that is not in the bucket", async () => {
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    const a = newPath();
+    const missing = newPath();
+    const b = newPath();
+    await put(a);
+    await put(b);
+    const res = await createDraftRows(li, [
+      { path: a, originalName: "  חוזה א.pdf " },
+      { path: missing, originalName: "חסר.pdf" },
+      { path: b, originalName: "חוזה ב.pdf" },
+    ]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(res.ids[1]).toBeNull();
+    expect(res.ids[2]).toMatch(/^[0-9a-f-]{36}$/);
+    const { data } = await service.from("contract_drafts").select("id, path, original_name, status, extracted").in("path", [a, missing, b]);
+    expect(data).toHaveLength(2);
+    expect(data!.find((d) => d.path === a)).toMatchObject({ id: res.ids[0], original_name: "חוזה א.pdf", status: "waiting", extracted: null });
+    expect(data!.find((d) => d.path === b)).toMatchObject({ id: res.ids[2], status: "waiting" });
+  });
+
+  it("refuses paths of the wrong shape, duplicates, an empty list and a non-app user", async () => {
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    const ok = newPath();
+    await put(ok);
+    for (const items of [
+      [],
+      [{ path: "tickets/x.pdf", originalName: "x" }],
+      [{ path: `contracts/${randomUUID()}.exe`, originalName: "x" }],
+      [{ path: ok, originalName: 5 }],
+      [{ path: ok, originalName: "a" }, { path: ok, originalName: "b" }],
+      "not a list",
+    ]) {
+      expect(await createDraftRows(li, items), JSON.stringify(items)).toEqual({ ok: false });
+    }
+    const stranger = await signedInClient(SEED_USERS.stranger.email, SEED_USERS.stranger.password);
+    const res = await createDraftRows(stranger, [{ path: ok, originalName: "x" }]);
+    expect(res).toEqual({ ok: true, ids: [null] });
+    const { count } = await service.from("contract_drafts").select("id", { count: "exact", head: true }).eq("path", ok);
+    expect(count).toBe(0);
+  });
+
+  it("never points a draft at a saved lease document, and leaves that file alone", async () => {
+    const { SEED_LEASES } = await import("../fixtures/seed");
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    const saved = newPath();
+    await put(saved);
+    const { data: doc, error } = await service
+      .from("lease_documents")
+      .insert({ lease_id: SEED_LEASES.bialikActive.id, path: saved, kind: "contract" })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    try {
+      const res = await createDraftRows(li, [{ path: saved, originalName: "חטיפה.pdf" }]);
+      expect(res.ok && res.ids).toEqual([null]);
+      const { data: still } = await service.storage.from(PRIVATE_BUCKET).exists(saved);
+      expect(still).toBe(true);
+      const { count } = await service.from("contract_drafts").select("id", { count: "exact", head: true }).eq("path", saved);
+      expect(count).toBe(0);
+    } finally {
+      await service.from("lease_documents").delete().eq("id", doc.id);
+    }
+  });
+
+  it("refuses a file over 20 MB and deletes it", async () => {
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    const big = newPath();
+    await put(big, new Uint8Array(MAX_CONTRACT_BYTES + 1));
+    const res = await createDraftRows(li, [{ path: big, originalName: "גדול.pdf" }]);
+    expect(res.ok && res.ids).toEqual([null]);
+    const { data } = await service.storage.from(PRIVATE_BUCKET).exists(big);
+    expect(data).toBe(false);
+  });
+});

@@ -98,6 +98,7 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["status", "סטטוס"],
       ["extracted", "נתונים שחולצו"],
       ["error", "שגיאה"],
+      ["read_started_at", "תחילת קריאה"],
       CREATED,
       ["created_by", "נוצר על ידי"],
     ],

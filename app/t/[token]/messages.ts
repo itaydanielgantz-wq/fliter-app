@@ -11,6 +11,9 @@ export const FILE_MESSAGES: Record<Exclude<UploadCheck, "ok">, string> = {
   size: "תמונה גדולה מדי. כל תמונה עד 10 מגה",
 };
 
+/** The photos are still too big to send together after shrinking (the request limit). */
+export const PHOTOS_TOO_BIG_TOGETHER = "התמונות כבדות מדי לשליחה יחד. שלחו פחות תמונות או צלמו שוב";
+
 export const SUBMIT_MESSAGES = {
   token: LINK_INVALID,
   ended: LINK_ENDED,

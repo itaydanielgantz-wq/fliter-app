@@ -364,7 +364,7 @@ a {
 }
 
 /* Contract drafts in the review queue reuse the same colors:
-   failed = red (like new), ready for review = orange (waiting on Li), waiting = blue (still being read). */
+   failed = red (like new), ready for review = orange (waiting on Li), waiting / reading = blue (not read yet). */
 .status-draft-failed {
   color: var(--status-new-fg);
   background: var(--status-new-bg);
@@ -375,7 +375,8 @@ a {
   background: var(--status-with-vendor-bg);
   border-color: var(--status-with-vendor-border);
 }
-.status-draft-waiting {
+.status-draft-waiting,
+.status-draft-reading {
   color: var(--status-scheduled-fg);
   background: var(--status-scheduled-bg);
   border-color: var(--status-scheduled-border);
