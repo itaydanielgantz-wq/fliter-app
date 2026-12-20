@@ -20,12 +20,20 @@ export type AiClient = {
 
 let client: AiClient | undefined;
 
+function isProduction(): boolean {
+  return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
+}
+
 /**
  * Server-only Claude client. `AI_MOCK=1` (e2e tests, local demos) returns a deterministic mock that
- * never calls the network. Otherwise a real client from ANTHROPIC_API_KEY (server-only, never NEXT_PUBLIC_).
+ * never calls the network, but never in production (NODE_ENV or VERCEL_ENV "production"): there a stray
+ * AI_MOCK is logged and ignored. Otherwise a real client from ANTHROPIC_API_KEY (server-only, never NEXT_PUBLIC_).
  */
 export function getAiClient(): AiClient {
-  if (process.env.AI_MOCK === "1") return mockAiClient;
+  if (process.env.AI_MOCK === "1") {
+    if (!isProduction()) return mockAiClient;
+    console.error("[ai-client] AI_MOCK=1 is ignored in production; using the real Claude client");
+  }
   if (!client) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set (see .env.example)");
