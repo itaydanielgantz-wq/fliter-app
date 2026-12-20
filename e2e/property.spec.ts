@@ -4,7 +4,7 @@ import { SEED_LEASES, SEED_OWNERS, SEED_PROPERTIES, SEED_TENANTS, PRIVATE_BUCKET
 import { serviceClient } from "../tests/db/env";
 import { daysBetween, todayInIsrael } from "../lib/leases/reminders";
 import { signInAs } from "./helpers/auth";
-import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
+import { BIALIK_LEASE_LOCK, ROW_COUNTS_LOCK, withLock } from "./helpers/lock";
 
 const PHOTO = path.join(__dirname, "fixtures", "photo.jpg");
 
@@ -129,7 +129,8 @@ test.describe("desktop (Li)", () => {
     }));
 
   test("פתח on a document redirects to a signed URL", async ({ page, request }) =>
-    withLock(BIALIK_LEASE_LOCK, async () => {
+    // It adds a lease_documents row for a moment: new-contract.spec counts those.
+    withLock(BIALIK_LEASE_LOCK, () => withLock(ROW_COUNTS_LOCK, async () => {
       // Give bialik's lease a document for this test only.
       const svc = serviceClient();
       const objectPath = `contracts/e2e-property-${Date.now()}.pdf`;
@@ -155,7 +156,7 @@ test.describe("desktop (Li)", () => {
         await svc.from("lease_documents").delete().eq("id", doc!.id);
         await svc.storage.from(PRIVATE_BUCKET).remove([objectPath]);
       }
-    }));
+    })));
 });
 
 test.describe("mobile (Tal)", () => {

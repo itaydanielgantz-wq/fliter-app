@@ -5,6 +5,7 @@ import { MOCK_CONTRACT_FIELDS } from "../lib/ai/mock-data";
 import { PRIVATE_BUCKET } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
+import { acquireLock, ROW_COUNTS_LOCK } from "./helpers/lock";
 
 // Runs with AI_MOCK=1 (playwright.config.ts sets it for the dev server): the mock "reads" contract.pdf as
 // MOCK_CONTRACT_FIELDS, fails on contract-fail.pdf, and answers not-a-lease.pdf with isLease:false.
@@ -62,11 +63,25 @@ async function openReview(page: Page, name: string) {
 
 const field = (page: Page, key: string) => page.locator(`[data-field="${key}"]`);
 
+// The tests count rows in shared tables: hold ROW_COUNTS_LOCK from before the first count until the cleanup is done,
+// so other specs that add rows there (lease-end, property's document test) wait.
+let releaseRowCounts: (() => void) | undefined;
+
 test.beforeEach(async ({ page }) => {
+  releaseRowCounts = await acquireLock(ROW_COUNTS_LOCK);
   await signInAs(page, "li");
 });
 
 test.afterEach(async () => {
+  try {
+    await cleanUpRun();
+  } finally {
+    releaseRowCounts?.();
+    releaseRowCounts = undefined;
+  }
+});
+
+async function cleanUpRun() {
   const db = serviceClient();
   const drafts = await draftsOfRun();
   const paths = drafts.map((d) => d.path as string);
@@ -87,7 +102,7 @@ test.afterEach(async () => {
     await db.storage.from(PRIVATE_BUCKET).remove(paths);
     await db.from("contract_drafts").delete().in("path", paths);
   }
-});
+}
 
 test("upload a contract: the form is prefilled, not-found fields are marked, leaving saves nothing", async ({ page }) => {
   const before = await counts();

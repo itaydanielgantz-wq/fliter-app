@@ -7,7 +7,8 @@ import path from "node:path";
 
 const STALE_MS = 120_000;
 
-export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+/** Takes the lock (waiting for it) and returns the function that releases it. Prefer withLock. */
+export async function acquireLock(name: string): Promise<() => void> {
   const dir = path.join(os.tmpdir(), `fliter-e2e-lock-${name}`);
   for (;;) {
     try {
@@ -23,10 +24,15 @@ export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T
       await new Promise((r) => setTimeout(r, 100));
     }
   }
+  return () => fs.rmSync(dir, { recursive: true, force: true });
+}
+
+export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const release = await acquireLock(name);
   try {
     return await fn();
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    release();
   }
 }
 
@@ -35,3 +41,10 @@ export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T
  * take this lock: lease-end.spec renews that lease for a moment, and the others must not see it mid-change.
  */
 export const BIALIK_LEASE_LOCK = "bialik-lease";
+
+/**
+ * new-contract.spec counts every row of properties / leases / lease_tenants / guarantees / lease_documents
+ * before and after. Tests that add or remove rows there take this lock, so the counts never move under it.
+ * When a test needs both, take BIALIK_LEASE_LOCK first, then this one.
+ */
+export const ROW_COUNTS_LOCK = "row-counts";

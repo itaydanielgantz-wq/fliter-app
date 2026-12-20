@@ -6,7 +6,7 @@ import { addDays, todayInIsrael } from "../lib/leases/reminders";
 import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_USERS } from "../tests/fixtures/seed";
 import { serviceClient, signedInClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
-import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
+import { BIALIK_LEASE_LOCK, ROW_COUNTS_LOCK, withLock } from "./helpers/lock";
 
 // End of contract (Task 10). Runs with AI_MOCK=1: the mock "reads" contract.pdf as MOCK_CONTRACT_FIELDS
 // (option fields not found) and fails on contract-fail.pdf. Li works on desktop.
@@ -44,7 +44,8 @@ async function openRenewal(page: Page) {
 
 test("renewal: approving new dates updates the lease, the end120 reminder goes away, the token stays", async ({ page }) => {
   test.setTimeout(120_000);
-  await withLock(BIALIK_LEASE_LOCK, async () => {
+  // It adds a lease_documents row (new-contract.spec counts those): bialik's lock first, then the row-counts lock.
+  await withLock(BIALIK_LEASE_LOCK, () => withLock(ROW_COUNTS_LOCK, async () => {
     const svc = serviceClient();
     const { data: before, error } = await svc.from("leases").select(LEASE_COLUMNS).eq("id", bialikLease.id).single();
     if (error || !before) throw new Error(`reading bialik's lease: ${error?.message}`);
@@ -127,7 +128,7 @@ test("renewal: approving new dates updates the lease, the end120 reminder goes a
         await svc.from("lease_documents").delete().in("id", added.map((d) => d.id as string));
       }
     }
-  });
+  }));
 });
 
 test("renewal: an unreadable file leaves the fields empty, and ביטול deletes the upload and saves nothing", async ({ page }) => {
@@ -170,126 +171,132 @@ test("renewal: an unreadable file leaves the fields empty, and ביטול delete
 
 test("leaving: the checklist gates סיים חוזה; after it the tenant link stops and the apartment is פנויה", async ({ page }) => {
   test.setTimeout(120_000);
-  const svc = serviceClient();
-  const run = randomBytes(4).toString("hex");
-  const address = `רחוב העזיבה ${run}`;
-  const token = randomBytes(24).toString("hex");
-  const today = todayInIsrael();
+  // It adds and removes properties, leases, tenants and guarantees: new-contract.spec counts those.
+  await withLock(ROW_COUNTS_LOCK, async () => {
+    const svc = serviceClient();
+    const run = randomBytes(4).toString("hex");
+    const address = `רחוב העזיבה ${run}`;
+    const token = randomBytes(24).toString("hex");
+    const today = todayInIsrael();
 
-  const { data: property, error: pErr } = await svc
-    .from("properties")
-    .insert({ address, city: "חולון", unit: "4", status: "occupied" })
-    .select("id")
-    .single();
-  if (pErr || !property) throw new Error(`creating the property: ${pErr?.message}`);
-  const propertyId = property.id as string;
-  let leaseId: string | null = null;
-  try {
-    const { data: lease, error: lErr } = await svc
-      .from("leases")
-      .insert({
-        property_id: propertyId,
-        start_date: addDays(today, -340),
-        end_date: addDays(today, 25),
-        rent: 4100,
-        status: "active",
-        token,
-      })
+    const { data: property, error: pErr } = await svc
+      .from("properties")
+      .insert({ address, city: "חולון", unit: "4", status: "occupied" })
       .select("id")
       .single();
-    if (lErr || !lease) throw new Error(`creating the lease: ${lErr?.message}`);
-    leaseId = lease.id as string;
-    await svc.from("lease_tenants").insert({ lease_id: leaseId, name: "דייר עוזב", phone: "050-1112233" });
-    const { data: guarantee } = await svc
-      .from("guarantees")
-      .insert({ lease_id: leaseId, kind: "cheque", amount: 12300, notes: "צ׳ק ביטחון", returned: false })
-      .select("id")
-      .single();
+    if (pErr || !property) throw new Error(`creating the property: ${pErr?.message}`);
+    const propertyId = property.id as string;
+    let leaseId: string | null = null;
+    try {
+      const { data: lease, error: lErr } = await svc
+        .from("leases")
+        .insert({
+          property_id: propertyId,
+          start_date: addDays(today, -340),
+          end_date: addDays(today, 25),
+          rent: 4100,
+          status: "active",
+          token,
+        })
+        .select("id")
+        .single();
+      if (lErr || !lease) throw new Error(`creating the lease: ${lErr?.message}`);
+      leaseId = lease.id as string;
+      await svc.from("lease_tenants").insert({ lease_id: leaseId, name: "דייר עוזב", phone: "050-1112233" });
+      const { data: guarantee } = await svc
+        .from("guarantees")
+        .insert({ lease_id: leaseId, kind: "cheque", amount: 12300, notes: "צ׳ק ביטחון", returned: false })
+        .select("id")
+        .single();
 
-    // The link works while the lease is active.
-    await page.goto(`/t/${token}`);
-    await expect(page.getByText(address)).toBeVisible();
+      // The link works while the lease is active.
+      await page.goto(`/t/${token}`);
+      await expect(page.getByText(address)).toBeVisible();
 
-    await page.goto(`/properties/${propertyId}`);
-    await page.getByRole("link", { name: "סיום חוזה / חידוש" }).click();
-    await page.getByRole("link", { name: "עוזבים" }).click();
-    await expect(page).toHaveURL(/path=leave/);
+      await page.goto(`/properties/${propertyId}`);
+      await page.getByRole("link", { name: "סיום חוזה / חידוש" }).click();
+      await page.getByRole("link", { name: "עוזבים" }).click();
+      await expect(page).toHaveURL(/path=leave/);
 
-    const checklist = page.getByRole("region", { name: "רשימת עזיבה" });
-    const finish = checklist.getByRole("button", { name: "סיים חוזה" });
-    await expect(finish).toBeDisabled();
-    // No move-out photos yet: a warning, but not blocking.
-    await expect(checklist).toContainText("תמונות עזיבה: 0");
-    await expect(checklist).toContainText("עדיין אין תמונות עזיבה");
+      const checklist = page.getByRole("region", { name: "רשימת עזיבה" });
+      const finish = checklist.getByRole("button", { name: "סיים חוזה" });
+      await expect(finish).toBeDisabled();
+      // No move-out photos yet: a warning, but not blocking.
+      await expect(checklist).toContainText("תמונות עזיבה: 0");
+      await expect(checklist).toContainText("עדיין אין תמונות עזיבה");
 
-    await checklist.getByLabel("צילום או בחירת תמונות").setInputFiles(PHOTO);
-    await checklist.getByRole("button", { name: "העלאת התמונות" }).click();
-    await expect(checklist).toContainText("תמונות עזיבה: 1", { timeout: 15_000 });
-    await expect(checklist).not.toContainText("עדיין אין תמונות עזיבה");
-    const { data: photos } = await svc.from("property_photos").select("kind").eq("property_id", propertyId);
-    expect((photos ?? []).map((p) => p.kind)).toEqual(["moveout"]);
+      await checklist.getByLabel("צילום או בחירת תמונות").setInputFiles(PHOTO);
+      await checklist.getByRole("button", { name: "העלאת התמונות" }).click();
+      await expect(checklist).toContainText("תמונות עזיבה: 1", { timeout: 15_000 });
+      await expect(checklist).not.toContainText("עדיין אין תמונות עזיבה");
+      const { data: photos } = await svc.from("property_photos").select("kind").eq("property_id", propertyId);
+      expect((photos ?? []).map((p) => p.kind)).toEqual(["moveout"]);
 
-    await checklist.getByLabel("תשלומים נסגרו").check();
-    await expect(finish).toBeDisabled(); // the guarantee is not returned yet
+      await checklist.getByLabel("תשלומים נסגרו").check();
+      await expect(finish).toBeDisabled(); // the guarantee is not returned yet
 
-    const returned = checklist.getByRole("checkbox", { name: /הוחזרה/ });
-    await expect(returned).toHaveCount(1);
-    await returned.check();
-    await expect
-      .poll(async () => (await svc.from("guarantees").select("returned").eq("id", guarantee!.id).single()).data?.returned)
-      .toBe(true);
-    await expect(finish).toBeEnabled();
+      const returned = checklist.getByRole("checkbox", { name: /הוחזרה/ });
+      await expect(returned).toHaveCount(1);
+      await returned.check();
+      await expect
+        .poll(async () => (await svc.from("guarantees").select("returned").eq("id", guarantee!.id).single()).data?.returned)
+        .toBe(true);
+      await expect(finish).toBeEnabled();
 
-    // Unchecking "תשלומים נסגרו" disables it again.
-    await checklist.getByLabel("תשלומים נסגרו").uncheck();
-    await expect(finish).toBeDisabled();
-    await checklist.getByLabel("תשלומים נסגרו").check();
+      // Unchecking "תשלומים נסגרו" disables it again.
+      await checklist.getByLabel("תשלומים נסגרו").uncheck();
+      await expect(finish).toBeDisabled();
+      await checklist.getByLabel("תשלומים נסגרו").check();
 
-    await finish.click();
-    await expect(page).toHaveURL(new RegExp(`/properties/${propertyId}\\?ended=1$`), { timeout: 15_000 });
-    await expect(page.getByRole("status").filter({ hasText: "החוזה הסתיים" })).toBeVisible();
-    await expect(page.locator(".status-row").getByText("פנויה", { exact: true })).toBeVisible();
+      await finish.click();
+      await expect(page).toHaveURL(new RegExp(`/properties/${propertyId}\\?ended=1$`), { timeout: 15_000 });
+      await expect(page.getByRole("status").filter({ hasText: "החוזה הסתיים" })).toBeVisible();
+      await expect(page.locator(".status-row").getByText("פנויה", { exact: true })).toBeVisible();
 
-    const { data: leaseAfter } = await svc.from("leases").select("status, token").eq("id", leaseId).single();
-    expect(leaseAfter).toEqual({ status: "ended", token });
-    const { data: propertyAfter } = await svc.from("properties").select("status").eq("id", propertyId).single();
-    expect(propertyAfter!.status).toBe("vacant");
+      const { data: leaseAfter } = await svc.from("leases").select("status, token").eq("id", leaseId).single();
+      expect(leaseAfter).toEqual({ status: "ended", token });
+      const { data: propertyAfter } = await svc.from("properties").select("status").eq("id", propertyId).single();
+      expect(propertyAfter!.status).toBe("vacant");
 
-    await page.goto(`/t/${token}`);
-    await expect(page.getByText(ENDED)).toBeVisible();
-    await expect(page.getByText(address)).toHaveCount(0);
+      await page.goto(`/t/${token}`);
+      await expect(page.getByText(ENDED)).toBeVisible();
+      await expect(page.getByText(address)).toHaveCount(0);
 
-    await page.goto("/properties");
-    const row = page.getByRole("table").getByRole("row").filter({ hasText: address });
-    await expect(row.getByText("פנויה", { exact: true })).toBeVisible();
-  } finally {
-    const { data: photos } = await svc.from("property_photos").select("path").eq("property_id", propertyId);
-    if (photos?.length) await svc.storage.from(PRIVATE_BUCKET).remove(photos.map((p) => p.path as string));
-    if (leaseId) await svc.from("leases").delete().eq("id", leaseId); // tenants and guarantees cascade
-    await svc.from("properties").delete().eq("id", propertyId); // photos rows cascade
-  }
+      await page.goto("/properties");
+      const row = page.getByRole("table").getByRole("row").filter({ hasText: address });
+      await expect(row.getByText("פנויה", { exact: true })).toBeVisible();
+    } finally {
+      const { data: photos } = await svc.from("property_photos").select("path").eq("property_id", propertyId);
+      if (photos?.length) await svc.storage.from(PRIVATE_BUCKET).remove(photos.map((p) => p.path as string));
+      if (leaseId) await svc.from("leases").delete().eq("id", leaseId); // tenants and guarantees cascade
+      await svc.from("properties").delete().eq("id", propertyId); // photos rows cascade
+    }
+  });
 });
 
 test("סיים חוזה is refused on the server while a guarantee is not returned", async () => {
-  // The button is disabled in the browser; this checks the RPC guard itself, signed in as Li.
-  const svc = serviceClient();
-  const { data: property } = await svc
-    .from("properties")
-    .insert({ address: `רחוב השמירה ${randomBytes(4).toString("hex")}`, city: "חולון", status: "occupied" })
-    .select("id")
-    .single();
-  const propertyId = property!.id as string;
-  const { data: lease } = await svc.from("leases").insert({ property_id: propertyId, status: "active" }).select("id").single();
-  const leaseId = lease!.id as string;
-  try {
-    await svc.from("guarantees").insert({ lease_id: leaseId, kind: "deposit", amount: 5000, returned: false });
-    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
-    const { error } = await li.rpc("end_lease", { p_lease_id: leaseId });
-    expect(error?.message).toMatch(/guarantees not returned/);
-    const { data: still } = await svc.from("leases").select("status").eq("id", leaseId).single();
-    expect(still!.status).toBe("active");
-  } finally {
-    await svc.from("leases").delete().eq("id", leaseId);
-    await svc.from("properties").delete().eq("id", propertyId);
-  }
+  // It adds and removes properties, leases, tenants and guarantees: new-contract.spec counts those.
+  await withLock(ROW_COUNTS_LOCK, async () => {
+    // The button is disabled in the browser; this checks the RPC guard itself, signed in as Li.
+    const svc = serviceClient();
+    const { data: property } = await svc
+      .from("properties")
+      .insert({ address: `רחוב השמירה ${randomBytes(4).toString("hex")}`, city: "חולון", status: "occupied" })
+      .select("id")
+      .single();
+    const propertyId = property!.id as string;
+    const { data: lease } = await svc.from("leases").insert({ property_id: propertyId, status: "active" }).select("id").single();
+    const leaseId = lease!.id as string;
+    try {
+      await svc.from("guarantees").insert({ lease_id: leaseId, kind: "deposit", amount: 5000, returned: false });
+      const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+      const { error } = await li.rpc("end_lease", { p_lease_id: leaseId });
+      expect(error?.message).toMatch(/guarantees not returned/);
+      const { data: still } = await svc.from("leases").select("status").eq("id", leaseId).single();
+      expect(still!.status).toBe("active");
+    } finally {
+      await svc.from("leases").delete().eq("id", leaseId);
+      await svc.from("properties").delete().eq("id", propertyId);
+    }
+  });
 });
