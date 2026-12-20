@@ -14,5 +14,5 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
   - Apartments: דיזנגוף 120, תל אביב (in its bedek period), ביאליק 15, רמת גן (lease ends in exactly 100 days), הרצל 40, תל אביב (vacant).
   - Tenant tokens: `seedtoken-dizengoff-active-0001`, `seedtoken-bialik-active-0002` (active), `seedtoken-dizengoff-ended-0003` (ended lease).
   - Vendors יוסי (אינסטלציה), מוטי (חשמל), אבי (מזגנים). Exactly one ticket with status `new`.
-- `migrations/0003_hardening.sql`: no TRUNCATE / TRIGGER / REFERENCES for `authenticated` and `anon` (RLS doesn't cover TRUNCATE), and later hardening (see the file).
+- `migrations/0003_hardening.sql`: no TRUNCATE / TRIGGER / REFERENCES for `authenticated` and `anon` (RLS doesn't cover TRUNCATE); `claim_tenant_submission` (the tenant link's atomic 5-per-hour limit, service role only); a unique index on `lease_documents(path)` that `renew_lease` relies on; the private bucket limited to 20 MB per file and PDF / photo types.
 - Sign-ups are off locally (`enable_signup: false` in `config.jsonc`): staff users are created by an admin, and the app signs in existing users only (`shouldCreateUser: false`). **The hosted project must also turn sign-ups off** (Dashboard → Authentication → Sign In / Providers → "Allow new users to sign up" off), because `config.jsonc` only configures the local stack.
