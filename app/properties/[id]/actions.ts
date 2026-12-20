@@ -48,7 +48,7 @@ export async function savePropertyPhotos(propertyId: string, kind: string, paths
   if (!pid.success || !k.success || !Array.isArray(paths) || paths.length === 0 || paths.length > MAX_PHOTOS_PER_UPLOAD) {
     return { status: "error", message: "לא הצלחנו לשמור את התמונות. נסו שוב." };
   }
-  const pathRe = new RegExp(`^photos/${pid.data}/[0-9a-f-]{36}\\.(jpg|png|webp|heic|heif|gif)$`);
+  const pathRe = new RegExp(`^photos/${pid.data}/[0-9a-f-]{36}\\.(jpg|png|webp|heic|heif)$`);
   if (!paths.every((p) => typeof p === "string" && pathRe.test(p))) {
     return { status: "error", message: "לא הצלחנו לשמור את התמונות. נסו שוב." };
   }

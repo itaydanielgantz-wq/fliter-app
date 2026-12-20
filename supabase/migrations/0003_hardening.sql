@@ -41,3 +41,74 @@ $$;
 
 revoke all on function public.claim_tenant_submission(text, integer) from public, anon, authenticated;
 grant execute on function public.claim_tenant_submission(text, integer) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- One storage path belongs to at most one lease document. renew_lease relies on this index instead of a
+-- check-then-insert (two quick clicks could both pass the check).
+-- ---------------------------------------------------------------------------
+
+create unique index lease_documents_path_key on public.lease_documents (path);
+
+-- renew_lease, as in 0002, with two changes: the path may end in .jpeg (like the app's CONTRACT_PATH), and a
+-- path already used by a lease document is caught from the unique index (same error as before: 23505,
+-- "document already used"; the raise rolls back the lease update too).
+create or replace function public.renew_lease(
+  p_lease_id uuid,
+  p_document_path text,
+  p_start_date date,
+  p_end_date date,
+  p_rent numeric,
+  p_option_months integer,
+  p_option_notice_date date
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_property_id uuid;
+begin
+  if not (select public.is_app_user()) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  if p_document_path is null or p_document_path !~ '^contracts/[0-9a-f-]{36}\.(pdf|jpg|jpeg|png)$' then
+    raise exception 'bad document path' using errcode = '22023';
+  end if;
+  -- A contract draft's file is not a renewal file (different table, so the index can't say it).
+  if exists (select 1 from public.contract_drafts where path = p_document_path) then
+    raise exception 'document already used' using errcode = '23505';
+  end if;
+
+  update public.leases
+  set start_date = p_start_date,
+      end_date = p_end_date,
+      rent = p_rent,
+      option_months = p_option_months,
+      option_notice_date = p_option_notice_date
+  where id = p_lease_id and status = 'active'
+  returning property_id into v_property_id;
+  if v_property_id is null then
+    raise exception 'active lease not found' using errcode = 'P0002';
+  end if;
+
+  begin
+    insert into public.lease_documents (lease_id, path, kind) values (p_lease_id, p_document_path, 'addendum');
+  exception when unique_violation then
+    raise exception 'document already used' using errcode = '23505';
+  end;
+  return v_property_id;
+end;
+$$;
+
+revoke all on function public.renew_lease(uuid, text, date, date, numeric, integer, date) from public, anon;
+grant execute on function public.renew_lease(uuid, text, date, date, numeric, integer, date) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- The private bucket takes only contracts and photos, each at most 20 MB (the app's own limit for contracts).
+-- ---------------------------------------------------------------------------
+
+update storage.buckets
+set file_size_limit = 20 * 1024 * 1024,
+    allowed_mime_types = array['application/pdf', 'image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp']
+where id = 'private';

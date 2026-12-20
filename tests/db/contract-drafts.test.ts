@@ -163,10 +163,14 @@ describe("createDraftRows", async () => {
     }
   });
 
-  it("refuses a file over 20 MB and deletes it", async () => {
+  it("a file over 20 MB never gets in: the bucket refuses it (0003), and no draft is made for it", async () => {
+    // The bucket's file_size_limit now stops it at upload, before createDraftRows' own size check can see it.
     const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
     const big = newPath();
-    await put(big, new Uint8Array(MAX_CONTRACT_BYTES + 1));
+    const { error } = await li.storage
+      .from(PRIVATE_BUCKET)
+      .upload(big, new Uint8Array(MAX_CONTRACT_BYTES + 1), { contentType: "application/pdf" });
+    expect(error).not.toBeNull();
     const res = await createDraftRows(li, [{ path: big, originalName: "גדול.pdf" }]);
     expect(res.ok && res.ids).toEqual([null]);
     const { data } = await service.storage.from(PRIVATE_BUCKET).exists(big);

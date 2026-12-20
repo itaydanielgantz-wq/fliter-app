@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { parseVendorList, splitTrades } from "@/lib/vendors/parse";
@@ -48,8 +49,9 @@ export async function addVendor(_prev: VendorFormState, formData: FormData): Pro
 /** Edit one row. The vendor id comes from a hidden field. */
 export async function updateVendor(_prev: VendorFormState, formData: FormData): Promise<VendorFormState> {
   await requireAppUser();
-  const id = String(formData.get("id") ?? "");
+  const id = z.uuid().safeParse(formData.get("id"));
   const values = readForm(formData);
+  if (!id.success) return { status: "error", message: "לא הצלחנו לשמור את השינויים. נסו שוב.", values };
   const problem = validate(values);
   if (problem) return { status: "error", message: problem, values };
 
@@ -57,7 +59,7 @@ export async function updateVendor(_prev: VendorFormState, formData: FormData): 
   const { data, error } = await supabase
     .from("vendors")
     .update({ name: values.name, phone: values.phone || null, trades: splitTrades(values.trades) })
-    .eq("id", id)
+    .eq("id", id.data)
     .select("id");
   if (error || !data?.length) return { status: "error", message: "לא הצלחנו לשמור את השינויים. נסו שוב.", values };
   revalidatePath("/vendors");

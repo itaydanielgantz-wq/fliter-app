@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { extractContract, type ContractFile } from "@/lib/ai/contract-extract";
+import { extractContract } from "@/lib/ai/contract-extract";
 import { optionalDate, optionalNumber } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
+import { CONTRACT_PATH, mediaTypeOfPath } from "@/lib/contracts/drafts";
 import { createClient } from "@/lib/supabase/server";
 
 // End of contract (Task 10). Every call uses the RLS client: only Tal and Li can read or write any of this.
@@ -13,13 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 const BUCKET = "private";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const Id = z.uuid();
-/** The browser uploads the addendum here (contracts/<uuid>.<ext>); nothing else is accepted. */
-const UPLOAD_PATH = /^contracts\/[0-9a-f-]{36}\.(pdf|jpg|png)$/;
-const MEDIA_TYPES: Record<string, ContractFile["mediaType"]> = {
-  pdf: "application/pdf",
-  jpg: "image/jpeg",
-  png: "image/png",
-};
+/** The browser uploads the addendum to contracts/<uuid>.<pdf|jpg|jpeg|png> (CONTRACT_PATH); nothing else is accepted. */
+const UPLOAD_PATH = CONTRACT_PATH;
 
 /** The fields Li approves on a renewal. Empty = keep the current value. */
 export type RenewalFields = {
@@ -63,7 +59,7 @@ export async function readRenewal(propertyId: string, path: string): Promise<Rea
     await supabase.storage.from(BUCKET).remove([path]);
     return { status: "error", message: "הקובץ גדול מ-20 מגה." };
   }
-  const mediaType = MEDIA_TYPES[path.slice(path.lastIndexOf(".") + 1)];
+  const mediaType = mediaTypeOfPath(path)!; // UPLOAD_PATH matched above
   const extracted = await extractContract({ bytes: new Uint8Array(await blob.arrayBuffer()), mediaType });
   if (!extracted) return { status: "ok", fields: null, notLease: false };
   return {

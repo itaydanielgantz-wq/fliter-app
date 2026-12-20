@@ -6,14 +6,14 @@ import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_USERS } from "../fix
 
 const service = serviceClient();
 const createdTicketIds: string[] = [];
-const testObjectPath = `rls-test/${Date.now()}-probe.txt`;
+const testObjectPath = `rls-test/${Date.now()}-probe.pdf`;
 let probeUploadError: string | null = "not uploaded";
 
 beforeAll(async () => {
   // A real object in the private bucket, so "anon sees nothing" is not just an empty bucket.
   const { error } = await service.storage
     .from(PRIVATE_BUCKET)
-    .upload(testObjectPath, new Blob(["probe"], { type: "text/plain" }), { upsert: true });
+    .upload(testObjectPath, new Blob(["%PDF-1.4 probe"], { type: "application/pdf" }), { upsert: true });
   probeUploadError = error ? error.message : null;
 });
 

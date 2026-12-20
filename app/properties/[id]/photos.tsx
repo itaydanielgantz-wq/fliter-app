@@ -16,7 +16,6 @@ const EXT_BY_TYPE: Record<string, string> = {
   "image/webp": "webp",
   "image/heic": "heic",
   "image/heif": "heif",
-  "image/gif": "gif",
 };
 
 type State =
@@ -46,6 +45,8 @@ export function PropertyPhotoUpload({ propertyId, kind: fixedKind }: { propertyI
     if (files.length > MAX_FILES) return setState({ status: "error", message: `אפשר להעלות עד ${MAX_FILES} תמונות בכל פעם.` });
     for (const f of files) {
       if (!f.type.startsWith("image/")) return setState({ status: "error", message: `הקובץ "${f.name}" אינו תמונה.` });
+      // The private bucket takes only these photo types (migration 0003).
+      if (!EXT_BY_TYPE[f.type]) return setState({ status: "error", message: `הקובץ "${f.name}" הוא סוג תמונה שאי אפשר לשמור.` });
       if (f.size > MAX_FILE_BYTES) return setState({ status: "error", message: `התמונה "${f.name}" גדולה מ-20 מגה.` });
     }
 
