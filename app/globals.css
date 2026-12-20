@@ -686,3 +686,67 @@ a {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
 }
+
+/* ---------- Choice chips (radio buttons shaped as chips; the tenant link's fault category) ---------- */
+
+.chip-choice {
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.chip-choice input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent-strong);
+}
+.chip-choice:has(input:checked) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+.chip-choice:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+/* ---------- Tenant link (/t/<token>): one column, built for a phone ---------- */
+
+.tenant-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.tenant-fieldset legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+.tenant-submit {
+  width: 100%;
+}
+.tenant-tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tenant-tickets li {
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+}
+.tenant-tickets li:last-child {
+  border-block-end: none;
+}
+.tenant-tickets p {
+  margin: var(--space-1) 0 0;
+}
+.tenant-ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.file-pick {
+  cursor: pointer;
+}
+.file-pick-input:focus-visible + .file-pick {
+  box-shadow: var(--focus-ring);
+}

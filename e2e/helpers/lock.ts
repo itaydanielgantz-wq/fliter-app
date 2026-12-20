@@ -1,0 +1,31 @@
+// A tiny cross-process lock for e2e tests (desktop and mobile run in parallel workers on one machine).
+// Use it around tests that read or change the same shared seed row, e.g. a test that briefly regenerates
+// a lease token while another worker opens that lease's tenant link.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const STALE_MS = 120_000;
+
+export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const dir = path.join(os.tmpdir(), `fliter-e2e-lock-${name}`);
+  for (;;) {
+    try {
+      fs.mkdirSync(dir);
+      break;
+    } catch {
+      // A crashed run can leave the lock behind: take it over once it is old.
+      try {
+        if (Date.now() - fs.statSync(dir).mtimeMs > STALE_MS) fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // it was just released
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}

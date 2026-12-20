@@ -1,17 +1,98 @@
 import type { Metadata } from "next";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { formatIsraelDate } from "@/lib/tenant/format";
+import { TICKET_STATUS_LABELS, isTicketStatus } from "@/lib/tickets/status";
+import { findLeaseByToken } from "./lease";
+import { LINK_ENDED, LINK_INVALID } from "./messages";
+import { TenantTicketForm } from "./ticket-form";
+
+// Every visit reads the lease fresh (a regenerated or ended link stops working at once).
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "פליטר",
+  robots: { index: false, follow: false },
 };
 
-// Public tenant link. Placeholder only: Task 8 builds it (address, opening a fault, "התקלות שלי").
-export default function TenantPage() {
+function Message({ text }: { text: string }) {
   return (
     <main className="auth-page">
-      <section className="card auth-card">
+      <section className="card auth-card stack">
         <p className="brand-mark">פליטר</p>
-        <h1>פתיחת תקלה</h1>
+        <p className="notice notice-error" role="alert">
+          {text}
+        </p>
       </section>
+    </main>
+  );
+}
+
+/**
+ * The public tenant link: the apartment's address, "פתיחת תקלה" and "התקלות שלי".
+ * The only public surface. It reads with the service role (the tenant has no session), always scoped
+ * by the token's lease, and selects nothing the tenant doesn't need.
+ */
+export default async function TenantPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const admin = createAdminClient();
+  const lease = await findLeaseByToken(admin, token);
+  if (!lease) return <Message text={LINK_INVALID} />;
+  if (lease.status !== "active") return <Message text={LINK_ENDED} />;
+
+  // Only this lease's faults: an earlier tenant's faults on the same apartment stay out.
+  const { data } = await admin
+    .from("tickets")
+    .select("category, description, status, created_at")
+    .eq("lease_id", lease.id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  const tickets = data ?? [];
+
+  return (
+    <main className="auth-page">
+      <div className="auth-card stack">
+        <header className="card">
+          <p className="brand-mark">פליטר</p>
+          <h1>{lease.address}</h1>
+          <p className="muted">
+            {lease.city}
+            {lease.unit ? `, דירה ${lease.unit}` : ""}
+          </p>
+        </header>
+
+        <section className="card stack" aria-labelledby="open-fault">
+          <h2 id="open-fault" className="card-title">
+            פתיחת תקלה
+          </h2>
+          <TenantTicketForm token={token} />
+        </section>
+
+        <section className="card stack" aria-labelledby="my-faults">
+          <h2 id="my-faults" className="card-title">
+            התקלות שלי
+          </h2>
+          {tickets.length === 0 ? (
+            <p className="muted">עוד לא פתחתם תקלות.</p>
+          ) : (
+            <ul className="tenant-tickets">
+              {tickets.map((t, i) => (
+                <li key={i}>
+                  <div className="tenant-ticket-head">
+                    <strong>{t.category as string}</strong>
+                    {isTicketStatus(t.status) && (
+                      <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
+                    )}
+                  </div>
+                  {t.description ? <p>{t.description as string}</p> : null}
+                  <p className="muted">
+                    נפתחה ב-<span className="ltr">{formatIsraelDate(t.created_at as string)}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </main>
   );
 }

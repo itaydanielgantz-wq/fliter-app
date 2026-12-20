@@ -71,6 +71,9 @@ Controls: `--control-height` 48px for buttons and inputs. Card shadow: `--shadow
 - **Notice:** `.notice`, `.notice-warning`, `.notice-error` (gold/orange/red bar on the inline-start side).
 - **Filter chips:** `<nav class="chip-row" aria-label="…">` with `<a class="chip">` links; the selected one has
   `aria-current="true"` (gold-tint fill, gold border). Used for the vendor book's trade filter.
+  For a choice in a form, use `<label class="chip chip-choice"><input type="radio">…</label>` (the checked one gets the same
+  gold tint). Used for the tenant link's fault category. A file picker hides the native input (`.visually-hidden`) and shows
+  a `<label class="btn btn-secondary file-pick">` with Hebrew words instead.
 - **Helpers:** `.muted`, `.ltr`, `.visually-hidden`, `.stack`, `.grid-2`, `.page-header`.
 
 ## Status labels
