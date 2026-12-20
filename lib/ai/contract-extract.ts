@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { getAiClient, type AiClient } from "./client";
+import { shrinkForReading } from "./image-resize";
 import { ContractFieldsSchema, type ContractFields } from "./schemas";
 
 export type ContractFile = { bytes: Uint8Array; mediaType: "application/pdf" | "image/jpeg" | "image/png" };
@@ -48,6 +49,8 @@ function logFailure(reason: string, error?: unknown) {
 export async function extractContract(file: ContractFile, client?: AiClient): Promise<ContractFields | null> {
   try {
     const ai = client ?? getAiClient();
+    // Phone photos are read from a reduced copy (the API caps images at ~5 MB); the original stays in storage.
+    const readable = await shrinkForReading(file);
     const response = await ai.beta.messages.parse({
       model: EXTRACT_MODEL,
       max_tokens: 16000,
@@ -55,7 +58,7 @@ export async function extractContract(file: ContractFile, client?: AiClient): Pr
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(ContractFieldsSchema) },
       system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: [fileBlock(file), { type: "text", text: INSTRUCTION }] }],
+      messages: [{ role: "user", content: [fileBlock(readable), { type: "text", text: INSTRUCTION }] }],
     });
 
     // Check why the model stopped before reading any output.

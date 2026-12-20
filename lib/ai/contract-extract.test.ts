@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiClient } from "./client";
 import { extractContract } from "./contract-extract";
@@ -98,6 +99,18 @@ describe("extractContract", () => {
       type: "image",
       source: { type: "base64", media_type: "image/png", data: Buffer.from(PNG.bytes).toString("base64") },
     });
+  });
+
+  it("sends a reduced JPEG copy of a large phone photo (longest side 2000px)", async () => {
+    const big = await sharp({ create: { width: 4032, height: 3024, channels: 3, background: "#ddd" } }).jpeg().toBuffer();
+    const { client, parse } = mockClient(() => ok(FIELDS));
+    await extractContract({ bytes: new Uint8Array(big), mediaType: "image/jpeg" }, client);
+    const params = parse.mock.calls[0][0] as Params;
+    const block = params.messages[0].content[0] as { type: string; source: { media_type: string; data: string } };
+    expect(block.type).toBe("image");
+    expect(block.source.media_type).toBe("image/jpeg");
+    const meta = await sharp(Buffer.from(block.source.data, "base64")).metadata();
+    expect([meta.width, meta.height]).toEqual([2000, 1500]);
   });
 
   it("returns null on a refusal, without reading the output", async () => {
