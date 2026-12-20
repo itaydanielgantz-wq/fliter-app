@@ -86,3 +86,13 @@ test("paste a list, preview it, then save all", async ({ page }) => {
   await expect(page.getByRole("table").getByRole("row").filter({ hasText: a })).toContainText("050-5551111");
   await expect(page.getByRole("table").getByRole("row").filter({ hasText: b })).toContainText("חשמל");
 });
+
+test("adding a vendor with no name shows a Hebrew message and keeps the phone", async ({ page }) => {
+  await page.goto("/vendors");
+  const addForm = page.getByRole("form", { name: "הוספת ספק" });
+  await expect(addForm).toHaveAttribute("novalidate", "");
+  await addForm.getByLabel("טלפון").fill("050-1112233");
+  await addForm.getByRole("button", { name: "הוספת ספק" }).click();
+  await expect(addForm.getByRole("alert")).toHaveText("חסר שם לספק.");
+  await expect(addForm.getByLabel("טלפון")).toHaveValue("050-1112233");
+});

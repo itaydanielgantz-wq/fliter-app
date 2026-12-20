@@ -6,7 +6,7 @@ export function VendorFormFields({ idPrefix, values }: { idPrefix: string; value
     <>
       <div className="field">
         <label htmlFor={`${idPrefix}-name`}>שם</label>
-        <input id={`${idPrefix}-name`} name="name" className="input" required defaultValue={values?.name ?? ""} />
+        <input id={`${idPrefix}-name`} name="name" className="input" required data-required-message="חסר שם לספק." defaultValue={values?.name ?? ""} />
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-phone`}>טלפון</label>

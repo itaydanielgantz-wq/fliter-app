@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
+import { useRequiredCheck } from "@/lib/forms/required";
 import { vendorGreetingMessage } from "@/lib/messages/templates";
 import { updateVendor, type VendorFormState } from "./actions";
 import { VendorFormFields } from "./vendor-form-fields";
@@ -13,6 +14,7 @@ const COLUMNS = 4;
 export function VendorRow({ vendor }: { vendor: VendorRowData }) {
   const [open, setOpen] = useState<"none" | "edit" | "message">("none");
   const [state, action, pending] = useActionState<VendorFormState, FormData>(updateVendor, { status: "idle" });
+  const required = useRequiredCheck();
 
   // Close the edit form once a save went through (the action revalidates the page data).
   // Adjusting state during render when the action result changes, as React recommends, not in an effect.
@@ -62,16 +64,24 @@ export function VendorRow({ vendor }: { vendor: VendorRowData }) {
             <form
               key={state.status === "error" ? JSON.stringify(state.values) : "edit"}
               action={action}
+              onSubmit={required.onSubmit}
+              noValidate
               aria-label={`עריכת ${vendor.name}`}
             >
               <input type="hidden" name="id" value={vendor.id} />
               <div className="grid-2">
                 <VendorFormFields idPrefix={`edit-${vendor.id}`} values={values} />
               </div>
-              {state.status === "error" && (
+              {required.message ? (
                 <p className="field-error" role="alert">
-                  {state.message}
+                  {required.message}
                 </p>
+              ) : (
+                state.status === "error" && (
+                  <p className="field-error" role="alert">
+                    {state.message}
+                  </p>
+                )
               )}
               <div className="btn-row">
                 <button type="submit" className="btn btn-primary" disabled={pending}>

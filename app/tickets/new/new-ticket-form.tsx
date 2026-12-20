@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { firstMissingRequired } from "@/lib/forms/required";
 import { createClient } from "@/lib/supabase/browser";
 import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
 import { MAX_DESCRIPTION_LENGTH, MAX_PHOTOS, PHOTO_EXTENSIONS, isAllowedPhotoType, validateUploads, type PhotoType } from "@/lib/tenant/limits";
@@ -39,6 +40,11 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    const missing = firstMissingRequired(e.currentTarget);
+    if (missing) {
+      missing.field.focus();
+      return setState({ status: "error", message: missing.message });
+    }
     const formData = new FormData(e.currentTarget);
     const files = Array.from(filesRef.current?.files ?? []).filter((f) => f.size > 0);
     const check = validateUploads(files.map((f) => ({ type: f.type, size: f.size })));
@@ -74,10 +80,10 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
   }
 
   return (
-    <form onSubmit={submit} className="stack">
+    <form onSubmit={submit} className="stack" noValidate>
       <div className="field">
         <label htmlFor={`${uid}-property`}>דירה</label>
-        <select id={`${uid}-property`} name="propertyId" className="select" required defaultValue="" disabled={busy}>
+        <select id={`${uid}-property`} name="propertyId" className="select" required data-required-message="בחרו דירה." defaultValue="" disabled={busy}>
           <option value="" disabled>
             בחרו דירה
           </option>
@@ -94,7 +100,7 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
         <div className="chip-row">
           {TENANT_CATEGORIES.map((c) => (
             <label key={c} className="chip chip-choice">
-              <input type="radio" name="category" value={c} required />
+              <input type="radio" name="category" value={c} required data-required-message="בחרו את סוג התקלה." />
               {c}
             </label>
           ))}
@@ -109,6 +115,7 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
           className="textarea"
           rows={4}
           required
+          data-required-message="כתבו בקצרה מה קרה."
           maxLength={MAX_DESCRIPTION_LENGTH}
           disabled={busy}
         />

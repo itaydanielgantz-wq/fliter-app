@@ -207,6 +207,23 @@ test.describe("desktop (Li)", () => {
 test.describe("mobile (Tal)", () => {
   test.skip(({ isMobile }) => !isMobile, "Tal opens a fault from his phone");
 
+  test("an empty form gets Hebrew messages, not the browser's bubble", async ({ page }) => {
+    await page.goto("/tickets/new");
+    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "פתיחת התקלה" }) });
+    await expect(form).toHaveAttribute("novalidate", "");
+    const submit = page.getByRole("button", { name: "פתיחת התקלה" });
+    const alert = (text: string) => page.getByRole("alert").filter({ hasText: text });
+    await submit.click();
+    await expect(alert("בחרו דירה.")).toBeVisible();
+    await page.getByLabel("דירה").selectOption(SEED_PROPERTIES.bialik.id);
+    await submit.click();
+    await expect(alert("בחרו את סוג התקלה.")).toBeVisible();
+    await page.getByRole("radio", { name: "אחר" }).check();
+    await submit.click();
+    await expect(alert("כתבו בקצרה מה קרה.")).toBeVisible();
+    await expect(page).toHaveURL(/\/tickets\/new$/);
+  });
+
   test("an error keeps what Tal typed and picked (6 photos is one too many)", async ({ page }) => {
     await page.goto("/tickets/new");
     const description = `לא נשמר ${randomUUID()}`;

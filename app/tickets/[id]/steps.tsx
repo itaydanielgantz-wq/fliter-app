@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useMemo, useState } from "react";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
+import { useRequiredCheck } from "@/lib/forms/required";
 import { ownerApprovalMessage, tenantArrivalMessage, vendorMessage } from "@/lib/messages/templates";
 import { profit } from "@/lib/tickets/flags";
 import { formatShekels, PAYER_LABELS } from "@/lib/tickets/format";
@@ -19,7 +20,14 @@ import {
 
 const IDLE: StepState = { status: "idle" };
 
-function StepResult({ state, ok }: { state: StepState; ok?: string }) {
+function StepResult({ state, ok, missing }: { state: StepState; ok?: string; missing?: string | null }) {
+  if (missing) {
+    return (
+      <p className="notice notice-error" role="alert">
+        {missing}
+      </p>
+    );
+  }
   if (state.status === "error") {
     return (
       <p className="notice notice-error" role="alert">
@@ -55,19 +63,20 @@ export function LoggedWhatsApp({
 export function ResolveStep({ ticketId }: { ticketId: string }) {
   const uid = useId();
   const [state, action, pending] = useActionState(resolveByPhone, IDLE);
+  const required = useRequiredCheck();
   return (
-    <form action={action} className="stack">
+    <form action={action} onSubmit={required.onSubmit} noValidate className="stack">
       <input type="hidden" name="ticketId" value={ticketId} />
       <div className="field">
         <label htmlFor={`${uid}-note`}>מה סוכם בשיחה</label>
-        <textarea id={`${uid}-note`} name="note" className="textarea" rows={2} required maxLength={1000} />
+        <textarea id={`${uid}-note`} name="note" className="textarea" rows={2} required data-required-message="כתבו בקצרה מה סוכם בשיחה." maxLength={1000} />
       </div>
       <div className="btn-row">
         <button type="submit" className="btn btn-secondary" disabled={pending}>
           פתרתי בשיחה
         </button>
       </div>
-      <StepResult state={state} />
+      <StepResult state={state} missing={required.message} />
     </form>
   );
 }
@@ -184,10 +193,12 @@ export function CostStep({
   const uid = useId();
   const [state, action, pending] = useActionState(saveEstimate, IDLE);
   const [approval, approve, approving] = useActionState(recordOwnerApproval, IDLE);
+  const costCheck = useRequiredCheck();
+  const approvalCheck = useRequiredCheck();
 
   return (
     <div className="stack">
-      <form action={action} className="stack">
+      <form action={action} onSubmit={costCheck.onSubmit} noValidate className="stack">
         <input type="hidden" name="ticketId" value={ticketId} />
         <div className="field">
           <label htmlFor={`${uid}-cost`}>הערכת עלות (₪)</label>
@@ -198,6 +209,7 @@ export function CostStep({
             inputMode="decimal"
             defaultValue={estimatedCost ?? ""}
             required
+            data-required-message="כתבו סכום במספרים, למשל 800."
           />
           <p className="field-hint">
             סף האישור של בעל הדירה: <span className="ltr">{formatShekels(approvalLimit)}</span>
@@ -208,7 +220,7 @@ export function CostStep({
             שמירת העלות
           </button>
         </div>
-        <StepResult state={state} ok="העלות נשמרה." />
+        <StepResult state={state} ok="העלות נשמרה." missing={costCheck.message} />
       </form>
 
       {needsApproval && estimatedCost !== null && (
@@ -232,12 +244,12 @@ export function CostStep({
               {approvalNote ? `: ${approvalNote}` : ""}
             </p>
           ) : (
-            <form action={approve} className="stack">
+            <form action={approve} onSubmit={approvalCheck.onSubmit} noValidate className="stack">
               <input type="hidden" name="ticketId" value={ticketId} />
               <div className="grid-2">
                 <div className="field">
                   <label htmlFor={`${uid}-approved-on`}>תאריך האישור</label>
-                  <input id={`${uid}-approved-on`} name="approvedOn" type="date" className="input" defaultValue={today} required />
+                  <input id={`${uid}-approved-on`} name="approvedOn" type="date" className="input" defaultValue={today} required data-required-message="בחרו את תאריך האישור." />
                 </div>
                 <div className="field">
                   <label htmlFor={`${uid}-approval-note`}>הערה</label>
@@ -249,7 +261,7 @@ export function CostStep({
                   בעל הדירה אישר
                 </button>
               </div>
-              <StepResult state={approval} />
+              <StepResult state={approval} missing={approvalCheck.message} />
             </form>
           )}
         </div>
@@ -280,9 +292,10 @@ export function ArrivalStep({
 }) {
   const uid = useId();
   const [state, action, pending] = useActionState(scheduleArrival, IDLE);
+  const required = useRequiredCheck();
   return (
     <div className="stack">
-      <form action={action} className="stack">
+      <form action={action} onSubmit={required.onSubmit} noValidate className="stack">
         <input type="hidden" name="ticketId" value={ticketId} />
         <div className="field">
           <label htmlFor={`${uid}-at`}>מועד ההגעה</label>
@@ -293,6 +306,7 @@ export function ArrivalStep({
             className="input"
             defaultValue={scheduledLocal ?? ""}
             required
+            data-required-message="בחרו תאריך ושעה."
           />
           <p className="field-hint">לפי שעון ישראל.</p>
         </div>
@@ -301,7 +315,7 @@ export function ArrivalStep({
             שמירת המועד
           </button>
         </div>
-        <StepResult state={state} ok="המועד נשמר." />
+        <StepResult state={state} ok="המועד נשמר." missing={required.message} />
       </form>
       {arrivalText &&
         (tenant ? (
@@ -333,12 +347,13 @@ function toNumber(s: string): number | null {
 export function CloseStep({ ticketId }: { ticketId: string }) {
   const uid = useId();
   const [state, action, pending] = useActionState(closeTicket, IDLE);
+  const required = useRequiredCheck();
   const [vendorCost, setVendorCost] = useState("");
   const [ownerCharge, setOwnerCharge] = useState("");
   const p = profit(toNumber(ownerCharge), toNumber(vendorCost));
 
   return (
-    <form action={action} className="stack">
+    <form action={action} onSubmit={required.onSubmit} noValidate className="stack">
       <input type="hidden" name="ticketId" value={ticketId} />
       <div className="grid-2">
         <div className="field">
@@ -349,13 +364,14 @@ export function CloseStep({ ticketId }: { ticketId: string }) {
             className="input"
             inputMode="decimal"
             required
+            data-required-message="כתבו את עלות הספק במספרים."
             value={vendorCost}
             onChange={(e) => setVendorCost(e.target.value)}
           />
         </div>
         <div className="field">
           <label htmlFor={`${uid}-payer`}>מי משלם</label>
-          <select id={`${uid}-payer`} name="payer" className="select" required defaultValue="">
+          <select id={`${uid}-payer`} name="payer" className="select" required data-required-message="בחרו מי משלם." defaultValue="">
             <option value="" disabled>
               בחרו
             </option>
@@ -384,7 +400,7 @@ export function CloseStep({ ticketId }: { ticketId: string }) {
           סגירת התקלה
         </button>
       </div>
-      <StepResult state={state} />
+      <StepResult state={state} missing={required.message} />
     </form>
   );
 }
