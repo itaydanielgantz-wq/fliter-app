@@ -1,0 +1,270 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { MOCK_CONTRACT_FIELDS } from "../lib/ai/mock-data";
+import { PRIVATE_BUCKET } from "../tests/fixtures/seed";
+import { serviceClient } from "../tests/db/env";
+import { signInAs } from "./helpers/auth";
+
+// Runs with AI_MOCK=1 (playwright.config.ts sets it for the dev server): the mock "reads" contract.pdf as
+// MOCK_CONTRACT_FIELDS, fails on contract-fail.pdf, and answers not-a-lease.pdf with isLease:false.
+test.skip(({ isMobile }) => isMobile, "Li uploads and approves contracts on desktop (mobile project skipped)");
+// The tests count properties/leases before and after, so they must not run alongside each other.
+test.describe.configure({ mode: "serial" });
+
+const fixture = (name: string) => readFileSync(path.join(process.cwd(), "e2e", "fixtures", name));
+const CONTRACT = fixture("contract.pdf");
+const CONTRACT_FAIL = fixture("contract-fail.pdf");
+const NOT_A_LEASE = fixture("not-a-lease.pdf");
+
+// Every uploaded file name carries RUN, so cleanup finds exactly what this run created.
+const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+let counter = 0;
+const fileName = (label: string) => `${label}-${RUN}-${++counter}.pdf`;
+
+async function count(table: string): Promise<number> {
+  const { count, error } = await serviceClient().from(table).select("*", { count: "exact", head: true });
+  if (error) throw new Error(`count ${table}: ${error.message}`);
+  return count ?? 0;
+}
+
+async function counts() {
+  const [properties, leases, lease_tenants, guarantees, lease_documents] = await Promise.all(
+    ["properties", "leases", "lease_tenants", "guarantees", "lease_documents"].map(count),
+  );
+  return { properties, leases, lease_tenants, guarantees, lease_documents };
+}
+
+async function draftsOfRun() {
+  const { data, error } = await serviceClient()
+    .from("contract_drafts")
+    .select("id, path, original_name, status, extracted, error")
+    .like("original_name", `%${RUN}%`);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+async function upload(page: Page, files: { name: string; buffer: Buffer }[]) {
+  await page.goto("/contracts/new");
+  await expect(page.getByRole("heading", { name: "חוזה חדש", level: 1 })).toBeVisible();
+  await page.getByLabel("קובצי חוזה").setInputFiles(files.map((f) => ({ ...f, mimeType: "application/pdf" })));
+  await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "חוזים לבדיקה", level: 1 })).toBeVisible();
+}
+
+const queueRow = (page: Page, name: string) => page.getByRole("table").getByRole("row").filter({ hasText: name });
+
+async function openReview(page: Page, name: string) {
+  await queueRow(page, name).getByRole("link", { name: "בדיקה" }).click();
+  await expect(page.getByRole("heading", { name: "בדיקת חוזה", level: 1 })).toBeVisible();
+}
+
+const field = (page: Page, key: string) => page.locator(`[data-field="${key}"]`);
+
+test.beforeEach(async ({ page }) => {
+  await signInAs(page, "li");
+});
+
+test.afterEach(async () => {
+  const db = serviceClient();
+  const drafts = await draftsOfRun();
+  const paths = drafts.map((d) => d.path as string);
+  if (paths.length) {
+    const { data: docs } = await db.from("lease_documents").select("lease_id").in("path", paths);
+    const leaseIds = [...new Set((docs ?? []).map((d) => d.lease_id as string))];
+    if (leaseIds.length) {
+      const { data: leases } = await db.from("leases").select("property_id").in("id", leaseIds);
+      const propertyIds = [...new Set((leases ?? []).map((l) => l.property_id as string))];
+      const { data: props } = await db.from("properties").select("owner_id").in("id", propertyIds);
+      const ownerIds = [...new Set((props ?? []).map((p) => p.owner_id as string | null).filter((x): x is string => !!x))];
+      // Tenants, guarantees and documents go with the lease (on delete cascade).
+      await db.from("leases").delete().in("id", leaseIds);
+      await db.from("properties").delete().in("id", propertyIds);
+      // Owners created by the approvals (the seed owners have other names).
+      if (ownerIds.length) await db.from("owners").delete().in("id", ownerIds).eq("name", MOCK_CONTRACT_FIELDS.ownerName!);
+    }
+    await db.storage.from(PRIVATE_BUCKET).remove(paths);
+    await db.from("contract_drafts").delete().in("path", paths);
+  }
+});
+
+test("upload a contract: the form is prefilled, not-found fields are marked, leaving saves nothing", async ({ page }) => {
+  const before = await counts();
+  const name = fileName("חוזה");
+  await upload(page, [{ name, buffer: CONTRACT }]);
+
+  const row = queueRow(page, name);
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("מוכן לבדיקה")).toBeVisible();
+
+  await openReview(page, name);
+  await expect(page.getByLabel("כתובת")).toHaveValue(MOCK_CONTRACT_FIELDS.address!);
+  await expect(page.getByLabel("עיר")).toHaveValue(MOCK_CONTRACT_FIELDS.city!);
+  await expect(page.getByLabel("שכר דירה חודשי")).toHaveValue(String(MOCK_CONTRACT_FIELDS.rent));
+  await expect(page.getByLabel("תחילת השכירות")).toHaveValue(MOCK_CONTRACT_FIELDS.startDate!);
+  await expect(field(page, "address")).not.toHaveClass(/field-missing/);
+  await expect(field(page, "address")).not.toContainText("לא נמצא");
+
+  // The mock found no option clause: empty and marked "לא נמצא".
+  for (const key of ["optionMonths", "optionNoticeDate"]) {
+    await expect(field(page, key)).toHaveClass(/field-missing/);
+    await expect(field(page, key)).toContainText("לא נמצא");
+    await expect(field(page, key).getByRole("textbox")).toHaveValue("");
+  }
+  await expect(page.getByLabel("אופציה (חודשים)")).toHaveAccessibleDescription(/לא נמצא/);
+
+  // Tenants and guarantees are editable rows.
+  const tenant1 = page.getByRole("group", { name: "דייר 1" });
+  await expect(tenant1.getByLabel("שם")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[0].name);
+  await expect(tenant1.getByLabel("ת.ז.")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[0].idNumber!);
+  await expect(page.getByRole("group", { name: "דייר 2" }).getByLabel("שם")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[1].name);
+  await expect(page.getByRole("group", { name: "בטוחה 1" }).getByLabel("סוג")).toHaveValue("cheque");
+  await expect(page.getByRole("group", { name: "בטוחה 2" }).getByLabel("הערות")).toHaveValue("ערב: דוד כץ");
+  await page.getByRole("button", { name: "הוספת דייר" }).click();
+  await expect(page.getByRole("group", { name: "דייר 3" })).toBeVisible();
+
+  // The file opens through a short signed URL of the private bucket.
+  await expect(page.getByRole("link", { name: "צפייה בקובץ" })).toHaveAttribute(
+    "href",
+    /\/storage\/v1\/object\/sign\/private\/contracts\/[0-9a-f-]{36}\.pdf\?token=/,
+  );
+
+  // Leave without approving: nothing is saved.
+  await page.getByRole("textbox", { name: "כתובת" }).fill("רחוב אחר 1");
+  await page.goto("/vendors");
+  expect(await counts()).toEqual(before);
+  const [draft] = await draftsOfRun();
+  expect(draft.status).toBe("ready");
+  expect(draft.path).toMatch(/^contracts\/[0-9a-f-]{36}\.pdf$/);
+});
+
+test("אשר ושמור creates the property, lease, tenants, guarantees and document", async ({ page }) => {
+  const before = await counts();
+  const name = fileName("חוזה לשמירה");
+  await upload(page, [{ name, buffer: CONTRACT }]);
+  await openReview(page, name);
+
+  await page.getByLabel("אופציה (חודשים)").fill("12");
+  await page.getByRole("button", { name: "אשר ושמור" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue\?saved=1/);
+  await expect(page.getByText("החוזה נשמר.")).toBeVisible();
+  await expect(queueRow(page, name)).toHaveCount(0);
+
+  const after = await counts();
+  expect(after).toEqual({
+    properties: before.properties + 1,
+    leases: before.leases + 1,
+    lease_tenants: before.lease_tenants + 2,
+    guarantees: before.guarantees + 2,
+    lease_documents: before.lease_documents + 1,
+  });
+
+  const db = serviceClient();
+  const [draft] = await draftsOfRun();
+  expect(draft.status).toBe("approved");
+  const { data: doc } = await db.from("lease_documents").select("lease_id, kind").eq("path", draft.path).single();
+  expect(doc!.kind).toBe("contract");
+  const { data: lease } = await db.from("leases").select("*").eq("id", doc!.lease_id).single();
+  expect(lease).toMatchObject({
+    status: "active",
+    start_date: MOCK_CONTRACT_FIELDS.startDate,
+    end_date: MOCK_CONTRACT_FIELDS.endDate,
+    rent: MOCK_CONTRACT_FIELDS.rent,
+    option_months: 12,
+    option_notice_date: null,
+  });
+  expect(lease!.token).toMatch(/^[0-9a-f]{48}$/);
+  expect(lease!.token_created_at).toBeTruthy();
+  const { data: property } = await db.from("properties").select("*, owners(name, phone)").eq("id", lease!.property_id).single();
+  expect(property).toMatchObject({
+    address: MOCK_CONTRACT_FIELDS.address,
+    city: MOCK_CONTRACT_FIELDS.city,
+    unit: MOCK_CONTRACT_FIELDS.unit,
+    status: "occupied",
+    owners: { name: MOCK_CONTRACT_FIELDS.ownerName, phone: MOCK_CONTRACT_FIELDS.ownerPhone },
+  });
+  const { data: tenants } = await db.from("lease_tenants").select("name, phone, id_number").eq("lease_id", lease!.id).order("name");
+  expect(tenants).toEqual(
+    expect.arrayContaining([
+      { name: "נועה כץ", phone: "052-8882222", id_number: "123456782" },
+      { name: "עמית כץ", phone: null, id_number: null },
+    ]),
+  );
+  const { data: guarantees } = await db.from("guarantees").select("kind, amount, notes").eq("lease_id", lease!.id);
+  expect(guarantees).toEqual(
+    expect.arrayContaining([
+      { kind: "cheque", amount: 15600, notes: null },
+      { kind: "promissory", amount: 30000, notes: "ערב: דוד כץ" },
+    ]),
+  );
+});
+
+test("bulk: 3 files make 3 drafts, one failure doesn't stop the others, approving one saves exactly one", async ({ page }) => {
+  const before = await counts();
+  const a = fileName("חוזה א");
+  const b = fileName("חוזה ב");
+  const bad = fileName("סריקה גרועה");
+  await upload(page, [
+    { name: a, buffer: CONTRACT },
+    { name: bad, buffer: CONTRACT_FAIL },
+    { name: b, buffer: CONTRACT },
+  ]);
+
+  const drafts = await draftsOfRun();
+  expect(drafts).toHaveLength(3);
+  expect(drafts.find((d) => d.original_name === bad)).toMatchObject({ status: "failed", extracted: null });
+  expect(drafts.filter((d) => d.status === "ready")).toHaveLength(2);
+
+  const rows = page.getByRole("table").getByRole("row").filter({ hasText: RUN });
+  await expect(rows).toHaveCount(3);
+  await expect(queueRow(page, a).getByText("מוכן לבדיקה")).toBeVisible();
+  await expect(queueRow(page, b).getByText("מוכן לבדיקה")).toBeVisible();
+  await expect(queueRow(page, bad).getByText("נכשל")).toBeVisible();
+
+  // The failed one still opens: an empty form to fill by hand.
+  await openReview(page, bad);
+  await expect(page.getByText("לא הצלחתי לקרוא, מלאו ידנית")).toBeVisible();
+  await expect(page.getByLabel("כתובת")).toHaveValue("");
+  await expect(field(page, "address")).toContainText("לא נמצא");
+  await expect(page.getByRole("button", { name: "אשר ושמור" })).toBeVisible();
+  await page.getByRole("link", { name: "חזרה לרשימה" }).click();
+
+  await openReview(page, a);
+  await page.getByRole("button", { name: "אשר ושמור" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue\?saved=1/);
+
+  const after = await counts();
+  expect(after.properties).toBe(before.properties + 1);
+  expect(after.leases).toBe(before.leases + 1);
+  await expect(rows).toHaveCount(2);
+  await expect(queueRow(page, a)).toHaveCount(0);
+  const left = await draftsOfRun();
+  expect(Object.fromEntries(left.map((d) => [d.original_name, d.status]))).toEqual({
+    [a]: "approved",
+    [b]: "ready",
+    [bad]: "failed",
+  });
+});
+
+test("a file that is not a lease shows the notice; ביטול deletes the file and saves nothing", async ({ page }) => {
+  const before = await counts();
+  const name = fileName("חשבון חשמל");
+  await upload(page, [{ name, buffer: NOT_A_LEASE }]);
+  await openReview(page, name);
+
+  await expect(page.getByText("זה לא נראה כמו חוזה שכירות")).toBeVisible();
+  await expect(page.getByRole("button", { name: "אשר ושמור" })).toBeVisible();
+  await expect(field(page, "city")).toContainText("לא נמצא");
+
+  const [draft] = await draftsOfRun();
+  await page.getByRole("button", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue$/);
+  await expect(queueRow(page, name)).toHaveCount(0);
+
+  const [cancelled] = await draftsOfRun();
+  expect(cancelled.status).toBe("cancelled");
+  const folder = await serviceClient().storage.from(PRIVATE_BUCKET).list("contracts", { search: draft.path.split("/")[1] });
+  expect(folder.data ?? []).toHaveLength(0);
+  expect(await counts()).toEqual(before);
+});

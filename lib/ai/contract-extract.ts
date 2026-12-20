@@ -1,0 +1,86 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { getAiClient, type AiClient } from "./client";
+import { ContractFieldsSchema, type ContractFields } from "./schemas";
+
+export type ContractFile = { bytes: Uint8Array; mediaType: "application/pdf" | "image/jpeg" | "image/png" };
+
+export const EXTRACT_MODEL = "claude-opus-5-5";
+export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+
+const SYSTEM_PROMPT = `אתה קורא חוזי שכירות של דירות מגורים בישראל עבור חברת ניהול נכסים, ומחלץ מהם שדות לטופס.
+
+כללים:
+- חלץ רק מה שכתוב במסמך במפורש. אל תנחש, אל תשלים ואל תסיק ערכים שאינם כתובים.
+- שדה שלא מופיע במסמך, או שלא ניתן לקרוא אותו בוודאות (כתב יד לא ברור, צילום עקום), החזר כ-null. בטופס הוא יסומן "לא נמצא" והמשתמשת תמלא אותו בעצמה.
+- אם המסמך אינו חוזה שכירות למגורים, החזר isLease: false והשאר את שאר השדות ריקים (null או רשימה ריקה).
+- תאריכים בפורמט ISO בלבד: YYYY-MM-DD. אם כתוב רק חודש ושנה, או שהתאריך לא ברור, החזר null.
+- סכומים כמספר בלבד בשקלים, בלי סימן ₪ ובלי פסיקים. שכר הדירה הוא הסכום החודשי.
+- address הוא רחוב ומספר בית בלבד, בלי העיר. city היא העיר. unit הוא מספר הדירה כפי שכתוב.
+- ownerName הוא המשכיר. tenants הם כל השוכרים הרשומים בחוזה (שם, טלפון ומספר ת.ז. כפי שכתובים).
+- optionMonths הוא אורך תקופת האופציה בחודשים, ו-optionNoticeDate הוא המועד האחרון להודעה על מימוש האופציה. אם אין סעיף אופציה, החזר null בשניהם.
+- guarantees הן כל הבטוחות בחוזה: cheque לשיק ביטחון, bank לערבות בנקאית, promissory לשטר חוב, deposit לפיקדון, other לכל בטוחה אחרת. שם ערב או פרט קצר נכנס ל-notes.
+- שמות, כתובות והערות בעברית, כפי שהם כתובים במסמך.`;
+
+const INSTRUCTION = "חלץ את פרטי החוזה מהמסמך המצורף לפי הכללים.";
+
+function fileBlock(file: ContractFile): Anthropic.Beta.BetaContentBlockParam {
+  const data = Buffer.from(file.bytes).toString("base64");
+  if (file.mediaType === "application/pdf") {
+    return { type: "document", source: { type: "base64", media_type: "application/pdf", data } };
+  }
+  return { type: "image", source: { type: "base64", media_type: file.mediaType, data } };
+}
+
+/** Server-side log line for a failed extraction. Never includes the file or any extracted text. */
+function logFailure(reason: string, error?: unknown) {
+  let detail = "";
+  if (error instanceof Anthropic.APIError) detail = `${error.constructor.name} status=${error.status ?? "none"}`;
+  else if (error instanceof Error) detail = error.constructor.name;
+  console.error(`[contract-extract] failed: ${reason}${detail ? ` (${detail})` : ""}`);
+}
+
+/**
+ * Reads a contract (PDF or photo) with Claude and returns the fields it found, or `null` on any failure.
+ * Never throws. Saves nothing: the result only prefills the review form Li approves.
+ */
+export async function extractContract(file: ContractFile, client?: AiClient): Promise<ContractFields | null> {
+  try {
+    const ai = client ?? getAiClient();
+    const response = await ai.beta.messages.parse({
+      model: EXTRACT_MODEL,
+      max_tokens: 16000,
+      betas: [FALLBACK_BETA],
+      fallbacks: "default",
+      output_config: { effort: "low", format: betaZodOutputFormat(ContractFieldsSchema) },
+      system: SYSTEM_PROMPT,
+      messages: [{ role: "user", content: [fileBlock(file), { type: "text", text: INSTRUCTION }] }],
+    });
+
+    // Check why the model stopped before reading any output.
+    if (response.stop_reason !== "end_turn") {
+      const category = response.stop_reason === "refusal" ? ` category=${response.stop_details?.category ?? "none"}` : "";
+      logFailure(`stop_reason=${response.stop_reason}${category}`);
+      return null;
+    }
+    const parsed = response.parsed_output;
+    if (!parsed) {
+      logFailure("no parsed output");
+      return null;
+    }
+    // Belt and braces: the SDK validated it already, but a mock or a future SDK might not.
+    const checked = ContractFieldsSchema.safeParse(parsed);
+    if (!checked.success) {
+      logFailure("output did not match the schema");
+      return null;
+    }
+    return checked.data;
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError) logFailure("rate limited", error);
+    else if (error instanceof Anthropic.APIConnectionError) logFailure("connection error", error);
+    else if (error instanceof Anthropic.APIError) logFailure("API error", error);
+    else logFailure("unexpected error", error);
+    return null;
+  }
+}

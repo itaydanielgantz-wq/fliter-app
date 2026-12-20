@@ -1,0 +1,135 @@
+import { z } from "zod";
+
+// What Claude extracts from a lease. Structured outputs need every property listed as required,
+// so a field that is not written in the contract is `null` (never left out, never guessed).
+// Keep to JSON-schema features structured outputs support: objects, arrays, strings, numbers,
+// booleans, enums and nullable (anyOf with null). No min/max or string formats.
+
+export const GUARANTEE_KINDS = ["cheque", "bank", "promissory", "deposit", "other"] as const;
+
+const text = (description: string) => z.string().nullable().describe(description);
+const isoDate = (description: string) => z.string().nullable().describe(`${description}. YYYY-MM-DD, or null`);
+
+export const ContractFieldsSchema = z.object({
+  isLease: z.boolean().describe("true only if the document is a residential lease (חוזה שכירות)"),
+  address: text("Street and house number of the rented apartment, without the city"),
+  city: text("City of the rented apartment"),
+  unit: text("Apartment number / floor designation, as written"),
+  ownerName: text("Full name of the landlord (המשכיר)"),
+  ownerPhone: text("Landlord phone, as written"),
+  tenants: z
+    .array(
+      z.object({
+        name: z.string().describe("Tenant full name"),
+        phone: text("Tenant phone, as written"),
+        idNumber: text("Tenant ID number (ת.ז.), as written"),
+      }),
+    )
+    .describe("Every tenant (השוכר / השוכרים) named in the contract; empty if none"),
+  startDate: isoDate("Lease start date"),
+  endDate: isoDate("Lease end date"),
+  rent: z.number().nullable().describe("Monthly rent in shekels, a number only"),
+  optionMonths: z.number().nullable().describe("Length of the extension option in months, if there is an option clause"),
+  optionNoticeDate: isoDate("Last date to give notice of using the option"),
+  guarantees: z
+    .array(
+      z.object({
+        kind: z
+          .enum(GUARANTEE_KINDS)
+          .describe("cheque = שיק ביטחון, bank = ערבות בנקאית, promissory = שטר חוב, deposit = פיקדון, other"),
+        amount: z.number().nullable().describe("Amount in shekels"),
+        notes: text("Short note, e.g. the guarantor's name"),
+      }),
+    )
+    .describe("Every security / guarantee in the contract; empty if none"),
+});
+
+export type ContractFields = z.infer<typeof ContractFieldsSchema>;
+export type ContractTenant = ContractFields["tenants"][number];
+export type ContractGuarantee = ContractFields["guarantees"][number];
+export type GuaranteeKind = (typeof GUARANTEE_KINDS)[number];
+
+/** Hebrew labels for guarantee kinds (UI). */
+export const GUARANTEE_LABELS: Record<GuaranteeKind, string> = {
+  cheque: "שיק ביטחון",
+  bank: "ערבות בנקאית",
+  promissory: "שטר חוב",
+  deposit: "פיקדון",
+  other: "אחר",
+};
+
+// ---------------------------------------------------------------------------
+// The review form Li approves ("אשר ושמור"). Validated again on the server before the RPC.
+// ---------------------------------------------------------------------------
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null);
+
+const optionalDate = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)), "תאריך לא תקין")
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional()
+  .transform((v) => v ?? null);
+
+const optionalNumber = (opts: { int?: boolean }) =>
+  z
+    .union([z.number(), z.string().trim()])
+    .nullable()
+    .optional()
+    .transform((v, ctx) => {
+      if (v === null || v === undefined || v === "") return null;
+      const n = typeof v === "number" ? v : Number(v.replace(/[,₪\s]/g, ""));
+      if (!Number.isFinite(n) || n < 0 || (opts.int && !Number.isInteger(n))) {
+        ctx.addIssue({ code: "custom", message: "מספר לא תקין" });
+        return z.NEVER;
+      }
+      return n;
+    });
+
+export const ApprovedContractSchema = z
+  .object({
+    address: z.string().trim().min(1, "חסרה כתובת").max(200),
+    city: z.string().trim().min(1, "חסרה עיר").max(100),
+    unit: optionalText(50),
+    ownerName: optionalText(120),
+    ownerPhone: optionalText(40),
+    tenants: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1, "חסר שם דייר").max(120),
+          phone: optionalText(40),
+          idNumber: optionalText(20),
+        }),
+      )
+      .max(10),
+    startDate: optionalDate,
+    endDate: optionalDate,
+    rent: optionalNumber({}),
+    optionMonths: optionalNumber({ int: true }),
+    optionNoticeDate: optionalDate,
+    guarantees: z
+      .array(
+        z.object({
+          kind: z.enum(GUARANTEE_KINDS, { message: "בחרו סוג בטוחה" }),
+          amount: optionalNumber({}),
+          notes: optionalText(300),
+        }),
+      )
+      .max(10),
+  })
+  .refine((f) => !f.startDate || !f.endDate || f.startDate <= f.endDate, {
+    message: "תאריך הסיום לפני תאריך ההתחלה",
+    path: ["endDate"],
+  });
+
+export type ApprovedContract = z.output<typeof ApprovedContractSchema>;

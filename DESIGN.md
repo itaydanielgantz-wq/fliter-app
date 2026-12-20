@@ -85,6 +85,11 @@ is the fault status value from the database.
 | scheduled | `.status-scheduled` | Blue: visit scheduled | `#1D4F91` on `#E3EEFB` |
 | closed | `.status-closed` | Green: closed | `#1E6B33` on `#E3F3E6` |
 
+Contract drafts (review queue) reuse the same colors: `.status-draft-failed` (red, "נכשל"),
+`.status-draft-ready` (orange, "מוכן לבדיקה"), `.status-draft-waiting` (blue, "ממתין").
+
+Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legend>דייר 1</legend>…</fieldset>`.
+
 ## Layout
 
 **Desktop shell (Li, built for 1280px):**

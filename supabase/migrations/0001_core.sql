@@ -132,6 +132,19 @@ create table public.tenant_submissions (
   at timestamptz not null default now()
 );
 
+-- One row per uploaded contract waiting for Li's review. Nothing from `extracted` reaches the real tables
+-- until Li presses "אשר ושמור" (save_approved_contract below).
+create table public.contract_drafts (
+  id uuid primary key default gen_random_uuid(),
+  path text not null unique, -- object name in the private bucket, e.g. contracts/<uuid>.pdf
+  original_name text not null,
+  status text not null default 'waiting' check (status in ('waiting', 'ready', 'failed', 'approved', 'cancelled')),
+  extracted jsonb,
+  error text,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid() references auth.users (id) on delete set null
+);
+
 -- ---------------------------------------------------------------------------
 -- Indexes (foreign keys and lookups). leases.token already has its unique index.
 -- ---------------------------------------------------------------------------
@@ -150,6 +163,8 @@ create index ticket_photos_ticket_id_idx on public.ticket_photos (ticket_id);
 create index ticket_events_ticket_id_idx on public.ticket_events (ticket_id);
 create index ticket_events_by_user_idx on public.ticket_events (by_user);
 create index tenant_submissions_token_at_idx on public.tenant_submissions (token, at);
+create index contract_drafts_status_idx on public.contract_drafts (status);
+create index contract_drafts_created_by_idx on public.contract_drafts (created_by);
 
 -- ---------------------------------------------------------------------------
 -- Access: is_app_user() and row-level security
@@ -175,7 +190,7 @@ declare
 begin
   foreach t in array array[
     'app_users', 'owners', 'properties', 'leases', 'lease_tenants', 'guarantees', 'lease_documents',
-    'property_photos', 'vendors', 'tickets', 'ticket_photos', 'ticket_events', 'tenant_submissions'
+    'property_photos', 'vendors', 'tickets', 'ticket_photos', 'ticket_events', 'tenant_submissions', 'contract_drafts'
   ]
   loop
     execute format('alter table public.%I enable row level security', t);
@@ -188,6 +203,104 @@ begin
   end loop;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- save_approved_contract: Li's "אשר ושמור". One transaction: owner (found or created), property (occupied),
+-- active lease with a fresh unguessable tenant token, tenants, guarantees, the contract document, and the
+-- draft marked approved. security invoker: it runs as the caller, so RLS still applies to every write.
+-- p_fields is the review form, already validated on the server (ApprovedContractSchema in lib/ai/schemas.ts).
+-- ---------------------------------------------------------------------------
+
+create function public.save_approved_contract(p_document_path text, p_fields jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_draft_id uuid;
+  v_owner_id uuid;
+  v_owner_name text := nullif(btrim(p_fields ->> 'ownerName'), '');
+  v_owner_phone text := nullif(btrim(p_fields ->> 'ownerPhone'), '');
+  v_property_id uuid;
+  v_lease_id uuid;
+begin
+  if not (select public.is_app_user()) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+
+  -- Lock the draft so a double click cannot save the same contract twice.
+  select id into v_draft_id
+  from public.contract_drafts
+  where path = p_document_path and status in ('waiting', 'ready', 'failed')
+  for update;
+  if v_draft_id is null then
+    raise exception 'contract draft not found or already handled' using errcode = 'P0002';
+  end if;
+
+  if nullif(btrim(p_fields ->> 'address'), '') is null or nullif(btrim(p_fields ->> 'city'), '') is null then
+    raise exception 'address and city are required' using errcode = '22023';
+  end if;
+
+  if v_owner_name is not null then
+    -- Same owner = same name, and the phones do not contradict each other.
+    select id into v_owner_id
+    from public.owners
+    where name = v_owner_name and (phone is null or v_owner_phone is null or phone = v_owner_phone)
+    order by created_at
+    limit 1;
+    if v_owner_id is null then
+      insert into public.owners (name, phone) values (v_owner_name, v_owner_phone) returning id into v_owner_id;
+    elsif v_owner_phone is not null then
+      update public.owners set phone = v_owner_phone where id = v_owner_id and phone is null;
+    end if;
+  end if;
+
+  insert into public.properties (address, city, unit, owner_id, status)
+  values (
+    btrim(p_fields ->> 'address'),
+    btrim(p_fields ->> 'city'),
+    nullif(btrim(p_fields ->> 'unit'), ''),
+    v_owner_id,
+    'occupied'
+  )
+  returning id into v_property_id;
+
+  insert into public.leases (
+    property_id, start_date, end_date, rent, option_months, option_notice_date, status, token, token_created_at
+  )
+  values (
+    v_property_id,
+    (p_fields ->> 'startDate')::date,
+    (p_fields ->> 'endDate')::date,
+    (p_fields ->> 'rent')::numeric,
+    (p_fields ->> 'optionMonths')::integer,
+    (p_fields ->> 'optionNoticeDate')::date,
+    'active',
+    encode(extensions.gen_random_bytes(24), 'hex'),
+    now()
+  )
+  returning id into v_lease_id;
+
+  insert into public.lease_tenants (lease_id, name, phone, id_number)
+  select v_lease_id, btrim(t ->> 'name'), nullif(btrim(t ->> 'phone'), ''), nullif(btrim(t ->> 'idNumber'), '')
+  from jsonb_array_elements(coalesce(p_fields -> 'tenants', '[]'::jsonb)) as t
+  where nullif(btrim(t ->> 'name'), '') is not null;
+
+  insert into public.guarantees (lease_id, kind, amount, notes)
+  select v_lease_id, g ->> 'kind', (g ->> 'amount')::numeric, nullif(btrim(g ->> 'notes'), '')
+  from jsonb_array_elements(coalesce(p_fields -> 'guarantees', '[]'::jsonb)) as g;
+
+  insert into public.lease_documents (lease_id, path, kind) values (v_lease_id, p_document_path, 'contract');
+
+  update public.contract_drafts set status = 'approved', error = null where id = v_draft_id;
+
+  return jsonb_build_object('propertyId', v_property_id, 'leaseId', v_lease_id);
+end;
+$$;
+
+revoke all on function public.save_approved_contract(text, jsonb) from public, anon;
+grant execute on function public.save_approved_contract(text, jsonb) to authenticated;
 
 -- Tables created later in public do not reach anon by default either.
 alter default privileges for role postgres in schema public revoke all on tables from anon;

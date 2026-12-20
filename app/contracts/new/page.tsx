@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { AppShell } from "@/components/AppShell";
+import { requireAppUser } from "@/lib/auth";
+import { UploadForm } from "./upload-form";
+
+export const metadata = { title: "חוזה חדש · פליטר" };
+// Reading several contracts runs inside the upload Server Action: give it time.
+export const maxDuration = 300;
+
+// "חוזה חדש": upload one or many contracts (PDF or photo). Each goes to the review queue.
+export default async function NewContractPage() {
+  const user = await requireAppUser();
+  return (
+    <AppShell current="/contracts/new" user={user}>
+      <header className="page-header">
+        <h1>חוזה חדש</h1>
+        <div className="btn-row">
+          <Link className="btn btn-secondary" href="/contracts/queue">
+            חוזים לבדיקה
+          </Link>
+        </div>
+      </header>
+      <div className="stack">
+        <p className="muted">
+          אפשר להעלות חוזה אחד או כמה חוזים יחד: קובץ PDF או צילום (JPEG או PNG). המערכת קוראת כל חוזה וממלאת טופס. שום
+          דבר לא נשמר עד שלוחצים &quot;אשר ושמור&quot;.
+        </p>
+        <UploadForm />
+      </div>
+    </AppShell>
+  );
+}
