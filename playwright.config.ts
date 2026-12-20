@@ -1,7 +1,24 @@
 import { defineConfig, devices } from "@playwright/test";
+import { localSupabaseEnv } from "./tests/db/env";
 
 const PORT = 3100;
 const baseURL = `http://localhost:${PORT}`;
+
+// e2e always runs against local Supabase: pass its URL and keys to the dev server explicitly
+// (they win over .env.local, which Next reads only for variables not already set).
+// If local Supabase is not running, fall back to whatever .env.local has.
+function supabaseEnvForWebServer(): Record<string, string> {
+  try {
+    const env = localSupabaseEnv();
+    return {
+      NEXT_PUBLIC_SUPABASE_URL: env.url,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: env.anonKey,
+      SUPABASE_SERVICE_ROLE_KEY: env.serviceRoleKey,
+    };
+  } catch {
+    return {};
+  }
+}
 
 export default defineConfig({
   testDir: "e2e",
@@ -41,6 +58,6 @@ export default defineConfig({
     port: PORT,
     reuseExistingServer: true,
     timeout: 180_000,
-    env: { AI_MOCK: process.env.AI_MOCK ?? "1" },
+    env: { ...supabaseEnvForWebServer(), AI_MOCK: process.env.AI_MOCK ?? "1" },
   },
 });

@@ -282,6 +282,15 @@
       //   "sender_name": "Admin"
       // },
 
+      // Sign-in email: Tal and Li sign in with the 6-digit code ({{ .Token }}), not a link.
+      // The hosted project needs the same template (Authentication > Email Templates > Magic Link).
+      "template": {
+        "magic_link": {
+          "subject": "קוד הכניסה שלך לפליטר",
+          "content_path": "./supabase/templates/magic_link.html"
+        }
+      },
+
       // Uncomment to customize email template
       // "template": {
       //   "invite": {
