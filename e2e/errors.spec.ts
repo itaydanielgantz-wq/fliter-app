@@ -19,3 +19,13 @@ test("an apartment that does not exist shows the same Hebrew page", async ({ pag
   await page.goto("/properties/00000000-0000-4000-8000-00000000ffff");
   await expect(page.getByRole("heading", { level: 1, name: "הדף לא נמצא" })).toBeVisible();
 });
+
+test("a contract file that doesn't exist answers with a Hebrew right-to-left page", async ({ page }) => {
+  await signInAs(page, "li");
+  const res = await page.request.get("/api/contract-file/00000000-0000-4000-8000-00000000ffff");
+  expect(res.status()).toBe(404);
+  expect(res.headers()["content-type"]).toMatch(/text\/html/);
+  const html = await res.text();
+  expect(html).toContain('dir="rtl"');
+  expect(html).toContain("המסמך לא נמצא");
+});

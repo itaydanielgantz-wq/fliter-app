@@ -88,11 +88,15 @@ test("the morning screen shows today's faults and the bialik end120 reminder", a
   });
 });
 
-test("the export link answers 401 to a visitor who is not signed in (no login redirect)", async ({ playwright, baseURL }) => {
+test("the export answers 401 to a signed-out fetch and sends a signed-out page visit to /login", async ({ playwright, baseURL }) => {
   const anon = await playwright.request.newContext({ baseURL });
   try {
-    const res = await anon.get("/api/export", { maxRedirects: 0 });
+    const res = await anon.get("/api/export", { maxRedirects: 0, headers: { Accept: "*/*" } });
     expect(res.status()).toBe(401);
+    expect(await res.json()).toEqual({ error: "נדרשת כניסה" });
+    const visit = await anon.get("/api/export", { maxRedirects: 0, headers: { Accept: "text/html,*/*;q=0.8" } });
+    expect(visit.status()).toBe(307);
+    expect(new URL(visit.headers()["location"], baseURL).pathname).toBe("/login");
   } finally {
     await anon.dispose();
   }

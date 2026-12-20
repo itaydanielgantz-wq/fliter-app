@@ -58,22 +58,42 @@ afterAll(async () => {
 
 beforeEach(() => jar.clear());
 
+const URL_ = "http://localhost:3100/api/export";
+/** A fetch or download manager: no HTML in Accept. */
+const fetchRequest = () => new Request(URL_, { headers: { Accept: "*/*" } });
+/** A normal browser navigation (Li clicks the link while signed out). */
+const pageRequest = () => new Request(URL_, { headers: { Accept: "text/html,application/xhtml+xml,*/*;q=0.8" } });
+
 describe("GET /api/export", () => {
-  it("returns 401 to a visitor who is not signed in", async () => {
-    const res = await GET();
+  it("returns 401 with a Hebrew JSON error to a fetch that is not signed in", async () => {
+    const res = await GET(fetchRequest());
     expect(res.status).toBe(401);
     expect(res.headers.get("content-type")).not.toMatch(/zip/);
+    await expect(res.json()).resolves.toEqual({ error: "נדרשת כניסה" });
+  });
+
+  it("sends a signed-out browser navigation to /login", async () => {
+    const res = await GET(pageRequest());
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 
   it("returns 401 to a signed-in user who is not Tal or Li", async () => {
     await signIn("stranger");
-    const res = await GET();
+    const res = await GET(fetchRequest());
     expect(res.status).toBe(401);
+  });
+
+  it("sends a signed-in browser navigation by someone who is not Tal or Li to /no-access", async () => {
+    await signIn("stranger");
+    const res = await GET(pageRequest());
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/no-access");
   });
 
   it("gives Tal a zip with a CSV per table (Hebrew headers, BOM) and the private files", async () => {
     await signIn("tal");
-    const res = await GET();
+    const res = await GET(pageRequest());
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/zip");
     expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="fliter-export-\d{4}-\d{2}-\d{2}\.zip"/);
