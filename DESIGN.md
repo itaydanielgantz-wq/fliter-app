@@ -151,18 +151,52 @@ on the end (left) side `.topbar-actions`: the search form (`role="search"`, a pi
 and a "חיפוש" button, GET to `/search?q=`) and the shell's action, "ייצוא כל הנתונים" (secondary, so each page's own
 gold primary button stays the one main action). The page title is below it, in the page header.
 
-**Mobile (Tal, under 768px; must work at 375px):** the shell stacks. The menu becomes a wrapping row at the top
-(brand on the right, links after it, the active one still filled gold), then the top bar stacks: greeting, the search
-row (field and button), then the export button full width. Content padding drops to 16px, `.grid-2` becomes one column,
-KPI cards go 2 per row, page-header actions stack, buttons in a `.btn-row` go full width, and `.table-stack` tables
-become one card per row.
+**Mobile (Tal, under 768px; must work at 375px):** the side menu gives way to a **tab bar fixed at the bottom**
+(`.tabbar`, in thumb reach, above the iPhone home bar via `env(safe-area-inset-bottom)`). The top bar keeps the brand
+and greeting on one row, then the search row. Content padding drops to 16px and clears the tab bar, `.grid-2` becomes
+one column, KPI cards go 2 per row, page-header actions stack, buttons in a `.btn-row` go full width, and `.table-stack`
+tables become one card per row.
+
+## Navigation
+
+One list of screens (`lib/nav/menu.ts`), one icon per screen (`components/Icon.tsx`), and the same Hebrew words
+everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon never stands alone.
+
+| Screen | Icon | Desktop menu | Phone |
+|---|---|---|---|
+| בוקר | home | yes | tab |
+| דירות | building | yes | tab |
+| תקלות | wrench | yes | tab (with the new-fault number) |
+| שאלה על חוזה | question | yes | tab |
+| ספקים | people | yes | in "עוד" |
+| חוזה חדש | file-plus | yes | in "עוד" |
+
+- **You are here:** the current screen's link has `aria-current="page"` and a gold `.nav-indicator` behind it (full
+  fill in the desktop menu; a pill behind the icon on a tab, with the word in bold dark text). The indicator has one
+  shared view-transition name, so it **glides** from the old tab to the new one (0.32s, `cubic-bezier(0.32, 0.72, 0, 1)`).
+  A sub-page lights its screen's tab (`/tickets/new` → תקלות). A screen inside "עוד" lights the "עוד" tab.
+- **The tap registered:** every link and button gives a little when pressed (`scale(0.97)`, 0.16s). While a dynamic
+  screen loads, the pressed link shows a soft gold tint (`.nav-pending`, after 80ms so fast loads don't flash).
+- **New faults:** the תקלות link carries `.nav-badge`, the number of new faults in the "new" red, with the same number
+  in words for screen readers (`aria-describedby`, "3 תקלות חדשות").
+- **Tab bar** (`.tabbar`, `.tab`): 5 equal columns, 60px+ tall, icon above its word (14px). The 5th tab "עוד" opens a
+  bottom sheet (`.sheet`, the HTML `popover`: closes on outside tap or Escape, no JavaScript): ספקים, חוזה חדש,
+  "ייצוא כל הנתונים", the user's name with "יציאה", and "סגירה". The sheet slides up (0.32s) over a soft dim.
+- **Tenant link** (`.phone-page`): the same phone language on a page of its own: a slim sticky white header with the
+  brand, the cards, and the same tab bar (`.tabbar-always`, `SectionTabs`) for its two sections "פתיחת תקלה" and
+  "התקלות שלי". A tap scrolls to the section; the gold pill follows the section on screen (`aria-current="location"`).
 
 ## Motion
 
 Cards enter in reading order with a short rise: `.reveal` on a card plus `style="--i:N"` (0, 1, 2… in reading order).
 Opacity 0→1, `translateY(26px)`→0, `scale(.985)`→1, 0.8s, expo-out (`--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)`),
-each card delayed `--i × 60ms` (`--reveal-stagger`). CSS only, no animation library. Only on page load: nothing moves
-while Li works. Under `prefers-reduced-motion: reduce` there is no animation and cards show at once. Use it on the
+each card delayed `--i × 60ms` (`--reveal-stagger`). CSS only, no animation library. Only on the first load: after the first move between screens `<html data-navigated>`
+is set (`NavigatedFlag`) and cards no longer rise in, so switching tabs never feels slow. Nothing moves while Li works.
+
+**Between screens** (React `<ViewTransition>` in `AppShell`): the old page fades out in 0.12s, the new one fades in and
+settles 8px in 0.24s (expo-out). The menu stays put; only the gold indicator glides. Browsers without view transitions
+just switch. Under `prefers-reduced-motion: reduce` there is no animation at all (no rise, no glide, no crossfade, no press,
+no sheet slide) and everything shows at once. Use it on the
 main cards of a page (KPI cards, section cards, result groups), not on rows, buttons or form fields.
 
 **Standalone pages** (login, tenant link): `.auth-page` centers one `.auth-card` (max 420px).
