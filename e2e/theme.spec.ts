@@ -24,6 +24,10 @@ test("night mode turns on, survives the next page, and turns off again", async (
   expect(bg).toBe("rgb(32, 34, 37)");
   expect(text).toBe("rgb(228, 229, 232)");
 
+  // Hints inside fields stay readable: the light muted gray, not the browser's default.
+  const hint = await page.getByRole("searchbox").first().evaluate((el) => getComputedStyle(el, "::placeholder").color);
+  expect(hint).toBe("rgb(184, 188, 195)");
+
   await openMenu();
   await page.getByRole("button", { name: "מצב יום" }).click();
   await expect(html).toHaveAttribute("data-theme", "light");
