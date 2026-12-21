@@ -165,7 +165,7 @@ export default async function TicketsPage({
             {columns.map((c) => (
               <section key={c.status} className="board-column" role="listitem" aria-labelledby={`col-${c.status}`}>
                 <h2 id={`col-${c.status}`} className="board-column-title">
-                  <span className={`status status-${c.status}`}>{TICKET_STATUS_LABELS[c.status]}</span>
+                  <span className={`status status-${c.status}${c.total ? "" : " is-empty"}`}>{TICKET_STATUS_LABELS[c.status]}</span>
                   <span className="board-count">{c.total}</span>
                 </h2>
                 {c.tickets.length === 0 ? (

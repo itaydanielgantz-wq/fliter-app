@@ -113,7 +113,7 @@ night. The words carry the meaning; only the small light before them changes. No
 | White: everything else | `--color-lamp` | `with_vendor`, `scheduled`, `reminder`, `todo-today`, `todo-open`, `renewal-asked`, `renewal-renewing`, `urgency-normal`, `urgency-low`, other drafts |
 
 `.status-attention` is for a reason to act that is not a database status: "עוד לא פנו לשוכר", "אין תשובה מהשוכר", "תקלה חוזרת".
-The light is steady, it does not blink. The menu's "עכשיו" dots follow the same colors.
+The light is steady, it does not blink. Beside a count of zero (`.is-empty`: a board column, the menu) it stays white. The menu's "עכשיו" dots follow the same colors.
 
 The apartment card's "חידוש חוזה" section (`#renewal`) shows from 90 days before the end: the drafted WhatsApp message per
 tenant, then "מה השוכר ענה?" buttons. Fault urgency (`.status-urgency-<urgent|normal|low>`) is set only

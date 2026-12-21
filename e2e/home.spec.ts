@@ -180,6 +180,18 @@ test("every status is the same gray glass pill, a red light marks what needs att
   expect(new Set(actions)).toEqual(new Set(["rgb(200, 243, 110) rgb(29, 51, 0)"]));
 });
 
+test("the red light beside a count goes off when the count is zero", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the board is checked on desktop");
+  const light = async (propertyId: string) => {
+    await page.goto(`/tickets?view=board&property=${propertyId}`);
+    const title = page.locator("#col-new");
+    const color = await title.locator(".status").evaluate((e) => getComputedStyle(e, "::before").backgroundColor);
+    return { count: await title.locator(".board-count").textContent(), color };
+  };
+  expect(await light(SEED_PROPERTIES.dizengoff.id)).toEqual({ count: "1", color: "rgb(240, 40, 45)" });
+  expect(await light(SEED_PROPERTIES.herzl.id)).toEqual({ count: "0", color: "rgb(255, 255, 255)" });
+});
+
 test("the cards rise in, and show at once when the user asks for reduced motion", async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "checked once, on desktop");
   for (const reducedMotion of ["no-preference", "reduce"] as const) {

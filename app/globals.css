@@ -439,6 +439,11 @@ a {
   --lamp: var(--color-alert);
   --lamp-glow: var(--alert-glow);
 }
+/* A count of zero needs no attention: the light goes back to white. */
+.status.is-empty {
+  --lamp: var(--color-lamp);
+  --lamp-glow: 0 0 0 1px var(--color-lamp-rim);
+}
 .status-closed,
 .status-occupied,
 .status-renewal-signed {
@@ -1862,6 +1867,7 @@ a {
   border-radius: 50%;
 }
 .live-dot-new { background: var(--color-alert); box-shadow: var(--alert-glow); }
+.live-dot.is-empty,
 .live-dot-with_vendor,
 .live-dot-scheduled { background: var(--color-lamp); box-shadow: 0 0 0 1px var(--color-lamp-rim); }
 
@@ -2410,7 +2416,7 @@ a {
 .hero .kpi-stat {
   container-type: normal;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 18px;
+  grid-template-columns: minmax(0, 1fr) auto 30px;
   grid-template-areas: "label value go" "sub value go";
   align-items: center;
   gap: 0 var(--space-3);

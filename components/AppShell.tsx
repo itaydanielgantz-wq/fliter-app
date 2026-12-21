@@ -137,7 +137,7 @@ export async function AppShell({
               {LIVE.map((l) => (
                 <li key={l.status}>
                   <Link className="menu-live-link" href={`/tickets?status=${l.status}`}>
-                    <span className={`live-dot live-dot-${l.status}`} aria-hidden="true" />
+                    <span className={`live-dot live-dot-${l.status}${counts.byStatus![l.status] ? "" : " is-empty"}`} aria-hidden="true" />
                     <span className="nav-label">{l.label}</span>
                     <span className="menu-count">{counts.byStatus![l.status]}</span>
                   </Link>
