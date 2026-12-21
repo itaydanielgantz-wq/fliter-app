@@ -10,8 +10,8 @@ const VENDORS = [
   { id: "00000000-0000-4000-8000-0000000000f1", name: "יוסי", trades: ["אינסטלציה"] },
   { id: "00000000-0000-4000-8000-0000000000f2", name: "מוטי", trades: ["חשמל"] },
 ];
-const INPUT = { category: "מים ואינסטלציה", description: "נזילה מתחת לכיור", vendors: VENDORS };
-const GOOD = { category: "מים ואינסטלציה", urgency: "urgent", vendorId: VENDORS[0].id, vendorNote: "נזילה מתחת לכיור.", reason: "נזילה פעילה" };
+const INPUT = { category: "מים ואינסטלציה", description: "נזילה מתחת לכיור", vendors: VENDORS, inBedek: false };
+const GOOD = { category: "מים ואינסטלציה", urgency: "urgent", bedek: false, vendorId: VENDORS[0].id, vendorNote: "נזילה מתחת לכיור.", reason: "נזילה פעילה" };
 
 function client(impl: (params: unknown) => unknown) {
   const parse = vi.fn(async (params: unknown) => impl(params));
@@ -37,6 +37,14 @@ describe("triageFault", () => {
     expect(p.system.startsWith(TRIAGE_PROMPT_START)).toBe(true);
     expect(p.messages[0].content).toContain(VENDORS[1].id);
     expect(p.messages[0].content).toContain("נזילה מתחת לכיור");
+  });
+
+  it("tells the model about the bedek period; a bedek fault gets no paid vendor; bedek is false outside it", async () => {
+    const inBedek = client(() => ok({ ...GOOD, bedek: true }));
+    expect(await triageFault({ ...INPUT, inBedek: true }, inBedek.ai)).toMatchObject({ bedek: true, vendorId: null });
+    expect((inBedek.parse.mock.calls[0][0] as { messages: { content: string }[] }).messages[0].content).toContain("הדירה בתקופת בדק.");
+    const outside = client(() => ok({ ...GOOD, bedek: true }));
+    expect(await triageFault(INPUT, outside.ai)).toMatchObject({ bedek: false, vendorId: VENDORS[0].id });
   });
 
   it("drops a vendor id that is not in the list", async () => {

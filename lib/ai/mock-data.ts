@@ -50,14 +50,15 @@ export function mockTriage(text: string): Triage {
   const vendors = [...text.matchAll(/^- ([0-9a-f-]{36}): .*\((.*)\)$/gm)].map((m) => ({ id: m[1], trades: m[2] }));
   const pick = (trade: string) => vendors.find((v) => v.trades.includes(trade))?.id ?? null;
   const fault = text.split("\n\nספקים:")[0]; // read the keywords from the fault, not from the vendor list
+  const bedek = fault.includes("הדירה בתקופת בדק.");
   if (/נזיל|הצפ|כיור|ברז/.test(fault)) {
-    return { category: "מים ואינסטלציה", urgency: "urgent", vendorId: pick("אינסטלציה"), vendorNote: "יש נזילת מים פעילה מתחת לכיור במטבח.", reason: "נזילה פעילה עלולה להתפשט ולגרום נזק" };
+    return { category: "מים ואינסטלציה", urgency: "urgent", bedek, vendorId: bedek ? null : pick("אינסטלציה"), vendorNote: "יש נזילת מים פעילה מתחת לכיור במטבח.", reason: "נזילה פעילה עלולה להתפשט ולגרום נזק" };
   }
   if (/חשמל|ניצוץ|שקע|קצר/.test(fault)) {
-    return { category: "חשמל", urgency: "urgent", vendorId: pick("חשמל"), vendorNote: "שקע בסלון לא עובד, צריך לבדוק את החיווט.", reason: "תקלת חשמל עלולה להיות מסוכנת" };
+    return { category: "חשמל", urgency: "urgent", bedek, vendorId: bedek ? null : pick("חשמל"), vendorNote: "שקע בסלון לא עובד, צריך לבדוק את החיווט.", reason: "תקלת חשמל עלולה להיות מסוכנת" };
   }
   if (/מזגן/.test(fault)) {
-    return { category: "מזגן", urgency: "normal", vendorId: pick("מזגנים"), vendorNote: "המזגן בחדר השינה מטפטף מים.", reason: "המזגן עובד אבל צריך טיפול בקרוב" };
+    return { category: "מזגן", urgency: "normal", bedek: false, vendorId: pick("מזגנים"), vendorNote: "המזגן בחדר השינה מטפטף מים.", reason: "המזגן עובד אבל צריך טיפול בקרוב" };
   }
-  return { category: "אחר", urgency: "low", vendorId: null, vendorNote: "יש תקלה קטנה בדירה שצריך לבדוק.", reason: "לא תוארה סכנה או נזק" };
+  return { category: "אחר", urgency: "low", bedek: false, vendorId: null, vendorNote: "יש תקלה קטנה בדירה שצריך לבדוק.", reason: "לא תוארה סכנה או נזק" };
 }

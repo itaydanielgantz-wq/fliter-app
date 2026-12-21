@@ -5,6 +5,7 @@ import { z } from "zod";
 import { triageFault } from "@/lib/ai/fault-triage";
 import { TriageSchema, URGENCY_LABELS } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
+import { inBedek, todayInIsrael } from "@/lib/leases/reminders";
 import { createClient } from "@/lib/supabase/server";
 
 // AI fault triage. "הצעת מיון" asks Claude and stores the suggestion only; "אישור המיון" saves the category and
@@ -24,12 +25,20 @@ export async function suggestTriage(_prev: TriageState, formData: FormData): Pro
   if (!id.success) return { status: "error", message: "התקלה לא נמצאה." };
   const supabase = await createClient();
   const [{ data: ticket }, { data: vendors }] = await Promise.all([
-    supabase.from("tickets").select("id, category, description, status").eq("id", id.data).maybeSingle(),
+    supabase
+      .from("tickets")
+      .select("id, category, description, status, properties(bedek_start, bedek_end)")
+      .eq("id", id.data)
+      .maybeSingle(),
     supabase.from("vendors").select("id, name, trades").order("name"),
   ]);
   if (!ticket || ticket.status === "closed") return { status: "error", message: "התקלה סגורה או שלא נמצאה." };
 
+  const p = (Array.isArray(ticket.properties) ? ticket.properties[0] : ticket.properties) as
+    | { bedek_start: string | null; bedek_end: string | null }
+    | null;
   const triage = await triageFault({
+    inBedek: p ? inBedek(p, todayInIsrael()) : false,
     category: ticket.category as string,
     description: (ticket.description as string | null) ?? "",
     vendors: (vendors ?? []) as { id: string; name: string; trades: string[] }[],

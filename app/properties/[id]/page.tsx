@@ -225,7 +225,7 @@ export default async function PropertyCardPage({
             {/* At 61-90 days with no contact the pill already says it; the notice adds only the 60-day warnings. */}
             {renewalWhy && endReminder && endReminder.daysLeft <= 60 ? (
               <p className="notice notice-warning" style={{ margin: 0 }}>
-                {renewalWhy}
+                נשארו {endReminder.daysLeft} ימים והחידוש לא סגור: {renewalWhy}.
               </p>
             ) : null}
 

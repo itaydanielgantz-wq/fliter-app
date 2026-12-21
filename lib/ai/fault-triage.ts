@@ -6,7 +6,7 @@ import { EXTRACT_MODEL, FALLBACK_BETA } from "./contract-extract";
 import { TriageSchema, type Triage } from "./schemas";
 
 export type TriageVendor = { id: string; name: string; trades: string[] };
-export type TriageInput = { category: string; description: string; vendors: TriageVendor[] };
+export type TriageInput = { category: string; description: string; vendors: TriageVendor[]; inBedek: boolean };
 
 /** The first words of the system prompt; the AI_MOCK client recognises a triage call by them. */
 export const TRIAGE_PROMPT_START = "אתה ממיין תקלות בדירות שכורות";
@@ -17,6 +17,7 @@ const SYSTEM_PROMPT = `${TRIAGE_PROMPT_START} עבור חברת ניהול נכ�
 - category: בחר תחום אחד מהרשימה, לפי מה שתואר. אם לא ברור, "אחר".
 - urgency: urgent רק כשיש סכנה או נזק שמתפשט (נזילה פעילה, הצפה, ריח גז, ניצוצות, אין חשמל או מים בכל הדירה, דלת שלא ננעלת). low לתקלה קוסמטית או כזו שיכולה לחכות שבוע. כל השאר normal.
 - vendorId: בחר מזהה של ספק מהרשימה שהתחום שלו מתאים לתקלה. אם אף ספק לא מתאים, null. אל תמציא מזהה.
+- bedek: אם כתוב שהדירה בתקופת בדק ויכול להיות שזו תקלת בנייה (אינסטלציה בקירות או ברצפה, חשמל בקירות, סדקים, רטיבות, איטום, דלתות וחלונות), החזר true ו-vendorId null: התיקון עשוי להיות באחריות הקבלן. מזגן או מכשיר חשמלי של הדייר אינם תקלת בנייה. אם הדירה לא בתקופת בדק, תמיד false.
 - vendorNote: משפט אחד בעברית שמסביר לספק מה הבעיה, בלי שמות ובלי טלפונים.
 - reason: עד 15 מילים בעברית, למה התחום והדחיפות.
 - הסתמך רק על מה שכתוב. אל תנחש פרטים שלא תוארו.`;
@@ -48,7 +49,7 @@ export async function triageFault(input: TriageInput, client?: AiClient): Promis
       messages: [
         {
           role: "user",
-          content: `התחום שנבחר בפתיחה: ${input.category}\nתיאור התקלה: ${input.description || "(אין תיאור)"}\n\nספקים:\n${vendorList}`,
+          content: `התחום שנבחר בפתיחה: ${input.category}\nתיאור התקלה: ${input.description || "(אין תיאור)"}\n${input.inBedek ? "הדירה בתקופת בדק." : "הדירה לא בתקופת בדק."}\n\nספקים:\n${vendorList}`,
         },
       ],
     });
@@ -64,7 +65,9 @@ export async function triageFault(input: TriageInput, client?: AiClient): Promis
     }
     const t = checked.data;
     const known = t.vendorId !== null && input.vendors.some((v) => v.id === t.vendorId);
-    return { ...t, vendorId: known ? t.vendorId : null };
+    // Outside the bedek period a fault is never the builder's; inside it, a bedek fault gets no paid vendor.
+    const bedek = input.inBedek && t.bedek;
+    return { ...t, bedek, vendorId: known && !bedek ? t.vendorId : null };
   } catch (error) {
     if (error instanceof Anthropic.RateLimitError) logFailure("rate limited", error);
     else if (error instanceof Anthropic.APIConnectionError) logFailure("connection error", error);

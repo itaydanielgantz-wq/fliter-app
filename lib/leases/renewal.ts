@@ -26,7 +26,8 @@ export function isRenewalChoice(v: unknown): v is RenewalChoice {
 }
 
 /**
- * Why a lease that ends in `daysLeft` days needs Li now, or null when it doesn't.
+ * Why a lease that ends in `daysLeft` days needs Li now, or null when it doesn't. The days themselves are shown
+ * next to it (the real number, never "90" or "60").
  * - 61-90 days: only while nobody asked the tenant.
  * - 0-60 days: until the tenant has answered "not renewing" or the renewal is signed.
  */
@@ -34,7 +35,7 @@ export function renewalAttention(daysLeft: number, status: RenewalStatus | null)
   if (daysLeft < 0 || daysLeft > END_REMINDER_DAYS) return null;
   if (status === "signed" || status === "not_renewing") return null;
   if (daysLeft <= END_URGENT_DAYS) {
-    return status === "renewing" ? "60 יום לסיום, החידוש עוד לא נחתם" : "60 יום לסיום, אין תשובה מהשוכר";
+    return status === "renewing" ? "החידוש עוד לא נחתם" : "אין תשובה מהשוכר";
   }
-  return status === null ? "90 יום לסיום, עוד לא פנו לשוכר" : null;
+  return status === null ? "עוד לא פנו לשוכר" : null;
 }

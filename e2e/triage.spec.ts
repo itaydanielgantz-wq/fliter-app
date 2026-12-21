@@ -49,3 +49,30 @@ test("triage: suggest, nothing changes, confirm, and the vendor step is ready", 
     await svc.from("tickets").delete().eq("id", id);
   }
 });
+
+test("triage in the bedek period: a leak goes to the bedek contractor, not to a paid vendor", async ({ page }) => {
+  test.setTimeout(90_000);
+  const svc = serviceClient();
+  const { data: ticket, error } = await svc
+    .from("tickets")
+    .insert({ property_id: SEED_PROPERTIES.dizengoff.id, category: "אחר", description: "נזילה מהקיר ליד הברז באמבטיה", opened_by: "staff" })
+    .select("id")
+    .single();
+  if (error || !ticket) throw new Error(`creating a ticket: ${error?.message}`);
+  const id = ticket.id as string;
+  try {
+    await signInAs(page, "li");
+    await page.goto(`/tickets/${id}`);
+    const panel = page.getByRole("region", { name: "הצעת מיון" });
+    await panel.getByRole("button", { name: "הצעת מיון" }).click();
+    await expect(panel.getByRole("note")).toContainText("תקופת הבדק", { timeout: 15_000 });
+    await expect(panel).toContainText("קבלן הבדק: שמעון בנייה");
+    await expect(panel).not.toContainText(SEED_VENDORS.yossi.name);
+    await panel.getByRole("button", { name: "אישור המיון" }).click();
+    await expect(panel.getByRole("status").filter({ hasText: "עוברת לקבלן הבדק" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "שליחה לספק" }).getByLabel("ספק")).toHaveValue("");
+  } finally {
+    await svc.from("ticket_events").delete().eq("ticket_id", id);
+    await svc.from("tickets").delete().eq("id", id);
+  }
+});

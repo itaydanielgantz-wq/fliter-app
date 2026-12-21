@@ -1705,7 +1705,7 @@ a {
 }
 
 /* Narrow desktop windows (Li's laptop, a split screen): the search box shrinks first, then the bar wraps. */
-@media (min-width: 768px) and (max-width: 1180px) {
+@media (min-width: 768px) and (max-width: 1320px) { /* up to 1320: at 1181-1295 the search covered the greeting (PC check) */
   .topbar {
     flex-wrap: wrap;
   }
@@ -2272,4 +2272,11 @@ a {
   color: var(--color-text-muted);
   background: var(--color-surface-muted);
   border-color: var(--color-border);
+}
+
+/* 768-1000px (a split screen): the search gets its own full row, the buttons go under it. */
+@media (min-width: 768px) and (max-width: 1000px) {
+  .topbar-search {
+    flex-basis: 100%;
+  }
 }

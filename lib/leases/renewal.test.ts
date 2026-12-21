@@ -7,14 +7,14 @@ describe("renewalAttention", () => {
     expect(renewalAttention(-1, null)).toBeNull();
   });
   it("90-61 days: only while nobody asked the tenant", () => {
-    expect(renewalAttention(90, null)).toBe("90 יום לסיום, עוד לא פנו לשוכר");
+    expect(renewalAttention(90, null)).toBe("עוד לא פנו לשוכר");
     expect(renewalAttention(61, "asked")).toBeNull();
     expect(renewalAttention(75, "renewing")).toBeNull();
   });
   it("60 days and less: until signed or not renewing", () => {
-    expect(renewalAttention(60, null)).toBe("60 יום לסיום, אין תשובה מהשוכר");
-    expect(renewalAttention(30, "asked")).toBe("60 יום לסיום, אין תשובה מהשוכר");
-    expect(renewalAttention(10, "renewing")).toBe("60 יום לסיום, החידוש עוד לא נחתם");
+    expect(renewalAttention(60, null)).toBe("אין תשובה מהשוכר");
+    expect(renewalAttention(30, "asked")).toBe("אין תשובה מהשוכר");
+    expect(renewalAttention(10, "renewing")).toBe("החידוש עוד לא נחתם");
     expect(renewalAttention(10, "signed")).toBeNull();
     expect(renewalAttention(10, "not_renewing")).toBeNull();
   });

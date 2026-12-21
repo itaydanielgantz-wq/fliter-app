@@ -154,7 +154,10 @@ export const TriageSchema = z.object({
   urgency: z
     .enum(URGENCIES)
     .describe("urgent = danger, water spreading, no electricity/water, locked out; normal = needs a visit soon; low = cosmetic or can wait"),
-  vendorId: z.string().nullable().describe("The id of the best vendor from the given list, or null if none fits"),
+  bedek: z
+    .boolean()
+    .describe("true when the apartment is in its builder's warranty (bedek) period and the fault may be the builder's to fix"),
+  vendorId: z.string().nullable().describe("The id of the best vendor from the given list, or null if none fits or bedek is true"),
   vendorNote: z.string().describe("One clear Hebrew sentence describing the problem for the vendor, without names or phone numbers"),
   reason: z.string().describe("Up to 15 Hebrew words: why this category and urgency"),
 });

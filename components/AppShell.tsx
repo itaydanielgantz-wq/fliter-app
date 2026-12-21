@@ -124,7 +124,7 @@ export async function AppShell({
                 type="search"
                 name="q"
                 className="input"
-                placeholder="דירה, דייר או ספק"
+                placeholder="דירה, דייר, ספק"
                 defaultValue={query ?? ""}
                 autoComplete="off"
               />

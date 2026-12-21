@@ -15,11 +15,14 @@ export function TriagePanel({
   triage,
   confirmed,
   vendorName,
+  bedekContractor,
 }: {
   ticketId: string;
   triage: Triage | null;
   confirmed: boolean;
   vendorName: string | null;
+  /** The bedek contractor's name, when the apartment is in its bedek period. */
+  bedekContractor: string | null;
 }) {
   const [suggestState, suggest, suggesting] = useActionState(suggestTriage, IDLE);
   const [confirmState, confirm, confirming] = useActionState(confirmTriage, IDLE);
@@ -36,7 +39,13 @@ export function TriagePanel({
             <span className={`status status-urgency-${triage.urgency}`}>{URGENCY_LABELS[triage.urgency]}</span>
           </dd>
           <dt>ספק מוצע</dt>
-          <dd>{vendorName ?? <span className="muted">אין ספק מתאים בספר הספקים</span>}</dd>
+          <dd>
+            {triage.bedek ? (
+              <>קבלן הבדק{bedekContractor ? `: ${bedekContractor}` : ""}</>
+            ) : (
+              (vendorName ?? <span className="muted">אין ספק מתאים בספר הספקים</span>)
+            )}
+          </dd>
           <dt>לספק</dt>
           <dd>{triage.vendorNote}</dd>
           <dt>למה</dt>
@@ -48,9 +57,17 @@ export function TriagePanel({
         </p>
       )}
 
+      {triage?.bedek ? (
+        <p className="notice notice-warning" role="note" style={{ margin: 0 }}>
+          נראה שזו תקלת בנייה בתקופת הבדק, ולכן לא הוצע בעל מקצוע בתשלום. ההודעה לקבלן הבדק נמצאת בראש הדף.
+        </p>
+      ) : null}
+
       {confirmed ? (
         <p className="notice" role="status" style={{ margin: 0 }}>
-          המיון אושר. הספק וההודעה כבר מוכנים בשלב {"\"שליחה לספק\""}.
+          {triage?.bedek
+            ? "המיון אושר. התקלה עוברת לקבלן הבדק."
+            : <>המיון אושר. הספק וההודעה כבר מוכנים בשלב {"\"שליחה לספק\""}.</>}
         </p>
       ) : null}
 

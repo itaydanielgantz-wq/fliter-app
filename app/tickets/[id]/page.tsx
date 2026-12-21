@@ -294,7 +294,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
 
         {!closed && (
           <Section id="triage" title="הצעת מיון">
-            <TriagePanel ticketId={ticket.id} triage={triage} confirmed={triageConfirmed} vendorName={triageVendor?.name ?? null} />
+            <TriagePanel ticketId={ticket.id} triage={triage} confirmed={triageConfirmed} vendorName={triageVendor?.name ?? null}
+              bedekContractor={bedek ? property.bedek_contractor_name : null}
+            />
           </Section>
         )}
 

@@ -32,7 +32,7 @@ describe("attentionItems", () => {
     const items = attentionItems([f1, f2, f3, fresh], [f3], [lease("l90", 80), lease("l60", 40, "asked")], TODAY, NOW);
     expect(items.map((i) => (i.kind === "renewal" ? i.lease.id : i.fault.id))).toEqual(["f2", "f1", "f3", "l60", "l90"]);
     expect(items[0]).toMatchObject({ kind: "stale", hours: 50 });
-    expect(items[3]).toMatchObject({ kind: "renewal", daysLeft: 40, reason: "60 יום לסיום, אין תשובה מהשוכר" });
+    expect(items[3]).toMatchObject({ kind: "renewal", daysLeft: 40, reason: "אין תשובה מהשוכר" });
   });
 
   it("lists a fault once even when it is both stale and waiting for the owner", () => {
