@@ -106,16 +106,21 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
     if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
-    // Desktop: the chart and the donut side by side, the four KPI cards on one row. Mobile: stacked, no horizontal scroll at 375px.
-    const a = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
-    const b = await portfolio.boundingBox();
-    const kpiBoxes = await Promise.all(["תפוסה", "תקלות פתוחות"].map((l) => kpi(l).boundingBox()));
+    // Desktop (glass ops look): the month's rent and its three counts beside the dot chart in the hero;
+    // "לטפל היום" and "דורש טיפול עכשיו" side by side under it. Mobile: stacked, no horizontal scroll at 375px.
+    const hero = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
+    const dots = await chart.boundingBox();
+    const income = await kpi("שכר דירה צפוי החודש").boundingBox();
+    const work = await section(page, "לטפל היום").boundingBox();
+    const queue = await urgent.boundingBox();
+    expect(work!.y).toBeGreaterThan(hero!.y + hero!.height - 1);
     if (isMobile) {
-      expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
+      expect(dots!.y).toBeGreaterThan(income!.y + income!.height - 1);
+      expect(queue!.y).toBeGreaterThan(work!.y + work!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     } else {
-      expect(Math.abs(b!.y - a!.y)).toBeLessThan(2); // chart and donut side by side
-      expect(Math.abs(kpiBoxes[0]!.y - kpiBoxes[1]!.y)).toBeLessThan(2); // the 4 KPI cards on one row
+      expect(dots!.x + dots!.width).toBeLessThan(income!.x + 1); // the chart sits to the left of the numbers (RTL)
+      expect(Math.abs(work!.y - queue!.y)).toBeLessThan(2); // the work list and the queue side by side
     }
 
     // Each row opens its page.
@@ -139,7 +144,7 @@ test("the cards rise in, and show at once when the user asks for reduced motion"
     try {
       await signInAs(page, "li");
       await page.goto("/");
-      const card = page.getByRole("navigation", { name: "מספרים על התיק" }).getByRole("link").first();
+      const card = page.getByRole("region", { name: "הכנסה צפויה לפי חודש" }); // the hero, first card to rise in
       await expect(card).toBeVisible();
       const anim = await card.evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe(reducedMotion === "reduce" ? "none" : "fliter-reveal");

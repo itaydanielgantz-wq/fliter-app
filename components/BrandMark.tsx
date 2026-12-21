@@ -1,23 +1,15 @@
 import Image from "next/image";
 
 /**
- * The Fliter logo (house + "פליטר, שיווק וניהול נכסים", from fliter.co.il).
- * `onDark` = the white original, for the navy side menu; otherwise recolored navy for light backgrounds.
+ * The Fliter logo (house + "פליטר, שיווק וניהול נכסים", from fliter.co.il), recolored ink (#111) for the light
+ * glass look. `onDark` = the white original, for dark backgrounds. The house alone shows in the collapsed menu.
  */
 export function BrandMark({ className, onDark = false }: { className?: string; onDark?: boolean }) {
+  const tone = onDark ? "white" : "ink";
   return (
     <p className={`brand-mark${className ? ` ${className}` : ""}`}>
-      <Image
-        src={onDark ? "/brand/fliter-logo-white.png" : "/brand/fliter-logo-navy.png"}
-        alt="פליטר, שיווק וניהול נכסים"
-        width={600}
-        height={156}
-        priority
-      />
-      {onDark ? (
-        // The house alone, for the collapsed (icons-only) menu.
-        <Image className="brand-mark-icon" src="/brand/fliter-icon-white.png" alt="" width={93} height={81} />
-      ) : null}
+      <Image src={`/brand/fliter-logo-${tone}.png`} alt="פליטר, שיווק וניהול נכסים" width={600} height={156} priority />
+      <Image className="brand-mark-icon" src={`/brand/fliter-icon-${tone}.png`} alt="" width={93} height={81} />
     </p>
   );
 }
