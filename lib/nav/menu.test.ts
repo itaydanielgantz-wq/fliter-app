@@ -5,7 +5,7 @@ const HEBREW_ONLY = /^[\u0590-\u05FF\s"'׳״/-]+$/;
 
 describe("staff menu", () => {
   it("keeps the six screens in the agreed order", () => {
-    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["בוקר", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]);
+    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]);
   });
 
   it("gives every screen an icon and a Hebrew label (icons never stand alone)", () => {

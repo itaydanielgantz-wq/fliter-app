@@ -1,25 +1,27 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
-import { leaseReminders, reminderLabel, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
+import { attentionItems, type Attention } from "@/lib/dashboard/attention";
+import { incomeByMonth, monthlyIncome, portfolio, shortMonth, type LeaseForIncome } from "@/lib/dashboard/portfolio";
+import { END_REMINDER_DAYS, leaseReminders, reminderLabel, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
+import { isRenewalStatus, RENEWAL_LABELS, type RenewalStatus } from "@/lib/leases/renewal";
+import type { IconName } from "@/lib/nav/menu";
 import { createClient } from "@/lib/supabase/server";
 import { daysOpen, needsOwnerApproval } from "@/lib/tickets/flags";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { isoToIsraelLocal } from "@/lib/tickets/israel-time";
-import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 
-export const metadata = { title: "בוקר · פליטר" };
+export const metadata = { title: "לוח בקרה · פליטר" };
 
-const LONGEST_OPEN = 5;
+/** How many faults "לטפל היום" shows at most. */
+const TODO_MAX = 8;
+/** How many lines "פעילות אחרונה" shows. */
+const ACTIVITY_MAX = 6;
 
-type PropertyRef = {
-  id: string;
-  address: string;
-  city: string;
-  unit: string | null;
-  owners: { approval_limit: number | string } | { approval_limit: number | string }[] | null;
-};
+type PropertyRef = { id: string; address: string; city: string; unit: string | null };
+type OwnerRef = { approval_limit: number | string };
 type TicketRow = {
   id: string;
   category: string;
@@ -29,23 +31,31 @@ type TicketRow = {
   owner_approved_at: string | null;
   scheduled_at: string | null;
   created_at: string;
+  property_id: string;
+  properties: (PropertyRef & { owners: OwnerRef | OwnerRef[] | null }) | (PropertyRef & { owners: OwnerRef | OwnerRef[] | null })[] | null;
+};
+type LeaseRow = LeaseForIncome & {
+  id: string;
+  option_notice_date: string | null;
+  renewal_status: RenewalStatus | null;
   properties: PropertyRef | PropertyRef[] | null;
 };
-type LeaseRow = {
+type PropertyRow = PropertyRef & { status: string };
+type EventRow = {
   id: string;
-  end_date: string | null;
-  option_notice_date: string | null;
-  status: string;
-  properties: Omit<PropertyRef, "owners"> | Omit<PropertyRef, "owners">[] | null;
+  kind: string;
+  text: string | null;
+  at: string;
+  tickets: { id: string; category: string; properties: PropertyRef | PropertyRef[] | null } | { id: string; category: string; properties: PropertyRef | PropertyRef[] | null }[] | null;
 };
 
 function one<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
 }
 
-function apartment(p: Omit<PropertyRef, "owners"> | null): string {
+function apartment(p: PropertyRef | null): string {
   if (!p) return "דירה לא ידועה";
-  return `${p.address}${p.unit ? `, דירה ${p.unit}` : ""}, ${p.city}`;
+  return `${p.address}${p.unit ? `, דירה ${p.unit}` : ""}`;
 }
 
 /** Entry-animation order (`.reveal`, DESIGN.md "Motion"). */
@@ -53,99 +63,111 @@ function order(i: number): CSSProperties {
   return { "--i": i } as CSSProperties;
 }
 
-function Section({
+function Panel({
   id,
   title,
-  empty,
   index,
+  more,
+  className,
   children,
 }: {
   id: string;
   title: string;
-  empty: boolean;
   index: number;
+  more?: { href: string; label: string };
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="card stack reveal" style={order(index)} aria-labelledby={id}>
-      <h3 id={id} className="card-title">
-        {title}
-      </h3>
-      {empty ? (
-        <p className="muted" style={{ margin: 0 }}>
-          אין כרגע
-        </p>
-      ) : (
-        <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
-          {children}
-        </ul>
-      )}
+    <section id={id} className={`card dash-panel reveal${className ? ` ${className}` : ""}`} style={order(index)} aria-labelledby={`${id}-title`}>
+      <div className="dash-panel-head">
+        <h2 id={`${id}-title`} className="card-title">
+          {title}
+        </h2>
+        {more ? <Link href={more.href}>{more.label}</Link> : null}
+      </div>
+      {children}
     </section>
+  );
+}
+
+/** 12,700 → "12.7", 13,000 → "13" (the chart's caption says "באלפי ₪"). */
+function thousands(n: number): string {
+  return (n / 1000).toLocaleString("he-IL", { maximumFractionDigits: 1 });
+}
+
+/** An ISO time → "21/12/2026 14:05" in Israel time. */
+function when(iso: string): string {
+  const local = isoToIsraelLocal(iso); // YYYY-MM-DDTHH:mm
+  const [d, t] = local.split("T");
+  return `${d.split("-").reverse().join("/")} ${t}`;
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <p className="muted" style={{ margin: 0 }}>
+      {children}
+    </p>
   );
 }
 
 type Kpi = {
   label: string;
-  count: number;
+  value: ReactNode;
+  detail: ReactNode;
   href: string;
-  linkText: string;
+  icon: IconName;
+  tone: "blue" | "green" | "amber" | "pink";
   alert?: boolean;
+  extra?: ReactNode;
 };
 
-function KpiCard({ kpi, index }: { kpi: Kpi; index: number }) {
-  return (
-    <Link className={`kpi reveal${kpi.alert ? " kpi-alert" : ""}`} style={order(index)} href={kpi.href}>
-      <span className="kpi-label">{kpi.label}</span>
-      <span className="kpi-value">{kpi.count}</span>
-      <span className="kpi-link">{kpi.linkText}</span>
-    </Link>
-  );
-}
+type Todo = { t: TicketRow; why: ReactNode; tone: "new" | "owner" | "today" | "open" };
 
-function TicketItem({ t, extra }: { t: TicketRow; extra?: ReactNode }) {
-  return (
-    <li className="stack" style={{ gap: "var(--space-1)" }}>
-      <span className="status-row">
-        {isTicketStatus(t.status) && (
-          <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
-        )}
-        {extra}
-      </span>
-      <Link href={`/tickets/${t.id}`}>
-        {t.category}
-        {t.description ? `: ${t.description}` : ""}
-      </Link>
-      <span className="muted">{apartment(one(t.properties))}</span>
-    </li>
-  );
-}
-
-// The morning screen: what Li needs today. Desktop: a grid of sections; under 768px they stack.
+// The dashboard (לוח בקרה): Li's portfolio at a glance (occupancy, income, leases ending, faults), then what needs her today.
 export default async function HomePage() {
   const user = await requireAppUser();
 
   // RLS client (signed-in app user).
   const supabase = await createClient();
-  const [{ data: ticketRows }, { data: leaseRows }] = await Promise.all([
+  const [{ data: ticketRows }, { data: leaseRows }, { data: propertyRows }] = await Promise.all([
     supabase
       .from("tickets")
       .select(
-        "id, category, description, status, estimated_cost, owner_approved_at, scheduled_at, created_at, properties(id, address, city, unit, owners(approval_limit))",
+        "id, category, description, status, estimated_cost, owner_approved_at, scheduled_at, created_at, property_id, properties(id, address, city, unit, owners(approval_limit))",
       )
       .neq("status", "closed")
       .order("created_at", { ascending: false }),
     supabase
       .from("leases")
-      .select("id, end_date, option_notice_date, status, properties(id, address, city, unit)")
-      .eq("status", "active"),
+      .select("id, property_id, start_date, end_date, rent, option_notice_date, status, renewal_status, properties(id, address, city, unit)"),
+    supabase.from("properties").select("id, address, city, unit, status").order("address"),
   ]);
+  const { data: eventRows } = await supabase
+    .from("ticket_events")
+    .select("id, kind, text, at, tickets(id, category, properties(id, address, city, unit))")
+    .order("at", { ascending: false })
+    .limit(ACTIVITY_MAX);
 
   const today = todayInIsrael();
   const now = new Date().toISOString();
   const open = (ticketRows ?? []) as TicketRow[];
+  const leases = ((leaseRows ?? []) as LeaseRow[]).map((l) => ({
+    ...l,
+    renewal_status: isRenewalStatus(l.renewal_status) ? l.renewal_status : null,
+  }));
+  const properties = (propertyRows ?? []) as PropertyRow[];
 
+  // Portfolio
+  const income = monthlyIncome(leases, today);
+  const activeLeases = leases.filter((l) => l.status === "active").length;
+  const stats = portfolio(properties, leases, open.map((t) => t.property_id), today);
+  const rentedOnly = Math.max(0, stats.occupied - stats.ending);
+  const months = incomeByMonth(leases, today);
+  const peak = Math.max(1, ...months.map((m) => m.total));
+
+  // Faults
   const fresh = open.filter((t) => t.status === "new");
-  const longest = [...open].sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(0, LONGEST_OPEN);
   const awaitingOwner = open.filter((t) => {
     const owner = one(one(t.properties)?.owners ?? null);
     if (!owner || t.owner_approved_at) return false;
@@ -154,141 +176,365 @@ export default async function HomePage() {
   const scheduledToday = open
     .filter((t) => t.scheduled_at && todayInIsrael(new Date(t.scheduled_at)) === today)
     .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!));
+  const longest = [...open].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
-  const reminders = ((leaseRows ?? []) as LeaseRow[])
+  // "דורש טיפול עכשיו" first; "לטפל היום" then skips the faults already listed there.
+  const urgent: Attention<TicketRow, LeaseRow>[] = attentionItems(open, awaitingOwner, leases, today, new Date());
+  const seen = new Set<string>(urgent.flatMap((u) => (u.kind === "renewal" ? [] : [u.fault.id])));
+  const todos: Todo[] = [];
+  const add = (t: TicketRow, why: ReactNode, tone: Todo["tone"]) => {
+    if (seen.has(t.id) || todos.length >= TODO_MAX) return;
+    seen.add(t.id);
+    todos.push({ t, why, tone });
+  };
+  fresh.forEach((t) => add(t, "חדשה", "new"));
+  awaitingOwner.forEach((t) =>
+    add(t, <>מחכה לבעל הדירה, <span className="ltr">{formatShekels(toMoney(t.estimated_cost)!)}</span></>, "owner"),
+  );
+  scheduledToday.forEach((t) => add(t, <>היום בשעה <span className="ltr">{isoToIsraelLocal(t.scheduled_at!).slice(11)}</span></>, "today"));
+  longest.forEach((t) => add(t, `פתוחה ${daysOpen(t.created_at, now)} ימים`, "open"));
+
+  // Leases ending (and option notices), soonest first
+  const reminders = leases
     .flatMap((l) => leaseReminders(l, today).map((r) => ({ lease: l, reminder: r })))
     .sort((a, b) => a.reminder.daysLeft - b.reminder.daysLeft);
 
+  // Apartments looking for tenants, with the last known rent
+  const vacant = properties
+    .filter((p) => p.status === "vacant")
+    .map((p) => {
+      const last = leases
+        .filter((l) => l.property_id === p.id && l.rent != null)
+        .sort((a, b) => (b.end_date ?? "9999").localeCompare(a.end_date ?? "9999"))[0];
+      return { p, lastRent: last ? toMoney(last.rent) : null };
+    });
+
+  const occupancy = stats.total ? Math.round((stats.occupied / stats.total) * 100) : 0;
+  const lastMonth = months.at(-2)?.total ?? 0;
+  const change = lastMonth ? Math.round(((income - lastMonth) / lastMonth) * 100) : null;
+  const events = (eventRows ?? []) as EventRow[];
+
   const kpis: Kpi[] = [
     {
-      label: "תקלות חדשות",
-      count: fresh.length,
-      href: "/tickets?status=new",
-      linkText: "לרשימה",
-      alert: fresh.length > 0,
+      label: "תפוסה",
+      value: `${occupancy}%`,
+      detail: `${stats.occupied} מתוך ${stats.total} דירות מושכרות`,
+      href: "/properties?status=occupied",
+      icon: "building",
+      tone: "blue",
+      extra: (
+        <span className="kpi-progress" aria-hidden="true">
+          <span style={{ inlineSize: `${occupancy}%` }} />
+        </span>
+      ),
+    },
+    {
+      label: "שכר דירה צפוי החודש",
+      value: <span className="ltr">{formatShekels(income)}</span>,
+      detail:
+        change === null || change === 0 ? (
+          `${activeLeases} חוזים פעילים`
+        ) : (
+          <span className={change > 0 ? "trend trend-up" : "trend trend-down"}>
+            {change > 0 ? "▲" : "▼"} <span className="ltr">{Math.abs(change)}%</span> לעומת החודש שעבר
+          </span>
+        ),
+      href: "#home-chart",
+      icon: "list",
+      tone: "green",
+    },
+    {
+      label: "לקראת סיום חוזה",
+      value: stats.ending,
+      detail: `ב-${END_REMINDER_DAYS} הימים הקרובים`,
+      href: "#home-ending",
+      icon: "file-plus",
+      tone: "amber",
     },
     {
       label: "תקלות פתוחות",
-      count: open.length,
+      value: open.length,
+      detail: fresh.length === 1 ? "חדשה אחת" : `${fresh.length} חדשות`,
       href: "/tickets",
-      linkText: "לרשימה",
-    },
-    {
-      label: "ממתינות לבעל הדירה",
-      count: awaitingOwner.length,
-      href: "#home-owner",
-      linkText: "לפירוט למטה",
-    },
-    {
-      label: "תזכורות",
-      count: reminders.length,
-      href: "#home-reminders",
-      linkText: "לפירוט למטה",
-    },
-    {
-      label: "נקבעו להיום",
-      count: scheduledToday.length,
-      href: "#home-today",
-      linkText: "לפירוט למטה",
+      icon: "wrench",
+      tone: "pink",
+      alert: fresh.length > 0,
     },
   ];
+  const donut = [
+    { label: "מושכרות, חוזה בתוקף", count: rentedOnly, cls: "tone-rented" },
+    { label: "מושכרות, לקראת סיום חוזה", count: stats.ending, cls: "tone-ending" },
+    { label: "פנויות", count: stats.vacant, cls: "tone-vacant" },
+  ];
+  let acc = 0;
+  const stops = donut
+    .map((d) => {
+      const from = stats.total ? (acc / stats.total) * 100 : 0;
+      acc += d.count;
+      const to = stats.total ? (acc / stats.total) * 100 : 0;
+      return `var(--${d.cls}) ${from}% ${to}%`;
+    })
+    .join(", ");
+
   const todayLabel = new Intl.DateTimeFormat("he-IL", {
     timeZone: "Asia/Jerusalem",
     weekday: "long",
     day: "numeric",
     month: "long",
   }).format(new Date());
-  const firstSection = kpis.length;
 
   return (
     <AppShell current="/" user={user}>
       <header className="page-header">
         <div>
-          <h1>היום</h1>
+          <h1>לוח בקרה</h1>
           <p className="muted" style={{ margin: 0 }}>
             {todayLabel}
           </p>
         </div>
+        <div className="btn-row">
+          <Link className="btn btn-secondary" href="/contracts/new">
+            חוזה חדש
+          </Link>
+          <Link className="btn btn-primary" href="/tickets/new">
+            פתיחת תקלה
+          </Link>
+        </div>
       </header>
 
-      <div className="stack">
-        <nav className="kpi-row" aria-label="מספרים להיום">
+      <div className="dash">
+        <nav className="kpi-row dash-kpis" aria-label="מספרים על התיק">
           {kpis.map((k, i) => (
-            <KpiCard key={k.label} kpi={k} index={i} />
+            <Link key={k.label} className={`kpi reveal${k.alert ? " kpi-alert" : ""}`} style={order(i)} href={k.href}>
+              <span className={`kpi-icon kpi-icon-${k.tone}`} aria-hidden="true">
+                <Icon name={k.icon} />
+              </span>
+              <span className="kpi-label">{k.label}</span>
+              <span className="kpi-value">{k.value}</span>
+              {k.extra}
+              <span className="kpi-sub">{k.detail}</span>
+            </Link>
           ))}
         </nav>
 
-        <div className="grid-2">
-          <Section id="home-new" index={firstSection + 0} title="תקלות חדשות" empty={fresh.length === 0}>
-            {fresh.map((t) => (
-              <TicketItem key={t.id} t={t} />
-            ))}
-          </Section>
-
-          <Section
-            id="home-longest"
-            index={firstSection + 1}
-            title="תקלות פתוחות הכי הרבה זמן"
-            empty={longest.length === 0}
-          >
-            {longest.map((t) => (
-              <TicketItem
-                key={t.id}
-                t={t}
-                extra={<span className="muted">פתוחה {daysOpen(t.created_at, now)} ימים</span>}
-              />
-            ))}
-          </Section>
-
-          <Section
-            id="home-owner"
-            index={firstSection + 2}
-            title="ממתינות לאישור בעל הדירה"
-            empty={awaitingOwner.length === 0}
-          >
-            {awaitingOwner.map((t) => (
-              <TicketItem
-                key={t.id}
-                t={t}
-                extra={
-                  <span className="muted">
-                    הערכה <span className="ltr">{formatShekels(toMoney(t.estimated_cost)!)}</span>
-                  </span>
+        <Panel id="home-urgent" title="דורש טיפול עכשיו" index={4} className={urgent.length ? "dash-urgent" : undefined}>
+          {urgent.length === 0 ? (
+            <Empty>אין כרגע דברים דחופים</Empty>
+          ) : (
+            <ul className="dash-list">
+              {urgent.map((u) => {
+                if (u.kind === "renewal") {
+                  const p = one(u.lease.properties);
+                  return (
+                    <li key={`lease-${u.lease.id}`}>
+                      <div className="dash-item-main">
+                        <b>{apartment(p)}</b>
+                        <span className="muted">
+                          {p?.city} · החוזה מסתיים בעוד {u.daysLeft} ימים
+                        </span>
+                      </div>
+                      <span className={`status ${u.daysLeft <= 60 ? "status-todo-new" : "status-reminder"}`}>{u.reason}</span>
+                      {p ? (
+                        <Link className="btn btn-primary btn-sm" href={`/properties/${p.id}#renewal`}>
+                          לחידוש החוזה
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
                 }
-              />
-            ))}
-          </Section>
+                const t = u.fault;
+                return (
+                  <li key={`fault-${t.id}`}>
+                    <div className="dash-item-main">
+                      <b>{apartment(one(t.properties))}</b>
+                      <span className="muted">
+                        {t.category}
+                        {t.description ? `: ${t.description}` : ""}
+                      </span>
+                    </div>
+                    {u.kind === "stale" ? (
+                      <span className="status status-todo-new">תקלה חדשה בלי טיפול כבר {u.hours} שעות</span>
+                    ) : (
+                      <span className="status status-todo-owner">
+                        מחכה לאישור בעל הדירה, <span className="ltr">{formatShekels(toMoney(t.estimated_cost)!)}</span>
+                      </span>
+                    )}
+                    <Link className="btn btn-primary btn-sm" href={`/tickets/${t.id}`}>
+                      לתקלה
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
 
-          <Section id="home-reminders" index={firstSection + 3} title="תזכורות" empty={reminders.length === 0}>
-            {reminders.map(({ lease, reminder }: { lease: LeaseRow; reminder: Reminder }) => {
-              const p = one(lease.properties);
-              return (
-                <li key={`${lease.id}-${reminder.kind}`} className="stack" style={{ gap: "var(--space-1)" }}>
-                  <span className="status-row">
-                    <span className={`status ${reminder.overdue ? "status-reminder-overdue" : "status-reminder"}`}>
-                      {reminderLabel(reminder)}
-                    </span>
+        <div className="dash-row dash-row-2-1">
+          <Panel id="home-chart" title="הכנסה צפויה לפי חודש" index={5}>
+            <p className="muted" style={{ margin: 0 }}>
+              שכר דירה מכל החוזים, באלפי ₪
+            </p>
+            <ol className="income-chart" aria-label="הכנסה צפויה לפי חודש">
+              {months.map((m) => (
+                <li key={m.month} className={m.current ? "is-current" : undefined}>
+                  <span className="income-value ltr" aria-hidden="true">
+                    {thousands(m.total)}
                   </span>
-                  {p ? <Link href={`/properties/${p.id}`}>{apartment(p)}</Link> : <span>{apartment(null)}</span>}
+                  <span className="income-bar" style={{ blockSize: `${Math.max(4, (m.total / peak) * 160)}px` }} />
+                  <span className="income-month">{shortMonth(m.month)}</span>
+                  <span className="visually-hidden">{formatShekels(m.total)}</span>
                 </li>
-              );
-            })}
-          </Section>
+              ))}
+            </ol>
+          </Panel>
 
-          <Section id="home-today" index={firstSection + 4} title="נקבעו להיום" empty={scheduledToday.length === 0}>
-            {scheduledToday.map((t) => (
-              <TicketItem
-                key={t.id}
-                t={t}
-                extra={
-                  <span className="muted">
-                    בשעה <span className="ltr">{isoToIsraelLocal(t.scheduled_at!).slice(11)}</span>
-                  </span>
-                }
-              />
-            ))}
-          </Section>
+          <Panel id="home-portfolio" title={stats.total === 1 ? "התיק שלך: דירה אחת" : `התיק שלך: ${stats.total} דירות`} index={6} more={{ href: "/properties", label: "לכל הדירות" }}>
+            <div className="donut" role="img" aria-label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות עם חוזה בתוקף, ${stats.ending} מושכרות לקראת סיום חוזה, ${stats.vacant} פנויות`} style={{ background: stats.total ? `conic-gradient(${stops})` : undefined }}>
+              <span className="donut-hole">
+                <b className="ltr">{occupancy}%</b>
+                <span>תפוסה</span>
+              </span>
+            </div>
+            <ul className="donut-legend">
+              {donut.map((d) => (
+                <li key={d.label}>
+                  <span className={`kpi-dot ${d.cls}`} aria-hidden="true" />
+                  {d.label}
+                  <b>{d.count}</b>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         </div>
+
+        <div className="dash-row dash-row-3">
+          <Panel id="home-ending" title="לקראת סיום חוזה" index={7} more={{ href: "/properties?reminders=1", label: "לכל התזכורות" }}>
+            {reminders.length === 0 ? (
+              <Empty>אין חוזים שמסתיימים בקרוב</Empty>
+            ) : (
+              <ul className="dash-list">
+                {reminders.map(({ lease, reminder }: { lease: LeaseRow; reminder: Reminder }) => {
+                  const p = one(lease.properties);
+                  const rent = toMoney(lease.rent);
+                  return (
+                    <li key={`${lease.id}-${reminder.kind}`}>
+                      <div className="dash-item-main">
+                        <b>{apartment(p)}</b>
+                        <span className="muted">
+                          {p?.city}
+                          {rent ? (
+                            <>
+                              {" · "}
+                              <span className="ltr">{formatShekels(rent)}</span>
+                            </>
+                          ) : null}
+                        </span>
+                      </div>
+                      <span className="status-row">
+                        <span className={`status ${reminder.overdue ? "status-reminder-overdue" : "status-reminder"}`}>
+                          {reminderLabel(reminder)}
+                        </span>
+                        {reminder.kind !== "option" && lease.renewal_status ? (
+                          <span className={`status status-renewal-${lease.renewal_status}`}>{RENEWAL_LABELS[lease.renewal_status]}</span>
+                        ) : null}
+                      </span>
+                      {p ? (
+                        <Link className="btn btn-primary btn-sm" href={`/properties/${p.id}`}>
+                          לכרטיס הדירה
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel id="home-vacant" title="בחיפוש שוכרים" index={8} more={{ href: "/properties?status=vacant", label: "לכל הדירות הפנויות" }}>
+            {vacant.length === 0 ? (
+              <Empty>כל הדירות מושכרות</Empty>
+            ) : (
+              <ul className="dash-list">
+                {vacant.map(({ p, lastRent }) => (
+                  <li key={p.id}>
+                    <div className="dash-item-main">
+                      <b>{apartment(p)}</b>
+                      <span className="muted">{p.city}</span>
+                    </div>
+                    <span className="muted">
+                      {lastRent ? (
+                        <>
+                          שכר אחרון <span className="ltr">{formatShekels(lastRent)}</span>
+                        </>
+                      ) : (
+                        "אין חוזה קודם"
+                      )}
+                    </span>
+                    <Link className="btn btn-secondary btn-sm" href={`/properties/${p.id}`}>
+                      לכרטיס הדירה
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel id="home-todo" title="לטפל היום" index={9} more={{ href: "/tickets", label: "לכל התקלות" }}>
+            {todos.length === 0 ? (
+              <Empty>אין תקלות פתוחות</Empty>
+            ) : (
+              <ul className="dash-list">
+                {todos.map(({ t, why, tone }) => (
+                  <li key={t.id}>
+                    <div className="dash-item-main">
+                      <b>{apartment(one(t.properties))}</b>
+                      <span className="muted">
+                        {t.category}
+                        {t.description ? `: ${t.description}` : ""}
+                      </span>
+                    </div>
+                    <span className={`status status-todo-${tone}`}>{why}</span>
+                    <Link className="btn btn-primary btn-sm" href={`/tickets/${t.id}`}>
+                      לתקלה
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+
+        <Panel id="home-activity" title="פעילות אחרונה" index={10}>
+          {events.length === 0 ? (
+            <Empty>עוד אין פעילות</Empty>
+          ) : (
+            <ol className="timeline">
+              {events.map((e) => {
+                const t = one(e.tickets);
+                return (
+                  <li key={e.id}>
+                    <span className="timeline-dot" aria-hidden="true" />
+                    <div className="dash-item-main">
+                      <span>
+                        {e.text ?? e.kind}
+                        {t ? (
+                          <>
+                            {" · "}
+                            <Link href={`/tickets/${t.id}`}>{t.category}</Link>
+                          </>
+                        ) : null}
+                      </span>
+                      <span className="muted">
+                        {t ? `${apartment(one(t.properties))} · ` : ""}
+                        <span className="ltr">{when(e.at)}</span>
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </Panel>
       </div>
     </AppShell>
   );

@@ -100,3 +100,26 @@ export function bedekContractorMessage({
 export function vendorGreetingMessage({ vendorName }: { vendorName: string }): string {
   return lines(`היי ${vendorName}, מה שלומך?`, "רצינו לבדוק איתך משהו לגבי אחת הדירות שלנו.", SIGNATURE);
 }
+
+/** "Do you want to renew?" to the tenant, 90 or 60 days before the lease ends. */
+export function renewalMessage({
+  tenantName,
+  address,
+  unit,
+  endDate,
+}: {
+  tenantName: string;
+  address: string;
+  unit?: string | null;
+  /** Already formatted for reading, e.g. "06/03/2027". */
+  endDate: string;
+}): string {
+  return lines(
+    `היי ${tenantName}, מה שלומך?`,
+    `החוזה על הדירה ב${addressWithUnit(address, unit)} מסתיים ב-${endDate}.`,
+    "רצינו לשאול אם אתם מעוניינים להמשיך לגור בדירה ולחדש את החוזה?",
+    "נשמח לתשובה בימים הקרובים כדי שנספיק להתארגן.",
+    "תודה!",
+    SIGNATURE,
+  );
+}

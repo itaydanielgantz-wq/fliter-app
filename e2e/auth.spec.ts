@@ -25,8 +25,8 @@ test("the seed user signs in with an email code and reaches /", async ({ page },
   // On the phone the four main screens are tabs and the other two are in "עוד"; every screen is one or two taps away.
   const direct =
     testInfo.project.name === "mobile"
-      ? ["בוקר", "דירות", "תקלות", "שאלה על חוזה"]
-      : ["בוקר", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"];
+      ? ["לוח בקרה", "דירות", "תקלות", "שאלה על חוזה"]
+      : ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"];
   for (const item of direct) {
     await expect(menu.getByRole("link", { name: item, exact: true })).toBeVisible();
   }

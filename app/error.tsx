@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { BrandMark } from "@/components/BrandMark";
 
 // Hebrew fallback for an unexpected error in any page under the root layout.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
@@ -14,7 +15,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   return (
     <main className="auth-page">
       <section className="card auth-card stack">
-        <p className="brand-mark">פליטר</p>
+        <BrandMark />
         <h1>משהו השתבש</h1>
         <p>לא הצלחנו להציג את הדף. נסו שוב בעוד רגע.</p>
         <div className="btn-row">

@@ -1,4 +1,4 @@
-import type { ContractFields } from "./schemas";
+import type { ContractFields, Triage } from "./schemas";
 
 // Fixed answers of the AI_MOCK=1 client (see lib/ai/client.ts). e2e tests import these too.
 
@@ -37,3 +37,28 @@ export const MOCK_QA_FAIL_MARKER = "בדיקת-כשל";
 /** AI_MOCK=1 contract Q&A: the answer and the cited text for a rent / apartment question (page 1 of the first document). */
 export const MOCK_QA_ANSWER = "שכר הדירה הוא 5,200 ₪ לחודש.";
 export const MOCK_QA_QUOTE = "שכר הדירה החודשי יהיה 5,200 ₪, שישולם בכל 1 לחודש.";
+
+/** AI_MOCK=1 fault triage: a description containing this gets a refusal (triageFault returns null). */
+export const MOCK_TRIAGE_FAIL_MARKER = "בדיקת-כשל-מיון";
+
+/**
+ * AI_MOCK=1 fault triage, from keywords in the request text (category line + description + vendor list):
+ * a leak is plumbing and urgent, sparks or no power is electric and urgent, the AC is normal, anything else low.
+ * The vendor is the first listed vendor whose trade matches.
+ */
+export function mockTriage(text: string): Triage {
+  const vendors = [...text.matchAll(/^- ([0-9a-f-]{36}): .*\((.*)\)$/gm)].map((m) => ({ id: m[1], trades: m[2] }));
+  const pick = (trade: string) => vendors.find((v) => v.trades.includes(trade))?.id ?? null;
+  const fault = text.split("\n\nספקים:")[0]; // read the keywords from the fault, not from the vendor list
+  const bedek = fault.includes("הדירה בתקופת בדק.");
+  if (/נזיל|הצפ|כיור|ברז/.test(fault)) {
+    return { category: "מים ואינסטלציה", urgency: "urgent", bedek, vendorId: bedek ? null : pick("אינסטלציה"), vendorNote: "יש נזילת מים פעילה מתחת לכיור במטבח.", reason: "נזילה פעילה עלולה להתפשט ולגרום נזק" };
+  }
+  if (/חשמל|ניצוץ|שקע|קצר/.test(fault)) {
+    return { category: "חשמל", urgency: "urgent", bedek, vendorId: bedek ? null : pick("חשמל"), vendorNote: "שקע בסלון לא עובד, צריך לבדוק את החיווט.", reason: "תקלת חשמל עלולה להיות מסוכנת" };
+  }
+  if (/מזגן/.test(fault)) {
+    return { category: "מזגן", urgency: "normal", bedek: false, vendorId: pick("מזגנים"), vendorNote: "המזגן בחדר השינה מטפטף מים.", reason: "המזגן עובד אבל צריך טיפול בקרוב" };
+  }
+  return { category: "אחר", urgency: "low", bedek: false, vendorId: null, vendorNote: "יש תקלה קטנה בדירה שצריך לבדוק.", reason: "לא תוארה סכנה או נזק" };
+}

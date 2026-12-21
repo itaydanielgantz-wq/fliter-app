@@ -48,10 +48,10 @@ test.describe("desktop (Li)", () => {
       await expect(page).toHaveURL(new RegExp(`/properties/${SEED_PROPERTIES.bialik.id}$`));
     }));
 
-  test("the bialik card: owner, tenant, lease, end120 reminder, guarantees, fault history", async ({ page }) =>
+  test("the bialik card: owner, tenant, lease, end90 reminder, guarantees, fault history", async ({ page }) =>
     withLock(BIALIK_LEASE_LOCK, async () => {
       const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
-      const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
+      const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 75 in the seed
 
       await page.goto(`/properties/${SEED_PROPERTIES.bialik.id}`);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(SEED_PROPERTIES.bialik.address);

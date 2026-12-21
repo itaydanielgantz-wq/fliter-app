@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
+import { ConfirmButton } from "@/components/ConfirmButton";
 
 type ScalarKey =
   | "address"
@@ -256,9 +257,15 @@ export function ReviewForm({ draftId, extracted }: { draftId: string; extracted:
         <button type="submit" className="btn btn-primary" disabled={pending}>
           אשר ושמור
         </button>
-        <button type="button" className="btn btn-danger" onClick={onCancel} disabled={pending}>
+        <ConfirmButton
+          onConfirm={onCancel}
+          disabled={pending}
+          title="לבטל את החוזה הזה?"
+          text="הקובץ שהועלה יימחק ושום דבר מהחוזה לא יישמר. אי אפשר לבטל את זה."
+          confirmLabel="כן, למחוק ולבטל"
+        >
           ביטול
-        </button>
+        </ConfirmButton>
       </div>
       <p className="field-hint">ביטול מוחק את הקובץ שהועלה. יציאה מהדף בלי לשמור לא שומרת דבר.</p>
     </form>

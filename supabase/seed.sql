@@ -52,7 +52,7 @@ insert into public.owners (id, name, phone, approval_limit) values
 -- ---------------------------------------------------------------------------
 -- Properties
 --   dizengoff: occupied, inside its bedek period
---   bialik:    occupied, lease ends in exactly 100 days
+--   bialik:    occupied, lease ends in exactly 75 days (the 90-day renewal stage)
 --   herzl:     vacant
 -- ---------------------------------------------------------------------------
 
@@ -67,7 +67,7 @@ insert into public.properties (
    'vacant', null, null, null, null);
 
 -- ---------------------------------------------------------------------------
--- Leases. Only bialik's lease is within 120 days of its end; no option notice date is within 30 days.
+-- Leases. Only bialik's lease is within 90 days of its end; no option notice date is within 30 days.
 -- ---------------------------------------------------------------------------
 
 insert into public.leases (
@@ -77,8 +77,8 @@ insert into public.leases (
    current_date - 10, current_date + 355, 7200, 12, current_date + 265, 'active',
    'seedtoken-dizengoff-active-0001', now() - interval '10 days'),
   ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000c2',
-   current_date - 265, current_date + 100, 5800, 12, current_date + 40, 'active',
-   'seedtoken-bialik-active-0002', now() - interval '265 days'),
+   current_date - 290, current_date + 75, 5800, 12, current_date + 40, 'active',
+   'seedtoken-bialik-active-0002', now() - interval '290 days'),
   ('00000000-0000-4000-8000-0000000000d3', '00000000-0000-4000-8000-0000000000c1',
    current_date - 380, current_date - 20, 6900, null, null, 'ended',
    'seedtoken-dizengoff-ended-0003', now() - interval '380 days');

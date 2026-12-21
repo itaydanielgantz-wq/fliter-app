@@ -7,10 +7,14 @@ import { ReminderLabels } from "@/components/ReminderLabels";
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { inBedek, leaseReminders, todayInIsrael } from "@/lib/leases/reminders";
+import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, type RenewalStatus } from "@/lib/leases/renewal";
+import { renewalMessage } from "@/lib/messages/templates";
+import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { PropertyPhotoUpload } from "./photos";
+import { markRenewalAsked, setRenewalStatus } from "./renewal-actions";
 import { TenantLink } from "./tenant-link";
 
 export const metadata = { title: "כרטיס דירה · פליטר" };
@@ -27,6 +31,7 @@ type Lease = {
   option_months: number | null;
   option_notice_date: string | null;
   status: string;
+  renewal_status: string | null;
   token: string;
   lease_tenants: { id: string; name: string; phone: string | null }[] | null;
   guarantees: { id: string; kind: GuaranteeKind; amount: number | string | null; notes: string | null; returned: boolean }[] | null;
@@ -94,7 +99,7 @@ export default async function PropertyCardPage({
     supabase
       .from("leases")
       .select(
-        "id, start_date, end_date, rent, option_months, option_notice_date, status, token, lease_tenants(id, name, phone), guarantees(id, kind, amount, notes, returned), lease_documents(id, kind, uploaded_at)",
+        "id, start_date, end_date, rent, option_months, option_notice_date, status, renewal_status, token, lease_tenants(id, name, phone), guarantees(id, kind, amount, notes, returned), lease_documents(id, kind, uploaded_at)",
       )
       .eq("property_id", id)
       .eq("status", "active")
@@ -118,6 +123,11 @@ export default async function PropertyCardPage({
     today,
   );
   const status = property.status as PropertyStatus;
+  // Lease renewal (90/60 days before the end): shown while the end is near or a status was recorded.
+  const endReminder = reminders.find((r) => r.kind === "end90" || r.kind === "end60") ?? null;
+  const renewal: RenewalStatus | null = lease && isRenewalStatus(lease.renewal_status) ? lease.renewal_status : null;
+  const showRenewal = Boolean(lease && (endReminder || renewal));
+  const renewalWhy = endReminder ? renewalAttention(endReminder.daysLeft, renewal) : null;
   const tenants = lease?.lease_tenants ?? [];
   const guarantees = lease?.guarantees ?? [];
   const documents = [...(lease?.lease_documents ?? [])].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
@@ -196,6 +206,84 @@ export default async function PropertyCardPage({
             <p className="muted">אין תזכורות כרגע.</p>
           )}
         </Section>
+
+        {lease && showRenewal && (
+          <section id="renewal" className={`card stack${renewalWhy ? " dash-urgent" : ""}`} aria-labelledby="renewal-title">
+            <h2 id="renewal-title" className="card-title">
+              חידוש חוזה
+            </h2>
+            <p className="status-row" style={{ margin: 0 }}>
+              {endReminder ? (
+                <span className="status status-reminder">
+                  החוזה מסתיים בעוד {endReminder.daysLeft} ימים, ב-<span className="ltr">{formatDate(lease.end_date)}</span>
+                </span>
+              ) : null}
+              <span className={renewal ? `status status-renewal-${renewal}` : "status status-todo-open"}>
+                {renewal ? RENEWAL_LABELS[renewal] : "עוד לא פנו לשוכר"}
+              </span>
+            </p>
+            {/* At 61-90 days with no contact the pill already says it; the notice adds only the 60-day warnings. */}
+            {renewalWhy && endReminder && endReminder.daysLeft <= 60 ? (
+              <p className="notice notice-warning" style={{ margin: 0 }}>
+                נשארו {endReminder.daysLeft} ימים והחידוש לא סגור: {renewalWhy}.
+              </p>
+            ) : null}
+
+            {renewal !== "signed" && renewal !== "not_renewing" ? (
+              tenants.length ? (
+                tenants.map((t) => (
+                  <SendWhatsApp
+                    key={t.id}
+                    name={t.name}
+                    phone={t.phone}
+                    label={`הודעה ל${t.name}: האם מחדשים?`}
+                    message={renewalMessage({
+                      tenantName: t.name.split(" ")[0],
+                      address: property.address as string,
+                      unit: property.unit as string | null,
+                      endDate: formatDate(lease.end_date),
+                    })}
+                    onSend={markRenewalAsked.bind(null, lease.id)}
+                  />
+                ))
+              ) : (
+                <p className="muted">אין דיירים עם טלפון בחוזה הזה.</p>
+              )
+            ) : null}
+
+            <form action={setRenewalStatus} className="stack" style={{ gap: "var(--space-2)" }}>
+              <input type="hidden" name="lease_id" value={lease.id} />
+              <p style={{ margin: 0, fontWeight: "var(--weight-bold)" }}>מה השוכר ענה?</p>
+              <div className="btn-row">
+                {RENEWAL_CHOICES.map((c) => (
+                  <button
+                    key={c}
+                    type="submit"
+                    name="status"
+                    value={c}
+                    className={`btn ${c === renewal ? "btn-primary" : "btn-secondary"}`}
+                    aria-pressed={c === renewal}
+                  >
+                    {RENEWAL_LABELS[c]}
+                  </button>
+                ))}
+              </div>
+            </form>
+
+            {renewal === "signed" ? (
+              <p className="notice" style={{ margin: 0 }}>
+                מעולה. עכשיו מעלים את הנספח ומעדכנים את התאריכים החדשים.{" "}
+                <Link href={`/properties/${property.id as string}/end`}>לעדכון החוזה</Link>
+              </p>
+            ) : null}
+            {renewal === "not_renewing" ? (
+              <p className="notice" style={{ margin: 0 }}>
+                הדירה תצטרך שוכר חדש. כשהשוכר יוצא, מסיימים את החוזה.{" "}
+                <Link href={`/properties/${property.id as string}/end`}>לסיום החוזה</Link>
+              </p>
+            ) : null}
+          </section>
+        )}
 
         <div className="grid-2">
           <Section id="owner" title="בעל הדירה">

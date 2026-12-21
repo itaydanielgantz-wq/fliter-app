@@ -15,6 +15,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The dev "N" badge covers the phone tab bar (bottom) or the top bar's bell (top). Errors still show in dev.
+  devIndicators: false,
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
