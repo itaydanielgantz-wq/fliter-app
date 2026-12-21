@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { NEW_APARTMENT } from "../lib/contracts/apartment";
 import { MOCK_CONTRACT_FIELDS, MOCK_FAIL_ONCE_MARKER } from "../lib/ai/mock-data";
-import { STALE_READING_MS } from "../lib/contracts/drafts";
+import { DOC_TYPE, DOCX_TYPE, STALE_READING_MS } from "../lib/contracts/drafts";
 import { PRIVATE_BUCKET } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
@@ -343,14 +343,14 @@ test("a file that is not a lease shows the notice; ביטול deletes the file a
   expect(await counts()).toEqual(before);
 });
 
-test("a file that is not a PDF or photo gets its own Hebrew error and is not uploaded; the others are", async ({ page }) => {
+test("a file that is not a PDF, Word file or photo gets its own Hebrew error and is not uploaded; the others are", async ({ page }) => {
   const good = fileName("חוזה טוב");
-  const word = `מסמך-${RUN}-${++counter}.docx`;
+  const sheet = `טבלה-${RUN}-${++counter}.xlsx`;
   await pick(page, [
     { name: good, buffer: CONTRACT },
-    { name: word, buffer: Buffer.from("not a contract"), mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+    { name: sheet, buffer: Buffer.from("not a contract"), mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
   ]);
-  await expect(pickedFile(page, word)).toContainText(`הקובץ "${word}" אינו PDF או תמונה (JPEG או PNG).`);
+  await expect(pickedFile(page, sheet)).toContainText(`הקובץ "${sheet}" אינו PDF, Word או תמונה (JPEG או PNG).`);
   await expect(pickedFile(page, good)).toContainText("מוכן להעלאה");
   await page.getByRole("button", { name: "העלאה וקריאה" }).click();
   await expect(page).toHaveURL(/\/contracts\/queue\?uploadFailed=1$/, { timeout: 30_000 });
@@ -358,6 +358,22 @@ test("a file that is not a PDF or photo gets its own Hebrew error and is not upl
   await expect(queueRow(page, good).getByText("מוכן לבדיקה")).toBeVisible();
   const drafts = await draftsOfRun();
   expect(drafts.map((d) => [d.original_name, d.status])).toEqual([[good, "ready"]]);
+});
+
+test("Word contracts: .docx and .doc are read like a PDF; a broken one is left for Li to fill in", async ({ page }) => {
+  const files = [
+    { name: `חוזה-${RUN}-${++counter}.docx`, buffer: fixture("word-contract.docx"), mimeType: DOCX_TYPE },
+    { name: `חוזה-${RUN}-${++counter}.doc`, buffer: fixture("word-contract.doc"), mimeType: DOC_TYPE },
+    { name: `שבור-${RUN}-${++counter}.docx`, buffer: Buffer.from("not a Word file"), mimeType: DOCX_TYPE },
+  ];
+  await pick(page, files);
+  for (const f of files) await apartmentOf(page, f.name).selectOption(NEW_APARTMENT);
+  await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue$/, { timeout: 30_000 });
+  const statuses = Object.fromEntries((await draftsOfRun()).map((d) => [d.original_name, d.status]));
+  expect(files.map((f) => statuses[f.name])).toEqual(["ready", "ready", "failed"]);
+  await openReview(page, files[0].name);
+  await expect(page.getByLabel("שכר דירה חודשי")).toHaveValue(String(MOCK_CONTRACT_FIELDS.rent));
 });
 
 test("נסו לקרוא שוב on a failed draft reads it again: still failing stays failed, a passing read turns ready", async ({ page }) => {

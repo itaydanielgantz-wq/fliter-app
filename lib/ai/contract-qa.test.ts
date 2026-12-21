@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiClient } from "./client";
 import { askContract, type ContractDoc } from "./contract-qa";
 
-const DOCS: ContractDoc[] = [
+const DOCS = [
   { bytes: new TextEncoder().encode("%PDF-1.4 contract"), docId: "doc-contract", title: "חוזה" },
   { bytes: new TextEncoder().encode("%PDF-1.4 addendum"), docId: "doc-addendum", title: "נספח" },
-];
+] satisfies ContractDoc[];
 
 function mockClient(impl: (params: unknown) => unknown): { client: AiClient; create: ReturnType<typeof vi.fn> } {
   const create = vi.fn(async (params: unknown) => impl(params));
@@ -54,6 +54,29 @@ describe("askContract", () => {
     await expect(askContract(DOCS, "כמה שכר הדירה?", client)).resolves.toEqual({
       answer: "שכר הדירה הוא 5,200 ₪ לחודש.",
       citations: [{ docId: "doc-contract", page: 3, quote: "שכר הדירה החודשי יהיה 5,200 ₪" }],
+    });
+  });
+
+  it("sends a Word file as text and cites it without a page", async () => {
+    const { client, create } = mockClient(() =>
+      reply([
+        {
+          type: "text",
+          text: "שכר הדירה הוא 5,200 ₪.",
+          citations: [{ type: "char_location", cited_text: " שכר הדירה 5,200 ₪ ", document_index: 0, document_title: null, start_char_index: 0, end_char_index: 9, file_id: null }],
+        },
+      ]),
+    );
+    const word: ContractDoc = { text: "שכר הדירה 5,200 ₪", docId: "doc-word", title: "חוזה" };
+    expect(await askContract([word], "כמה שכר הדירה?", client)).toEqual({
+      answer: "שכר הדירה הוא 5,200 ₪.",
+      citations: [{ docId: "doc-word", page: null, quote: "שכר הדירה 5,200 ₪" }],
+    });
+    expect((create.mock.calls[0][0] as Params).messages[0].content[0]).toEqual({
+      type: "document",
+      source: { type: "text", media_type: "text/plain", data: word.text },
+      title: "חוזה",
+      citations: { enabled: true },
     });
   });
 

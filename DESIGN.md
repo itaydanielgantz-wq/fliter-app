@@ -124,7 +124,7 @@ when Li confirms the ticket's "הצעת מיון" (AI triage: category, urgency,
 always labelled as a suggestion that can be wrong). After she confirms, the vendor step opens with that vendor and line.
 Wrap several labels in `.status-row`.
 
-Contract Q&A citations: `<blockquote class="quote">` (blue bar on the inline-start side, muted fill) followed by "עמוד N".
+Contract Q&A citations: `<blockquote class="quote">` (blue bar on the inline-start side, muted fill) followed by "עמוד N" (a Word file has no pages, so only the clause).
 
 Card facts (label / value pairs): `<dl class="facts"><dt>…</dt><dd>…</dd></dl>`.
 Photo thumbnails: `<ul class="photo-grid"><li><a><img></a></li></ul>` (square tiles, wraps at 375px).

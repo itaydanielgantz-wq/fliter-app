@@ -1,6 +1,8 @@
 import "server-only";
 import sharp from "sharp";
-import type { ContractFile } from "./contract-extract";
+import type { ContractMediaType, WordMediaType } from "@/lib/contracts/drafts";
+
+type PdfOrPhoto = { bytes: Uint8Array; mediaType: Exclude<ContractMediaType, WordMediaType> };
 
 /** Longest side of the copy Claude reads. The API caps images at ~5 MB and scales big ones down anyway. */
 export const READ_MAX_SIDE = 2000;
@@ -13,7 +15,7 @@ const SEND_AS_IS_BYTES = 3.5 * 1024 * 1024;
  * turned upright by its EXIF orientation, longest side READ_MAX_SIDE, JPEG q85. PDFs, small photos and anything
  * sharp can't decode come back unchanged. Never throws.
  */
-export async function shrinkForReading(file: ContractFile): Promise<ContractFile> {
+export async function shrinkForReading(file: PdfOrPhoto): Promise<PdfOrPhoto> {
   if (file.mediaType === "application/pdf") return file;
   try {
     const meta = await sharp(file.bytes).metadata();

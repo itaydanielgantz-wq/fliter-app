@@ -68,8 +68,8 @@ Today the information on 100+ rented apartments lives in Tal's head and phone, a
 - **Sending:** "שלח בוואטסאפ" opens WhatsApp on Li's or Tal's device with the text filled in. The UI says "נפתח בוואטסאפ".
 - **Prepared messages** (to the vendor, the tenant and the owner) come from **fixed templates**, not AI. They are predictable, free and instant, and Li can edit them before sending. *(my call)*
 - **AI is used in four places:** contract extraction, contract Q&A, fault triage (a suggestion Li confirms), and understanding a spoken request. All run server-side on `claude-opus-5-5`.
-  - **Extraction** sends the PDF or image and gets back structured fields. Li reviews them in a prefilled form.
-  - **Q&A** sends the contract PDF with citations on, and shows the cited text with its page. "פתח חוזה" opens the PDF at that page.
+  - **Extraction** sends the PDF, the image or the text of a Word file, and gets back structured fields. Li reviews them in a prefilled form.
+  - **Q&A** sends the contract PDF with citations on, and shows the cited text with its page. "פתח חוזה" opens the PDF at that page. A Word file is sent as text: the cited clause is shown without a page.
   - If there is no citation, the UI says "לא מצאתי את זה בחוזה".
 - **Tenant link:** one unguessable link per lease (`/t/<token>`). It shows the address, a form to open a fault, and **only this tenant's faults** with their status. It can be regenerated.
 - **Recurring fault:** 2 or more faults in the same category in the same apartment within 90 days *(PRD default, my call)*.

@@ -147,10 +147,10 @@ function Answer({ result }: { result: ContractAnswer }) {
           <li key={`${c.docId}-${c.page}-${i}`} className="stack" style={{ gap: "var(--space-2)" }}>
             <blockquote className="quote">{c.quote}</blockquote>
             <div className="btn-row" style={{ alignItems: "center" }}>
-              <span className="muted">עמוד {c.page}</span>
+              {c.page === null ? null : <span className="muted">עמוד {c.page}</span>}
               <a
                 className="btn btn-secondary"
-                href={`/api/contract-file/${c.docId}?page=${c.page}`}
+                href={`/api/contract-file/${c.docId}${c.page === null ? "" : `?page=${c.page}`}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  DOC_TYPE,
+  DOCX_TYPE,
   MAX_CONTRACT_BYTES,
   STALE_READING_MS,
   checkContractFile,
@@ -13,8 +15,8 @@ import {
 const UUID = "0b0c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3";
 
 describe("contract upload paths", () => {
-  it("accepts only contracts/<uuid>.(pdf|jpg|jpeg|png)", () => {
-    for (const ext of ["pdf", "jpg", "jpeg", "png"]) expect(isContractPath(`contracts/${UUID}.${ext}`)).toBe(true);
+  it("accepts only contracts/<uuid>.(pdf|jpg|jpeg|png|docx|doc)", () => {
+    for (const ext of ["pdf", "jpg", "jpeg", "png", "docx", "doc"]) expect(isContractPath(`contracts/${UUID}.${ext}`)).toBe(true);
     for (const bad of [
       `contracts/${UUID}.gif`,
       `contracts/${UUID}.PDF`,
@@ -38,22 +40,33 @@ describe("contract upload paths", () => {
     expect(mediaTypeOfPath(`contracts/${UUID}.jpg`)).toBe("image/jpeg");
     expect(mediaTypeOfPath(`contracts/${UUID}.jpeg`)).toBe("image/jpeg");
     expect(mediaTypeOfPath(`contracts/${UUID}.png`)).toBe("image/png");
+    expect(mediaTypeOfPath(`contracts/${UUID}.docx`)).toBe(DOCX_TYPE);
+    expect(mediaTypeOfPath(`contracts/${UUID}.doc`)).toBe(DOC_TYPE);
     expect(mediaTypeOfPath(`contracts/${UUID}.gif`)).toBeNull();
   });
 });
 
 describe("checkContractFile (per-file Hebrew errors)", () => {
-  it("allows PDF, JPEG and PNG up to 20 MB", () => {
+  it("allows PDF, Word, JPEG and PNG up to 20 MB", () => {
     expect(checkContractFile({ name: "a.pdf", type: "application/pdf", size: 1000 })).toBeNull();
     expect(checkContractFile({ name: "a.jpg", type: "image/jpeg", size: MAX_CONTRACT_BYTES })).toBeNull();
     expect(checkContractFile({ name: "a.jpg", type: "image/jpg", size: 10 })).toBeNull();
     expect(checkContractFile({ name: "a.png", type: "image/png", size: 10 })).toBeNull();
-    expect(contractExtension("image/jpg")).toBe("jpg");
+    expect(contractExtension({ name: "a.jpg", type: "image/jpg" })).toBe("jpg");
+    expect(checkContractFile({ name: "a.docx", type: DOCX_TYPE, size: 10 })).toBeNull();
+    expect(checkContractFile({ name: "a.doc", type: DOC_TYPE, size: 10 })).toBeNull();
+  });
+
+  it("goes by the name of a Word file when the computer knows no type for it, and only then", () => {
+    expect(contractExtension({ name: "חוזה.DOC", type: "" })).toBe("doc");
+    expect(contractExtension({ name: "חוזה.docx", type: "" })).toBe("docx");
+    expect(contractExtension({ name: "a.pdf", type: "" })).toBeNull();
+    expect(contractExtension({ name: "a.docx", type: "text/html" })).toBeNull();
   });
 
   it("names the file in the error", () => {
-    expect(checkContractFile({ name: "word.docx", type: "application/msword", size: 10 })).toBe(
-      'הקובץ "word.docx" אינו PDF או תמונה (JPEG או PNG).',
+    expect(checkContractFile({ name: "table.xlsx", type: "application/vnd.ms-excel", size: 10 })).toBe(
+      'הקובץ "table.xlsx" אינו PDF, Word או תמונה (JPEG או PNG).',
     );
     expect(checkContractFile({ name: "photo.heic", type: "", size: 10 })).toMatch(/"photo.heic" אינו PDF/);
     expect(checkContractFile({ name: "big.pdf", type: "application/pdf", size: MAX_CONTRACT_BYTES + 1 })).toBe(

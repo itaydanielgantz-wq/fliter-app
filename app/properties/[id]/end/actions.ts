@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 const BUCKET = "private";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const Id = z.uuid();
-/** The browser uploads the addendum to contracts/<uuid>.<pdf|jpg|jpeg|png> (CONTRACT_PATH); nothing else is accepted. */
+/** The browser uploads the addendum to contracts/<uuid>.<pdf|jpg|jpeg|png|docx|doc> (CONTRACT_PATH); nothing else is accepted. */
 const UPLOAD_PATH = CONTRACT_PATH;
 
 /** The fields Li approves on a renewal. Empty = keep the current value. */

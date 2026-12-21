@@ -1,4 +1,4 @@
-// Runs extractContract over every PDF / JPEG / PNG in a folder and prints the fields as JSON.
+// Runs extractContract over every PDF / Word file / JPEG / PNG in a folder and prints the fields as JSON.
 // Usage: npm run eval:extract -- <folder>
 //
 // This calls the REAL Claude API (ANTHROPIC_API_KEY) unless AI_MOCK=1 is set.
@@ -6,9 +6,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { extractContract, type ContractFile } from "../lib/ai/contract-extract";
+import { DOC_TYPE, DOCX_TYPE } from "../lib/contracts/drafts";
 
 const TYPES: Record<string, ContractFile["mediaType"]> = {
   ".pdf": "application/pdf",
+  ".docx": DOCX_TYPE,
+  ".doc": DOC_TYPE,
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
