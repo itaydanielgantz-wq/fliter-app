@@ -9,24 +9,56 @@ import { createClient } from "@/lib/supabase/server";
 import { Icon } from "./Icon";
 import { NavigatedFlag } from "./NavigatedFlag";
 import { MenuToggle } from "./MenuToggle";
+import { ThemeToggle } from "./ThemeToggle";
+import { THEME_COOKIE, themeFrom } from "@/lib/theme/theme";
 import { NavLink } from "./NavLink";
 import { BrandMark } from "./BrandMark";
 
 export { MENU_ITEMS, type MenuHref };
 
-/** New faults waiting for Li: the number on the "תקלות" tab. Null when it can't be read (the tab shows no number). */
-async function newFaultCount(): Promise<number | null> {
+type ShellCounts = { faults: number | null; apartments: number | null; byStatus: Record<LiveStatus, number> | null };
+const LIVE = [
+  { status: "new", label: "תקלות חדשות" },
+  { status: "with_vendor", label: "אצל ספק" },
+  { status: "scheduled", label: "נקבע מועד" },
+] as const;
+type LiveStatus = (typeof LIVE)[number]["status"];
+
+/**
+ * The numbers in the menu: new faults (the badge on "תקלות"), apartments (the count beside "דירות"), and the open faults by status ("עכשיו"). Null when they can't be read: the menu then shows no number.
+ */
+async function shellCounts(): Promise<ShellCounts> {
   try {
     const supabase = await createClient();
-    const { count, error } = await supabase.from("tickets").select("id", { count: "exact", head: true }).eq("status", "new");
-    return error ? null : (count ?? 0);
+    const [tickets, apartments] = await Promise.all([
+      supabase.from("tickets").select("status").neq("status", "closed"),
+      supabase.from("properties").select("id", { count: "exact", head: true }),
+    ]);
+    const rows = tickets.error ? null : ((tickets.data ?? []) as { status: string }[]);
+    const byStatus = rows
+      ? (Object.fromEntries(LIVE.map((l) => [l.status, rows.filter((r) => r.status === l.status).length])) as Record<LiveStatus, number>)
+      : null;
+    return {
+      faults: byStatus ? byStatus.new : null,
+      apartments: apartments.error ? null : (apartments.count ?? 0),
+      byStatus,
+    };
   } catch {
-    return null;
+    return { faults: null, apartments: null, byStatus: null };
   }
 }
 
 function faultWords(count: number): string {
   return count === 1 ? "תקלה חדשה אחת" : `${count} תקלות חדשות`;
+}
+
+/** A plain count beside a menu word (apartments, open faults); the words around it say what it counts. */
+function MenuCount({ n }: { n: number }) {
+  return (
+    <span className="menu-count" aria-hidden="true">
+      {n}
+    </span>
+  );
 }
 
 /** The number on the תקלות link (visual only; the words are its aria-describedby, outside the link so its name stays "תקלות"). */
@@ -57,8 +89,11 @@ export async function AppShell({
   query?: string;
   children: ReactNode;
 }) {
-  const faults = await newFaultCount();
-  const collapsed = (await cookies()).get("fliter-menu")?.value === "collapsed";
+  const counts = await shellCounts();
+  const faults = counts.faults;
+  const jar = await cookies();
+  const collapsed = jar.get("fliter-menu")?.value === "collapsed";
+  const theme = themeFrom(jar.get(THEME_COOKIE)?.value);
   const currentItem = MENU_ITEMS.find((i) => i.href === current) ?? null;
   const initials = user.name.trim().slice(0, 1);
   const moreIsCurrent = MOBILE_MORE.some((i) => i.href === current);
@@ -77,7 +112,7 @@ export async function AppShell({
         </>
       ) : null}
       <nav id="app-menu" className="app-menu" aria-label="תפריט ראשי">
-        <BrandMark onDark />
+        <BrandMark />
         {MENU_ITEMS.map((item) => (
           <NavLink
             key={item.href}
@@ -90,9 +125,29 @@ export async function AppShell({
             <Icon name={item.icon} />
             <span className="nav-label">{item.label}</span>
             {item.href === "/tickets" ? <FaultBadge count={faults} /> : null}
+            {item.href === "/properties" && counts.apartments ? <MenuCount n={counts.apartments} /> : null}
           </NavLink>
         ))}
+        {counts.byStatus ? (
+          <div className="menu-live">
+            <p className="menu-section" id="menu-live-title">
+              עכשיו
+            </p>
+            <ul aria-labelledby="menu-live-title">
+              {LIVE.map((l) => (
+                <li key={l.status}>
+                  <Link className="menu-live-link" href={`/tickets?status=${l.status}`}>
+                    <span className={`live-dot live-dot-${l.status}`} aria-hidden="true" />
+                    <span className="nav-label">{l.label}</span>
+                    <span className="menu-count">{counts.byStatus![l.status]}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <MenuToggle initialCollapsed={collapsed} />
+        <ThemeToggle initial={theme} />
         <form action={signOut} className="menu-footer">
           <span className="menu-user">
             <span className="avatar" aria-hidden="true">
@@ -228,6 +283,9 @@ export async function AppShell({
                 </NavLink>
               </li>
             ))}
+            <li>
+              <ThemeToggle initial={theme} className="sheet-link" />
+            </li>
             <li>
               <a className="sheet-link" href="/api/export" download>
                 <Icon name="download" />

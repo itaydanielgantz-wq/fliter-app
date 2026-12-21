@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Heebo } from "next/font/google";
 import localFont from "next/font/local";
+import { cookies } from "next/headers";
+import { THEME_COLOR, THEME_COOKIE, themeFrom } from "@/lib/theme/theme";
 import "./globals.css";
 
 // Open Sans Hebrew for everything, the font of fliter.co.il, self-hosted from the files Itay sent (21.12.2026,
@@ -22,7 +24,7 @@ const openSansHebrew = localFont({
 const heebo = Heebo({
   variable: "--font-heebo",
   subsets: ["hebrew", "latin"],
-  weight: ["400", "700"],
+  weight: ["300", "400", "700"], // 300 for the ₪ beside the hero's light number
   display: "swap",
   preload: false,
 });
@@ -32,15 +34,15 @@ export const metadata: Metadata = {
   description: "ניהול הדירות של פליטר",
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#162050",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const theme = themeFrom((await cookies()).get(THEME_COOKIE)?.value);
+  return { width: "device-width", initialScale: 1, themeColor: THEME_COLOR[theme] };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const theme = themeFrom((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="he" dir="rtl" className={`${openSansHebrew.variable} ${heebo.variable}`}>
+    <html lang="he" dir="rtl" data-theme={theme} className={`${openSansHebrew.variable} ${heebo.variable}`}>
       <body>{children}</body>
     </html>
   );

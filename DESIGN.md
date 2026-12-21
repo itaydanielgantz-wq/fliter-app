@@ -1,14 +1,16 @@
 # Fliter design rules
 
-> 21.12.2026 (afternoon): Itay chose a **DoorLoop-style navy and blue** look (Heebo at first, Open Sans Hebrew since the evening), replacing the green Behance
-> look of the morning. The **workflow** stays DoorLoop's (one dashboard for the whole portfolio, each list with one next
-> step). The **brand** is Fliter's own house logo (fliter.co.il), white on the navy menu and recolored navy on light
-> backgrounds (`public/brand/`). Nothing from DoorLoop's brand, name or assets is used. The Stage A scope is unchanged:
-> no collection, payments, expenses or financial reports.
+> 21.12.2026 (night): Itay sent a new reference, a **light glassy ops dashboard**
+> (`docs/design-reference/2026-12-21-ops-dashboard.png`), and called it the current design. It replaces the navy
+> DoorLoop look: monochrome ink on frosted white panels, black pill buttons, one lime accent for "good", a giant hero
+> number with a dot chart, a "needs you" queue and a work list with status pills. The **workflow** stays (one dashboard
+> for the whole portfolio, each list with one next step), and so do the Hebrew RTL, Open Sans Hebrew and Fliter's own
+> house logo (recolored ink, `public/brand/fliter-logo-ink.png`; the white original stays for dark backgrounds).
+> Nothing from the reference's brand or words is used. The Stage A scope is unchanged.
 
 The tokens live as CSS custom properties in `:root` of `app/globals.css`. Use the token, never a raw value.
 **Theme rule:** every color, border and shadow is a token, so a dark theme can be added later by overriding the
-tokens only (for example under `[data-theme="dark"]`), without touching a component. No dark theme is built yet.
+tokens only (for example under `[data-theme="dark"]`), without touching a component. The night theme does exactly that.
 
 ## Principles
 
@@ -20,31 +22,25 @@ tokens only (for example under `[data-theme="dark"]`), without touching a compon
 
 ## Colors
 
-| Token | Value | Use |
-|---|---|---|
-| `--color-navy-900` | `#162050` | The side menu background and main headings (white text 15.5:1). |
-| `--color-navy-800` | `#182C4C` | Body text (`--color-text`). |
-| `--color-navy-600` | `#2F3E83` | Active menu item fill and menu hover (white text 9.8:1). |
-| `--color-on-navy-muted` | `#C8CEE0` | Menu words on navy (9.9:1). |
-| `--color-primary` | `#1665D8` | Primary buttons (white text 5.4:1), links and text accents (`--color-accent-strong`). |
-| `--color-primary-hover` | `#1254B5` | Primary button hover. |
-| `--color-brand-blue` | `#3185FC` | Bright blue: focus ring, the active menu bar, this month's chart bar. **Never text** (white on it is only 3.6:1). |
-| `--color-accent` | `#DBEAFF` | Light blue: selected chips, chart bars, the phone tab's active pill. |
-| `--color-accent-soft` | `#F3F8FF` | Table header, soft tints. |
-| `--color-on-accent` | `#162050` | Navy text on light blue (12.7:1). |
-| `--color-ending` | `#F5A524` | Amber: "lease ending" in the donut (decorative; always next to words). |
-| `--color-purple` | `#748AFC` | Second chart series, "vacant" in the donut. |
-| `--color-bg` | `#FAFAFA` | Page background. |
-| `--color-surface` | `#FFFFFF` | Cards, tables, top bar, search field. |
-| `--color-border-soft` / `--color-border` | `#ECEEF5` / `#DDE3EE` | The 1px line around cards / dividers inside them. |
-| `--color-border-strong` | `#7A849E` | Input borders (3.7:1, non-text). |
-| `--color-heading` | `#162050` | Page and card titles. |
-| `--color-text-muted` | `#595959` | Labels and helper text (7:1 on white). |
-| `--color-danger` | `#C2185B` | Pink: overdue, urgent, destructive. |
-| `--color-success` | `#00764A` | Success text. |
-| `--color-whatsapp` | `#1F7A45` | The WhatsApp button (white text 5.4:1). |
+**Black, gray and lime green only** (Itay, 21.12.2026). No red, orange, amber or blue anywhere, statuses included.
 
-Focus ring: 2px white then 2px `#3185FC`. All text/background pairs meet WCAG AA (4.5:1).
+| Token | Day | Night | Use |
+|---|---|---|---|
+| `--color-ink` / `--color-on-ink` | `#111111` / white | `#ECECEE` / `#141517` | Primary pills, headings, links, urgent. Flips to light gray at night. |
+| `--color-bg` | `#E8EAED` | `#202225` | Page background, with two soft glows. |
+| `--color-glass`, `-strong`, `-soft` | white, translucent | gray, translucent | Cards, menu / hero / user box, with `--glass-blur`. |
+| `--color-surface` | white | `#303338` | Inputs, popovers, queue cards. |
+| `--color-text` / `--color-text-muted` | `#141414` / `#5B6069` | `#E4E5E8` / `#B8BCC3` | Body / helper text. |
+| `--color-lime` / `--color-on-lime` | `#C8F36E` / `#1D3300` | same | Good, closed, occupied, count chips, the WhatsApp button. |
+| `--color-lime-dot` | `#7CC417` | `#C8F36E` | Dots and the donut (darker by day so it shows on white). |
+| `--color-chart-on` / `-off` | dark / faint gray | light / faint gray | Dot chart and day bars. |
+
+**Status labels** (the words carry the meaning, the shade orders them): new, urgent and overdue = filled ink pill;
+with vendor and pending = gray; scheduled = ink outline; closed, occupied and signed = lime.
+
+**Night mode:** `<html data-theme="light|dark">`, set by the server from the `fliter-theme` cookie (`lib/theme/theme.ts`;
+no cookie = day). `ThemeToggle` ("מצב לילה" / "מצב יום") sits in the side menu and in the phone's "עוד" sheet.
+The dark block in `app/globals.css` overrides tokens only. Never write a raw color in a component.
 
 ## Type
 
@@ -67,15 +63,15 @@ Weights: 400 regular, 500 medium (menu), 700 bold (headings, buttons, labels). L
 ## Spacing and shape
 
 4px base: `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 24, `--space-6` 32, `--space-7` 48.
-Radii: `--radius-sm` 6, `--radius-md` 8 (buttons, inputs, menu items), `--radius-lg` 16 (cards, tables, KPI cards),
-`--radius-pill` (chips, status labels, the search field).
-Controls: `--control-height` 48px for buttons and inputs. Cards: white, `1px solid var(--color-border-soft)`,
-soft shadow `--shadow-card` (hover on a link card: `--shadow-raised`), 24px padding, 16px gaps between cards.
-Focus: `--focus-ring` (bright blue).
+Radii: `--radius-sm` 6, `--radius-md` 8 (inputs), `--radius-lg` 20 (cards, tables, queue cards),
+`--radius-xl` 28 (the hero, the menu panel, dashboard panels), `--radius-pill` (buttons, menu items, chips, status labels, the search field).
+Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (`--color-glass` + `--glass-blur`),
+`1px solid var(--color-border-soft)`, soft two-layer shadow `--shadow-card` (hover on a link card: `--shadow-raised`),
+24px padding, 16px gaps between cards. Focus: `--focus-ring` (ink).
 
 ## Components (classes in `app/globals.css`)
 
-- **Buttons:** `.btn` plus one of `.btn-primary` (blue fill, the one main action per screen), `.btn-secondary` (white, blue border and text),
+- **Buttons:** `.btn` plus one of `.btn-primary` (black pill, the one main action per screen), `.btn-secondary` (white pill, light gray border, ink text),
   `.btn-danger` (red outline), `.btn-whatsapp` (green, for "שלח בוואטסאפ"; show "נפתח בוואטסאפ" next to it).
   Disabled: the `disabled` attribute or `aria-disabled="true"`, with the reason in text next to it (for example "חסר טלפון").
   Group with `.btn-row`; `.btn-sm` for row buttons inside dashboard lists.
@@ -93,7 +89,7 @@ Focus: `--focus-ring` (bright blue).
   hint `.field-hint`, error `.field-error`. A field the AI did not find gets `.field-missing` on `.field` and the hint "לא נמצא".
 - **Notice:** `.notice`, `.notice-warning`, `.notice-error` (blue/amber/pink bar on the inline-start side).
 - **Filter chips:** `<nav class="chip-row" aria-label="…">` with `<a class="chip">` links; the selected one has
-  `aria-current="true"` (light-blue fill, blue border). Used for the vendor book's trade filter.
+  `aria-current="true"` (black fill, white text). Used for the vendor book's trade filter.
   For a choice in a form, use `<label class="chip chip-choice"><input type="radio">…</label>` (the checked one gets the same
   blue tint). Used for the tenant link's fault category. A file picker hides the native input (`.visually-hidden`) and shows
   a `<label class="btn btn-secondary file-pick">` with Hebrew words instead.
@@ -143,7 +139,7 @@ Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legen
 ```html
 <div class="app-shell" data-menu-collapsed?>
   <nav class="app-menu" id="app-menu" aria-label="תפריט ראשי">  <!-- the RIGHT side in RTL -->
-    <BrandMark onDark/> <MenuToggle/>
+    <BrandMark/> <MenuToggle/>
     <a class="menu-link" href="/" aria-current="page">לוח בקרה</a> …
     <div class="menu-user"><span class="avatar">ל</span> name · יציאה</div>
   </nav>
@@ -154,13 +150,15 @@ Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legen
 </div>
 ```
 
-The menu is a **navy full-height column** (260px). Words are light gray on navy; the current page's link has
-`aria-current="page"`, a `--color-navy-600` fill and a 3px bright-blue bar on its inline-end edge. "כיווץ התפריט"
+The menu is a **floating frosted panel** (260px, 16px from the window edges, `--radius-xl`). Words are ink with gray
+icons; the current page's link has `aria-current="page"` and a white pill with a soft shadow behind it. "דירות" shows
+the number of apartments and "תקלות" the red badge of new faults. Under the links, **"עכשיו"** lists the open faults by
+status (תקלות חדשות, אצל ספק, נקבע מועד), each with its status dot and count, linking to the filtered fault list. "כיווץ התפריט"
 (`MenuToggle`) collapses it to 72px (icons only, the house icon in place of the logo; every link keeps its word for
 screen readers) and remembers the choice in the `fliter-menu` cookie. The avatar with the user's initial, the name and
 "יציאה" sit at the bottom. Content is capped at 1440px.
 
-**Top bar** (`.topbar`, white, 64px, bottom border): breadcrumbs on the start side (`nav aria-label="מיקום"`:
+**Top bar** (`.topbar`, transparent over the background, 64px): breadcrumbs on the start side (`nav aria-label="מיקום"`:
 לוח בקרה › current screen, not on the dashboard itself); on the end side the search form (`role="search"`, GET to
 `/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, חוזה חדש, שאלה על חוזה) and the bell (a link to the new faults,
 with the number). The page title is below it, in the page header. Breadcrumbs, "+ חדש" and the bell are desktop only.
@@ -221,20 +219,27 @@ main cards of a page (KPI cards, section cards, result groups), not on rows, but
 The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartments that bring in money.
 Only figures derived from existing data (no collection or invoices). Order, top to bottom:
 
-1. **Page header:** "לוח בקרה" with today's date; "חוזה חדש" (secondary) and "פתיחת תקלה" (primary).
-2. **KPI row** (`nav.kpi-row.dash-kpis`, aria-label "מספרים על התיק"), 4 link cards with an icon: תפוסה (percent, a
-   progress bar, "X מתוך Y דירות מושכרות"), שכר דירה צפוי החודש (with the change from last month), לקראת סיום חוזה,
-   תקלות פתוחות (`.kpi-alert` when a new fault waits). 4 across, 2 across under 1100px, 1 under 360px.
-3. **דורש טיפול עכשיו** (`#home-urgent`, full width, a pink inline-start edge `.dash-urgent` while it has rows): a new
-   fault untouched for 24 hours, a fault waiting for the owner's approval, a lease at 90/60 days whose renewal isn't
-   settled (`lib/dashboard/attention.ts`). "לטפל היום" then skips the faults listed here.
-4. **Row 2** (`.dash-row-2-1`, 2fr / 1fr): "הכנסה צפויה לפי חודש" (12 light-blue bars, the last 6 on a phone, this month bright blue, labels in
-   thousands with the caption "באלפי ₪") and "התיק שלך: N דירות" (a donut, `role="img"`, with a legend in words:
-   מושכרות / לקראת סיום חוזה / פנויות).
-5. **Row 3** (`.dash-row-3`, 3 columns; 2 under 1280px with the last one full width; 1 under 1024px): "לקראת סיום חוזה",
-   "בחיפוש שוכרים", "לטפל היום" (new faults, waiting for the owner, visits today, then the longest open, at most 8).
-   Each row (`.dash-list`): what (bold address + muted detail), a status pill with words, one small button.
-6. **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
+1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
+   time in mono; "חוזה חדש" (secondary pill) and "+ פתיחת תקלה" (black pill).
+2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
+   - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
+     החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then three
+     rows with dotted leaders and mono numbers: תפוסה, לקראת סיום חוזה, תקלות פתוחות . Each is a link to its list.
+   - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
+     its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
+     6 months on a phone. Each month keeps its amount for screen readers.
+   - under both, the **strip** (`.hero-strip`): the first item of "דורש טיפול עכשיו" in one sentence, with a black
+     "לרשימה" button.
+3. **Work row** (`.dash-row-work`, 1.6fr / 1fr; stacked under 1100px):
+   - **לטפל היום** (`#home-todo`, lime count chip): new faults, waiting for the owner, visits today, then the longest
+     open, at most 8. Each row: a wrench tile, the address + muted detail, a strip of 14 day bars (one per day open,
+     darker from 7 days, under the status pill; hidden on a phone) with "N ימים", the status pill, "לתקלה".
+   - **דורש טיפול עכשיו** (`#home-urgent`, lime count chip): a queue of white cards (`.queue-item`): a small kind
+     line (תקלה חדשה / אישור בעל הדירה / חידוש חוזה, with hours or days), the address, the detail, then the status
+     pill and one black button. Items come from `lib/dashboard/attention.ts`; "לטפל היום" skips the faults listed here.
+4. **Row 3** (`.dash-row-3`): "לקראת סיום חוזה", "בחיפוש שוכרים", "התיק שלך: N דירות" (a donut, `role="img"`, with a
+   legend in words; donut and legend side by side when the card is 520px or wider).
+5. **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
 
 The dashboard is built from separate cards so more can be added later (for example tenant leads
 from the posting module, or management fees once a lease has that field).
