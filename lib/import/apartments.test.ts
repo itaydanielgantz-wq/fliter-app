@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildImportPlan,
+  parseNumber,
+  parseYesNo,
+  scrubIdNumbers,
   extractPhones,
   parseAddress,
   parseDate,
@@ -13,6 +16,7 @@ import {
 const HEADER = [
   "מספר", "בעל דירה", "רחוב ומס'", "עיר", "קומה", "מר", "מעלית", "מרפסת", "שוכר", "תאריך כניסה", "תאריך יציאה",
   "מחיר", "הערות", "חוזה", "סוג", "חדרים", "חניה", "ממ״ד", "טלפון דייר", "טלפון בעל דירה", "אופציה",
+  "חנייה להשכרה", "תמונות",
 ];
 type Cells = Partial<Record<(typeof HEADER)[number], string>>;
 const row = (cells: Cells) => HEADER.map((h) => cells[h] ?? "");
@@ -99,6 +103,30 @@ describe("parseOptionMonths", () => {
   });
 });
 
+describe("parseYesNo / parseNumber", () => {
+  it("reads כן/לא with stray spaces, and null for anything else", () => {
+    expect(parseYesNo("כן")).toBe(true);
+    expect(parseYesNo("לא ")).toBe(false);
+    expect(parseYesNo("")).toBeNull();
+    expect(parseYesNo("אולי")).toBeNull();
+  });
+  it("reads decimals and returns null for text", () => {
+    expect(parseNumber("70.12")).toBe(70.12);
+    expect(parseNumber("3.5")).toBe(3.5);
+    expect(parseNumber("")).toBeNull();
+    expect(parseNumber("3 קומות")).toBeNull();
+  });
+});
+
+describe("scrubIdNumbers", () => {
+  it("removes bare 8-9 digit numbers from free text and keeps phones, prices and dates", () => {
+    expect(scrubIdNumbers("ת.ז 012345674 של השוכר")).toBe("ת.ז [הוסר] של השוכר");
+    expect(scrubIdNumbers("שמאות: 4,100,000 ש״ח, טל 054-1234567, עד 01.06.2027")).toBe(
+      "שמאות: 4,100,000 ש״ח, טל 054-1234567, עד 01.06.2027",
+    );
+  });
+});
+
 describe("buildImportPlan", () => {
   it("finds the header row and maps a rented apartment to owner, property, lease and tenants", () => {
     const plan = buildImportPlan(
@@ -109,7 +137,7 @@ describe("buildImportPlan", () => {
       }),
       TODAY,
     );
-    expect(plan.owners).toEqual([{ key: "בעלים א", name: "בעלים א", phone: "050-3333333" }]);
+    expect(plan.owners).toEqual([{ key: "בעלים א", name: "בעלים א", phone: "050-3333333", notes: null }]);
     expect(plan.properties).toHaveLength(1);
     expect(plan.properties[0]).toMatchObject({
       sheetRow: "1", address: "הרצל 1", city: "תל אביב", unit: null, ownerKey: "בעלים א", status: "occupied",
@@ -120,12 +148,42 @@ describe("buildImportPlan", () => {
     });
   });
 
+  it("keeps the apartment details, the free text and the sheet's own words", () => {
+    const plan = buildImportPlan(
+      sheet({
+        "מספר": "1", "בעל דירה": "בעלים א", "רחוב ומס'": "הרצל 1", "עיר": "חולון", "קומה": "קרקע", "מר": "70.5",
+        "מעלית": "כן", "מרפסת": "220 גינה", "שוכר": "דנה", "תאריך כניסה": "01.01.2026", "הערות": "חניה 33",
+        "חוזה": "חוזה ✓", "סוג": "השכרה (בניהול)", "חדרים": "3.5", "חניה": "2", "ממ״ד": "כן",
+        "טלפון בעל דירה": "050-3333333 / 054-4444444 (משה)", "אופציה": "שנה נוספת, עד +5%",
+        "חנייה להשכרה": "דנה, 250 ₪/חודש", "תמונות": "תמונה",
+      }),
+      TODAY,
+    );
+    expect(plan.properties[0].details).toEqual({
+      floor: "קרקע", size_sqm: 70.5, rooms: 3.5, has_elevator: true, balcony: "220 גינה", parking: "2",
+      has_safe_room: true, listing_type: "השכרה (בניהול)", asking_price: null, notes: "חניה 33",
+      contract_note: "חוזה ✓", parking_rental: "דנה, 250 ₪/חודש", has_photos: true,
+    });
+    expect(plan.properties[0].lease?.option_terms).toBe("שנה נוספת, עד +5%");
+    expect(plan.owners[0]).toMatchObject({ phone: "050-3333333", notes: "050-3333333 / 054-4444444 (משה)" });
+  });
+
+  it("keeps the asking price of a vacant apartment and a date that has no lease", () => {
+    const plan = buildImportPlan(
+      sheet({ "מספר": "1", "רחוב ומס'": "הרצל 1", "עיר": "חולון", "מחיר": "11,000", "תאריך יציאה": "1.2.2027", "סוג": "השכרה" }),
+      TODAY,
+    );
+    expect(plan.properties[0].details).toMatchObject({ asking_price: 11000, notes: "תאריך יציאה בגיליון: 2027-02-01" });
+  });
+
   it("never carries an ID number, even from a column that holds one", () => {
     const rows = sheet({ "מספר": "1", "רחוב ומס'": "הרצל 1", "עיר": "חולון", "שוכר": "דנה כהן", "סוג": "השכרה", "תאריך כניסה": "01.01.2026" });
     rows[2] = [...rows[2], "ת.ז שוכר"];
     rows[3] = [...rows[3], "012345674"];
+    rows[3][HEADER.indexOf("הערות")] = "ת.ז 023456781";
     const plan = buildImportPlan(rows, TODAY);
     expect(JSON.stringify(plan)).not.toContain("012345674");
+    expect(JSON.stringify(plan)).not.toContain("023456781");
     expect(plan.properties[0].lease?.tenants[0]).toEqual({ name: "דנה כהן", phone: null });
   });
 
@@ -148,7 +206,7 @@ describe("buildImportPlan", () => {
       TODAY,
     );
     expect(plan.properties[0]).toMatchObject({ status: "vacant", lease: null });
-    expect(plan.warnings.some((w) => w.sheetRow === "7" && w.message.includes("מחיר"))).toBe(true);
+    expect(plan.properties[0].details.asking_price).toBe(11000);
   });
 
   it("merges owners by name, keeps the most common phone and warns about the others", () => {
@@ -161,7 +219,7 @@ describe("buildImportPlan", () => {
       ),
       TODAY,
     );
-    expect(plan.owners).toEqual([{ key: "משפחה ג", name: "משפחה ג", phone: "052-5555555" }]);
+    expect(plan.owners).toEqual([{ key: "משפחה ג", name: "משפחה ג", phone: "052-5555555", notes: null }]);
     expect(plan.properties.every((p) => p.ownerKey === "משפחה ג")).toBe(true);
     expect(plan.warnings.some((w) => w.sheetRow === "3" && w.message.includes("טלפון"))).toBe(true);
   });

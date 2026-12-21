@@ -77,7 +77,7 @@ async function main() {
   if (plan.owners.length) {
     const { data, error } = await db
       .from("owners")
-      .insert(plan.owners.map((o) => ({ name: o.name, phone: o.phone })))
+      .insert(plan.owners.map((o) => ({ name: o.name, phone: o.phone, notes: o.notes })))
       .select("id");
     if (error) throw error;
     plan.owners.forEach((o, i) => ownerIds.set(o.key, data[i].id));
@@ -86,7 +86,14 @@ async function main() {
   for (const p of plan.properties) {
     const { data: prop, error } = await db
       .from("properties")
-      .insert({ address: p.address, city: p.city, unit: p.unit, status: p.status, owner_id: p.ownerKey ? ownerIds.get(p.ownerKey) : null })
+      .insert({
+        address: p.address,
+        city: p.city,
+        unit: p.unit,
+        status: p.status,
+        owner_id: p.ownerKey ? ownerIds.get(p.ownerKey) : null,
+        ...p.details,
+      })
       .select("id")
       .single();
     if (error) throw new Error(`row ${p.sheetRow}: ${error.message}`);

@@ -11,7 +11,7 @@ npm run import:apartments -- data/private/apartments.csv             # write to 
 Writes go to local Supabase unless `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` point elsewhere, and a non-local URL
 needs `--allow-remote` (only after Itay's yes). It refuses to write when properties exist, unless `--append`.
 
-## Mapping (existing schema, no migration)
+## Mapping
 
 | Sheet column | Saved to |
 |---|---|
@@ -22,11 +22,16 @@ needs `--allow-remote` (only after Itay's yes). It refuses to write when propert
 | תאריך כניסה, תאריך יציאה | `leases.start_date`, `leases.end_date` |
 | מחיר | `leases.rent` (above 100,000 = a sale price, not saved) |
 | אופציה "שנה נוספת…" | `leases.option_months = 12` |
+| קומה, מר, מעלית, מרפסת, חדרים, חניה, ממ״ד | `properties.floor`, `size_sqm`, `has_elevator`, `balcony`, `rooms`, `parking`, `has_safe_room` (migration 0006) |
+| סוג, חוזה, הערות, חנייה להשכרה, תמונות | `properties.listing_type`, `contract_note`, `notes`, `parking_rental`, `has_photos` |
+| מחיר of a vacant apartment | `properties.asking_price` (asked rent, or sale price for "מכירה + השכרה") |
+| a second owner phone, or a contact name beside it | `owners.notes`, as written |
+| אופציה as written | `leases.option_terms` |
+| a date with no tenant and no start date | appended to `properties.notes` |
 | — | `properties.status`: occupied when a lease was made (a tenant or a start date), else vacant |
 
 Rows whose סוג is sale only ("מכירה") are skipped. `lease_tenants.id_number` is never set, only the columns above are
 read, and a bare 9-digit number is never taken as a phone.
 
-Not saved (no field yet): קומה, מר, מעלית, מרפסת, חדרים, חניה, ממ״ד, סוג, הערות, תמונות, חנייה להשכרה, the asking
-price of a vacant apartment, the price rise in an option, a second owner phone and the contact name beside it.
+Bare 8-9 digit numbers (possible ID numbers) are removed from every cell before it is used.
 Contract files are not imported: each goes through the upload flow and Li's "אשר ושמור".
