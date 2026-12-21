@@ -2,13 +2,14 @@ import { toWaNumber } from "@/lib/whatsapp/link";
 
 // Reads a pasted vendor list (from WhatsApp, Excel or a note) into rows Li previews before saving.
 
-export type ParsedVendor = { name: string; phone: string; trades: string[] };
+export type ParsedVendor = { name: string; phone: string; trades: string[]; commission: number | null };
 
 // Field separators: tab, |, comma, en dash, em dash, or a hyphen with spaces around it.
 // A phone's own dashes (050-1234567) have no spaces, so they are not separators.
 const SEPARATOR = /\t|\||,|–|—|\s-\s/;
 // A whole field made only of phone characters: optional +, then digits with spaces, dashes, dots or parentheses.
 const PHONE_FIELD = /^\+?[\d\s\-().]+$/;
+const PERCENT_FIELD = /^(?:עמלה:?\s*)?\d{1,3}(?:\.\d{1,2})?\s*%$/;
 // Phone-like runs inside a longer field ("חיים 050-7654321").
 const PHONE_IN_TEXT = /\+?\d[\d\-.() ]{6,}\d/g;
 
@@ -52,6 +53,11 @@ function parseLine(line: string): ParsedVendor | null {
     .filter(Boolean);
   if (fields.length === 0) return null;
 
+  // "10%" or "עמלה 10%" is the vendor's commission.
+  const percentAt = fields.findIndex((f) => PERCENT_FIELD.test(f));
+  const commission = percentAt < 0 ? null : (readPercent(fields[percentAt].replace(/^עמלה:?\s*/, "")) ?? null);
+  if (commission !== null) fields.splice(percentAt, 1);
+
   const { phone, rest } = findPhone(fields);
   const [name = "", ...tradeFields] = rest;
   const trades = tradeFields
@@ -59,7 +65,7 @@ function parseLine(line: string): ParsedVendor | null {
     .map((t) => t.trim())
     .filter(Boolean);
   if (!name && !phone) return null;
-  return { name, phone, trades };
+  return { name, phone, trades, commission };
 }
 
 /** One vendor per non-empty line: name (first text field), phone (found by pattern, or ""), trades (the rest). */
@@ -68,6 +74,15 @@ export function parseVendorList(text: string): ParsedVendor[] {
     .split(/\r?\n/)
     .map(parseLine)
     .filter((v): v is ParsedVendor => v !== null);
+}
+
+/** "10%" or "7.5" → the number. Empty → null. Not a percent between 0 and 100 → undefined. */
+export function readPercent(text: string): number | null | undefined {
+  const clean = text.replace(/[%\s]/g, "");
+  if (clean === "") return null;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean)) return undefined;
+  const n = Number(clean);
+  return n <= 100 ? n : undefined;
 }
 
 /** "חשמל, מזגנים / גז" → ["חשמל", "מזגנים", "גז"] (comma or slash separated, duplicates dropped). */

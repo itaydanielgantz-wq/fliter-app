@@ -36,9 +36,21 @@ export function daysOpen(createdAt: string, now: string): number {
   return Math.max(0, daysBetween(todayInIsrael(new Date(createdAt)), todayInIsrael(new Date(now))));
 }
 
-/** What Fliter earns on a fault: the owner charge minus the vendor cost. Null when either is missing. */
-export function profit(ownerCharge: number | null, vendorCost: number | null): number | null {
-  if (ownerCharge === null || vendorCost === null) return null;
-  if (!Number.isFinite(ownerCharge) || !Number.isFinite(vendorCost)) return null;
-  return Math.round((ownerCharge - vendorCost) * 100) / 100;
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * What Fliter earns on a fault: the owner charge minus the vendor cost, plus the vendor's commission. With no owner
+ * charge (the owner or tenant paid the vendor directly) it is the commission alone. Null when there is neither.
+ */
+export function profit(ownerCharge: number | null, vendorCost: number | null, commission: number | null = null): number | null {
+  if (ownerCharge !== null && vendorCost !== null) {
+    if (!Number.isFinite(ownerCharge) || !Number.isFinite(vendorCost)) return null;
+    return cents(ownerCharge - vendorCost + (commission ?? 0));
+  }
+  return ownerCharge === null && commission !== null ? cents(commission) : null;
+}
+
+/** The vendor's usual commission on this cost, or null when one of the two is not known. */
+export function usualCommission(vendorCost: number | null, percent: number | null): number | null {
+  return vendorCost === null || percent === null ? null : cents((vendorCost * percent) / 100);
 }

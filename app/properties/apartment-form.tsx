@@ -28,6 +28,8 @@ export function ApartmentForm({
   const values = state.status === "error" ? state.values : initial;
   // React empties a form after its action runs: a new key after an error keeps what was typed.
   const key = state.status === "error" ? JSON.stringify(state.values) : "initial";
+  // What the form showed when it opened. The page refreshes itself while the form is open, so this must not follow it.
+  const [loaded] = useState(() => JSON.stringify(initial));
   const [ownerId, setOwnerId] = useState(initial.ownerId);
 
   const text = (name: keyof ApartmentFormValues, label: string, more: React.ComponentProps<"input"> & { hint?: string; missing?: string } = {}) => {
@@ -60,7 +62,7 @@ export function ApartmentForm({
   return (
     <form key={key} action={action} onSubmit={required.onSubmit} noValidate className="stack">
       {propertyId ? <input type="hidden" name="propertyId" value={propertyId} /> : null}
-      <input type="hidden" name="loaded" value={JSON.stringify(initial)} />
+      <input type="hidden" name="loaded" value={loaded} />
 
       <section className="card stack" aria-labelledby={`${uid}-place`}>
         <h2 id={`${uid}-place`} className="card-title">

@@ -26,8 +26,9 @@ import {
 import type { IconName } from "@/lib/nav/menu";
 import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
-import { daysOpen, needsOwnerApproval } from "@/lib/tickets/flags";
+import { daysOpen } from "@/lib/tickets/flags";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
+import { isNeglected } from "@/lib/tickets/stage";
 import { isoToIsraelLocal } from "@/lib/tickets/israel-time";
 
 export const metadata = { title: "לוח בקרה · פליטר" };
@@ -51,14 +52,12 @@ type TicketRow = {
   description: string | null;
   status: string;
   estimated_cost: number | string | null;
-  owner_approved_at: string | null;
   scheduled_at: string | null;
   created_at: string;
   property_id: string;
+  ticket_events: { at: string }[];
   properties:
-    | (PropertyRef & { approval_limit: number | string })
-    | (PropertyRef & { approval_limit: number | string })[]
-    | null;
+    PropertyRef | PropertyRef[] | null;
 };
 type LeaseRow = LeaseForIncome & {
   id: string;
@@ -210,10 +209,12 @@ export default async function HomePage() {
       supabase
         .from("tickets")
         .select(
-          "id, category, description, status, estimated_cost, owner_approved_at, scheduled_at, created_at, property_id, properties(id, address, city, unit, approval_limit)",
+          "id, category, description, status, estimated_cost, scheduled_at, created_at, property_id, properties(id, address, city, unit), ticket_events(at)",
         )
         .neq("status", "closed")
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("at", { referencedTable: "ticket_events", ascending: false })
+        .limit(1, { referencedTable: "ticket_events" }),
       supabase
         .from("leases")
         .select(
@@ -256,14 +257,10 @@ export default async function HomePage() {
 
   // Faults
   const fresh = open.filter((t) => t.status === "new");
-  const awaitingOwner = open.filter((t) => {
-    const property = one(t.properties);
-    if (!property || t.owner_approved_at) return false;
-    return needsOwnerApproval(
-      toMoney(t.estimated_cost),
-      Number(property.approval_limit),
-    );
-  });
+  const awaitingOwner = open.filter((t) => t.status === "awaiting_owner");
+  const neglected = open.filter((t) =>
+    isNeglected(t, t.ticket_events[0]?.at ?? null, new Date(now)),
+  );
   const scheduledToday = open
     .filter(
       (t) =>
@@ -281,6 +278,7 @@ export default async function HomePage() {
     leases,
     today,
     new Date(),
+    neglected,
   );
   const seen = new Set<string>(
     urgent.flatMap((u) => (u.kind === "renewal" ? [] : [u.fault.id])),
@@ -464,7 +462,11 @@ export default async function HomePage() {
       <li key={`fault-${t.id}`} className="queue-item">
         <p className="queue-meta">
           <span className="queue-kind">
-            {u.kind === "stale" ? "תקלה חדשה" : "אישור בעל הדירה"}
+            {u.kind === "stale"
+              ? "תקלה חדשה"
+              : u.kind === "owner"
+                ? "אישור בעל הדירה"
+                : "תקלה תקועה"}
           </span>
           {u.kind === "stale" ? (
             <span>
@@ -481,6 +483,10 @@ export default async function HomePage() {
           {u.kind === "stale" ? (
             <span className="status status-todo-new">
               תקלה חדשה בלי טיפול כבר {u.hours} שעות
+            </span>
+          ) : u.kind === "neglected" ? (
+            <span className="status status-attention">
+              לא טופלה שבוע, פתוחה {daysOpen(t.created_at, now)} ימים
             </span>
           ) : (
             <span className="status status-todo-owner">
@@ -613,6 +619,11 @@ export default async function HomePage() {
                   <>
                     <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה
                     חדשה בלי טיפול כבר {firstUrgent.hours} שעות.
+                  </>
+                ) : firstUrgent.kind === "neglected" ? (
+                  <>
+                    <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה
+                    שלא טופלה שבוע.
                   </>
                 ) : (
                   <>

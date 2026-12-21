@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
-import { formatShekels } from "@/lib/tickets/format";
+import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { israelLocalToIso } from "@/lib/tickets/israel-time";
+import { approvalStillHolds } from "@/lib/tickets/stage";
+import { readOpenTicket, saveStep } from "@/lib/tickets/stage-server";
 import { createClient } from "@/lib/supabase/server";
 
 // Every step on the ticket page. Each one: requireAppUser, zod validation, the RLS client (only Tal and Li
@@ -45,12 +47,8 @@ async function addEvent(supabase: Supabase, ticketId: string, kind: string, text
 function refresh(ticketId: string, propertyId?: string) {
   revalidatePath(`/tickets/${ticketId}`);
   revalidatePath("/tickets");
+  revalidatePath("/");
   if (propertyId) revalidatePath(`/properties/${propertyId}`);
-}
-
-async function openTicket(supabase: Supabase, ticketId: string) {
-  const { data } = await supabase.from("tickets").select("id, status, property_id").eq("id", ticketId).maybeSingle();
-  return data as { id: string; status: string; property_id: string } | null;
 }
 
 /** 4. "פתרתי בשיחה": closes the fault with a note. */
@@ -87,21 +85,20 @@ export async function logVendorMessage(ticketId: string, vendorId: string): Prom
 
   const supabase = await createClient();
   const [ticket, { data: vendor }] = await Promise.all([
-    openTicket(supabase, tid.data),
+    readOpenTicket(supabase, tid.data),
     supabase.from("vendors").select("id, name").eq("id", vid.data).maybeSingle(),
   ]);
-  if (!ticket || !vendor || ticket.status === "closed") return false;
-
-  const update: Record<string, unknown> = { vendor_id: vendor.id };
-  if (ticket.status === "new") update.status = "with_vendor";
-  const { error } = await supabase.from("tickets").update(update).eq("id", tid.data);
-  if (error) return false;
+  if (!ticket || !vendor) return false;
+  if (!(await saveStep(supabase, ticket, { vendor_id: vendor.id as string }))) return false;
   await addEvent(supabase, tid.data, "vendor", `נשלחה הודעה לספק ${vendor.name as string}`, user.id);
   refresh(tid.data, ticket.property_id);
   return true;
 }
 
-/** 6. The estimated cost. Above the owner's limit the page shows a warning; nothing is blocked. */
+/**
+ * 6. The estimated cost. Above the apartment's limit the fault waits for the owner ("ממתין לאישור בעלים").
+ * A cost higher than the one the owner approved needs a new approval.
+ */
 export async function saveEstimate(_prev: StepState, formData: FormData): Promise<StepState> {
   const user = await requireAppUser();
   const id = Id.safeParse(field(formData, "ticketId"));
@@ -110,16 +107,17 @@ export async function saveEstimate(_prev: StepState, formData: FormData): Promis
   if (!cost.success) return { status: "error", message: "כתבו סכום במספרים, למשל 800." };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tickets")
-    .update({ estimated_cost: cost.data })
-    .eq("id", id.data)
-    .neq("status", "closed")
-    .select("property_id")
-    .maybeSingle();
-  if (error || !data) return { status: "error", message: GENERIC_ERROR };
-  await addEvent(supabase, id.data, "estimate", `הערכת עלות: ${formatShekels(cost.data as number)}`, user.id);
-  refresh(id.data, data.property_id as string);
+  const ticket = await readOpenTicket(supabase, id.data);
+  if (!ticket) return { status: "error", message: GENERIC_ERROR };
+  const newCost = cost.data as number;
+  const holds = ticket.owner_approved_at === null || approvalStillHolds(toMoney(ticket.estimated_cost), newCost);
+  const saved = await saveStep(supabase, ticket, {
+    estimated_cost: newCost,
+    ...(holds ? {} : { owner_approved_at: null, owner_approval_note: null }),
+  });
+  if (!saved) return { status: "error", message: GENERIC_ERROR };
+  await addEvent(supabase, id.data, "estimate", `הערכת עלות: ${formatShekels(newCost)}`, user.id);
+  refresh(id.data, ticket.property_id);
   return { status: "ok", at: Date.now() };
 }
 
@@ -134,20 +132,16 @@ export async function recordOwnerApproval(_prev: StepState, formData: FormData):
   if (!approvedAt) return { status: "error", message: "בחרו את תאריך האישור." };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tickets")
-    .update({ owner_approved_at: approvedAt, owner_approval_note: note.data || null })
-    .eq("id", id.data)
-    .neq("status", "closed")
-    .select("property_id")
-    .maybeSingle();
-  if (error || !data) return { status: "error", message: GENERIC_ERROR };
+  const ticket = await readOpenTicket(supabase, id.data);
+  if (!ticket || !(await saveStep(supabase, ticket, { owner_approved_at: approvedAt, owner_approval_note: note.data || null }))) {
+    return { status: "error", message: GENERIC_ERROR };
+  }
   await addEvent(supabase, id.data, "owner_approved", note.data ? `בעל הדירה אישר: ${note.data}` : "בעל הדירה אישר", user.id);
-  refresh(id.data, data.property_id as string);
+  refresh(id.data, ticket.property_id);
   return { status: "ok", at: Date.now() };
 }
 
-/** 7. The arrival time (a datetime-local value in Israel time). The fault moves to "נקבע מועד". */
+/** 7. The arrival time (a datetime-local value in Israel time). The fault moves to "נקבע מועד" (or keeps waiting for the owner). */
 export async function scheduleArrival(_prev: StepState, formData: FormData): Promise<StepState> {
   const user = await requireAppUser();
   const id = Id.safeParse(field(formData, "ticketId"));
@@ -156,33 +150,29 @@ export async function scheduleArrival(_prev: StepState, formData: FormData): Pro
   if (!at) return { status: "error", message: "בחרו תאריך ושעה." };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tickets")
-    .update({ scheduled_at: at, status: "scheduled" })
-    .eq("id", id.data)
-    .neq("status", "closed")
-    .select("property_id")
-    .maybeSingle();
-  if (error || !data) return { status: "error", message: GENERIC_ERROR };
+  const ticket = await readOpenTicket(supabase, id.data);
+  if (!ticket || !(await saveStep(supabase, ticket, { scheduled_at: at }))) return { status: "error", message: GENERIC_ERROR };
   const local = field(formData, "arrivalAt");
   const [d, t] = local.split("T");
   const [y, m, day] = d.split("-");
   await addEvent(supabase, id.data, "scheduled", `נקבע מועד הגעה: ${day}.${m}.${y} ${t}`, user.id);
-  refresh(id.data, data.property_id as string);
+  refresh(id.data, ticket.property_id);
   return { status: "ok", at: Date.now() };
 }
 
-/** 8. Close: vendor cost, who pays, and the amount charged to the owner. */
+/** 8. Close: vendor cost, who pays, the amount charged to the owner, and the commission from the vendor. */
 export async function closeTicket(_prev: StepState, formData: FormData): Promise<StepState> {
   const user = await requireAppUser();
   const id = Id.safeParse(field(formData, "ticketId"));
   const vendorCost = RequiredMoney.safeParse(field(formData, "vendorCost"));
   const payer = Payer.safeParse(field(formData, "payer"));
   const ownerCharge = Money.safeParse(field(formData, "ownerCharge"));
+  const commission = Money.safeParse(field(formData, "commission"));
   if (!id.success) return { status: "error", message: GENERIC_ERROR };
   if (!vendorCost.success) return { status: "error", message: "כתבו את עלות הספק במספרים." };
   if (!payer.success) return { status: "error", message: "בחרו מי משלם." };
   if (!ownerCharge.success) return { status: "error", message: "כתבו את החיוב לבעל הדירה במספרים." };
+  if (!commission.success) return { status: "error", message: "כתבו את העמלה מהספק במספרים." };
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -191,6 +181,7 @@ export async function closeTicket(_prev: StepState, formData: FormData): Promise
       vendor_cost: vendorCost.data,
       payer: payer.data,
       owner_charge: ownerCharge.data,
+      commission: commission.data,
       status: "closed",
       closed_at: new Date().toISOString(),
     })
@@ -218,7 +209,7 @@ export async function logMessage(ticketId: string, to: MessageTo): Promise<boole
   const which = z.enum(["owner", "tenant", "bedek"]).safeParse(to);
   if (!tid.success || !which.success) return false;
   const supabase = await createClient();
-  const ticket = await openTicket(supabase, tid.data);
+  const { data: ticket } = await supabase.from("tickets").select("id").eq("id", tid.data).maybeSingle();
   if (!ticket) return false;
   const ev = MESSAGE_EVENTS[which.data];
   const ok = await addEvent(supabase, tid.data, ev.kind, ev.text, user.id);

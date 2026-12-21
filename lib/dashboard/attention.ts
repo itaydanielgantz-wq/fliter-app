@@ -1,7 +1,8 @@
 // "דורש טיפול עכשיו": the few things on the dashboard that should not wait. Pure, so it is unit-tested.
 //   1. A new fault nobody has touched for 24 hours (still "new": no vendor yet).
 //   2. A fault over the apartment's approval limit, waiting for the owner.
-//   3. A lease at 90/60 days whose renewal isn't settled (lib/leases/renewal.ts).
+//   3. A fault nobody touched for a week (lib/tickets/stage.ts).
+//   4. A lease at 90/60 days whose renewal isn't settled (lib/leases/renewal.ts).
 
 import { leaseReminders } from "@/lib/leases/reminders";
 import { renewalAttention, type RenewalStatus } from "@/lib/leases/renewal";
@@ -20,6 +21,7 @@ export type AttentionLease = {
 export type Attention<F, L> =
   | { kind: "stale"; fault: F; hours: number }
   | { kind: "owner"; fault: F }
+  | { kind: "neglected"; fault: F }
   | { kind: "renewal"; lease: L; daysLeft: number; reason: string };
 
 /** Whole hours from `iso` to `now`. */
@@ -33,7 +35,7 @@ export function isStaleNewFault(t: AttentionFault, now: Date): boolean {
 
 /**
  * The attention list, in this order: stale new faults (oldest first), faults waiting for the owner,
- * then leases (soonest end first). A fault appears once.
+ * faults nobody touched for a week, then leases (soonest end first). A fault appears once.
  */
 export function attentionItems<F extends AttentionFault, L extends AttentionLease>(
   faults: F[],
@@ -41,6 +43,7 @@ export function attentionItems<F extends AttentionFault, L extends AttentionLeas
   leases: L[],
   today: string,
   now: Date,
+  neglected: F[] = [],
 ): Attention<F, L>[] {
   const out: Attention<F, L>[] = [];
   const seen = new Set<string>();
@@ -55,6 +58,11 @@ export function attentionItems<F extends AttentionFault, L extends AttentionLeas
     if (seen.has(t.id)) return;
     seen.add(t.id);
     out.push({ kind: "owner", fault: t });
+  });
+  neglected.forEach((t) => {
+    if (seen.has(t.id)) return;
+    seen.add(t.id);
+    out.push({ kind: "neglected", fault: t });
   });
   leases
     .map((l) => {

@@ -33,6 +33,20 @@ export function VendorFormFields({ idPrefix, values }: { idPrefix: string; value
           מפרידים בפסיק, למשל: חשמל, מזגנים
         </span>
       </div>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-commission`}>עמלה (%)</label>
+        <input
+          id={`${idPrefix}-commission`}
+          name="commission"
+          className="input"
+          inputMode="decimal"
+          aria-describedby={`${idPrefix}-commission-hint`}
+          defaultValue={values?.commission ?? ""}
+        />
+        <span id={`${idPrefix}-commission-hint`} className="field-hint">
+          כמה אחוזים הספק נותן לפליטר מכל עבודה. אם לא ידוע, משאירים ריק.
+        </span>
+      </div>
     </>
   );
 }

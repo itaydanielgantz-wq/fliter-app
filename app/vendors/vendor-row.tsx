@@ -7,9 +7,9 @@ import { vendorGreetingMessage } from "@/lib/messages/templates";
 import { updateVendor, type VendorFormState } from "./actions";
 import { VendorFormFields } from "./vendor-form-fields";
 
-export type VendorRowData = { id: string; name: string; phone: string | null; trades: string[] };
+export type VendorRowData = { id: string; name: string; phone: string | null; trades: string[]; commission: number | null };
 
-const COLUMNS = 4;
+const COLUMNS = 5;
 
 export function VendorRow({ vendor }: { vendor: VendorRowData }) {
   const [open, setOpen] = useState<"none" | "edit" | "message">("none");
@@ -27,7 +27,7 @@ export function VendorRow({ vendor }: { vendor: VendorRowData }) {
   const values =
     state.status === "error"
       ? state.values
-      : { name: vendor.name, phone: vendor.phone ?? "", trades: vendor.trades.join(", ") };
+      : { name: vendor.name, phone: vendor.phone ?? "", trades: vendor.trades.join(", "), commission: vendor.commission === null ? "" : String(vendor.commission) };
 
   return (
     <>
@@ -36,6 +36,9 @@ export function VendorRow({ vendor }: { vendor: VendorRowData }) {
         <td data-label="תחומים">{vendor.trades.length ? vendor.trades.join(", ") : <span className="muted">—</span>}</td>
         <td data-label="טלפון">
           {vendor.phone ? <span className="ltr">{vendor.phone}</span> : <span className="muted">חסר טלפון</span>}
+        </td>
+        <td data-label="עמלה">
+          {vendor.commission !== null ? <span className="ltr">{vendor.commission}%</span> : <span className="muted">לא ידוע</span>}
         </td>
         <td data-label="פעולות">
           <div className="btn-row">

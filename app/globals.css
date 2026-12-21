@@ -428,6 +428,7 @@ a {
   box-shadow: var(--lamp-glow);
 }
 .status-new,
+.status-awaiting_owner,
 .status-vacant,
 .status-attention,
 .status-todo-new,
@@ -1039,9 +1040,10 @@ a {
     gap: var(--space-3);
     padding: var(--space-4) var(--space-4) 0;
   }
-  .topbar-actions {
-    flex-direction: column;
-    align-items: stretch;
+  /* The search and the bell share one row; export and "+ חדש" are not here on the phone. */
+  .topbar-search {
+    flex: 1 1 0;
+    min-width: 0;
   }
   .topbar-search .input {
     flex: 1 1 0;
@@ -1758,6 +1760,30 @@ a {
   font-size: 0.75rem;
 }
 
+/* A new alert while the app is open. It appears in place and stays until it is answered; nothing else moves. */
+.alert-toast-wrap {
+  position: fixed;
+  inset-block-start: var(--space-4);
+  inset-inline: var(--space-4);
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.alert-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+}
+
 /* "+ חדש": a small menu under the button (HTML popover: closes on outside click or Escape, no JavaScript). */
 .new-menu {
   position: fixed;
@@ -1866,6 +1892,7 @@ a {
   block-size: 8px;
   border-radius: 50%;
 }
+.live-dot-awaiting_owner,
 .live-dot-new { background: var(--color-alert); box-shadow: var(--alert-glow); }
 .live-dot.is-empty,
 .live-dot-with_vendor,
@@ -2008,7 +2035,6 @@ a {
 @media (max-width: 767px) {
   .menu-toggle,
   .topbar-new,
-  .topbar-bell,
   .new-menu {
     display: none;
   }
@@ -2064,7 +2090,7 @@ a {
 /* Faults board: one column per stage, right to left in RTL. */
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(200px, 1fr));
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
   gap: var(--space-4);
   overflow-x: auto;
   padding-block-end: var(--space-2);
@@ -2078,6 +2104,11 @@ a {
   background: var(--color-accent-soft);
   border: 1px solid var(--color-border-soft);
   min-width: 0;
+}
+/* Columns are narrow: a long status breaks into two lines inside its pill instead of sticking out. */
+.board .status {
+  white-space: normal;
+  border-radius: var(--radius-lg);
 }
 .board-column-title {
   display: flex;
@@ -2235,12 +2266,12 @@ a {
 
 @media (min-width: 768px) and (max-width: 1279px) {
   .board {
-    grid-template-columns: repeat(2, minmax(0, 1fr)); /* all 4 stages visible, no sideways scroll */
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* all the stages visible, no sideways scroll */
   }
 }
 @media (max-width: 767px) {
   .board {
-    grid-template-columns: repeat(4, minmax(78vw, 1fr));
+    grid-template-columns: repeat(5, minmax(78vw, 1fr));
     scroll-snap-type: x mandatory;
   }
   .board-column {

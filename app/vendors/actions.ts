@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { parseVendorList, splitTrades } from "@/lib/vendors/parse";
+import { parseVendorList, readPercent, splitTrades } from "@/lib/vendors/parse";
 import { toWaNumber } from "@/lib/whatsapp/link";
 
-export type VendorFormValues = { name: string; phone: string; trades: string };
+export type VendorFormValues = { name: string; phone: string; trades: string; commission: string };
 export type VendorFormState =
   | { status: "idle" }
   | { status: "ok"; savedAt: number }
@@ -20,6 +20,7 @@ function readForm(formData: FormData): VendorFormValues {
     name: String(formData.get("name") ?? "").trim(),
     phone: String(formData.get("phone") ?? "").trim(),
     trades: String(formData.get("trades") ?? ""),
+    commission: String(formData.get("commission") ?? "").trim(),
   };
 }
 
@@ -27,7 +28,17 @@ function validate(values: VendorFormValues): string | null {
   if (!values.name) return "חסר שם לספק.";
   if (values.name.length > MAX_NAME) return "השם ארוך מדי.";
   if (values.phone && !toWaNumber(values.phone)) return "מספר הטלפון לא נראה תקין. בדקו אותו ונסו שוב.";
+  if (readPercent(values.commission) === undefined) return "כתבו את העמלה באחוזים, מספר בין 0 ל-100.";
   return null;
+}
+
+function row(values: VendorFormValues) {
+  return {
+    name: values.name,
+    phone: values.phone || null,
+    trades: splitTrades(values.trades),
+    commission_percent: readPercent(values.commission) ?? null,
+  };
 }
 
 /** "הוספת ספק" form. RLS client: only Tal and Li can write vendors. */
@@ -40,7 +51,7 @@ export async function addVendor(_prev: VendorFormState, formData: FormData): Pro
   const supabase = await createClient();
   const { error } = await supabase
     .from("vendors")
-    .insert({ name: values.name, phone: values.phone || null, trades: splitTrades(values.trades) });
+    .insert(row(values));
   if (error) return { status: "error", message: "לא הצלחנו לשמור את הספק. נסו שוב.", values };
   revalidatePath("/vendors");
   return { status: "ok", savedAt: Date.now() };
@@ -58,7 +69,7 @@ export async function updateVendor(_prev: VendorFormState, formData: FormData): 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("vendors")
-    .update({ name: values.name, phone: values.phone || null, trades: splitTrades(values.trades) })
+    .update(row(values))
     .eq("id", id.data)
     .select("id");
   if (error || !data?.length) return { status: "error", message: "לא הצלחנו לשמור את השינויים. נסו שוב.", values };
@@ -76,7 +87,7 @@ export async function addVendorList(text: string): Promise<PasteListState> {
   await requireAppUser();
   const rows = parseVendorList(String(text ?? ""))
     .filter((v) => v.name && v.name.length <= MAX_NAME)
-    .map((v) => ({ name: v.name, phone: v.phone || null, trades: v.trades }));
+    .map((v) => ({ name: v.name, phone: v.phone || null, trades: v.trades, commission_percent: v.commission }));
   if (rows.length === 0) return { status: "error", message: "לא מצאנו ספקים ברשימה." };
 
   const supabase = await createClient();

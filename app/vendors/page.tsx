@@ -21,12 +21,13 @@ export default async function VendorsPage({
   // RLS client (signed-in user). A vendor book is a few hundred rows at most, so one query feeds
   // both the trade list and the filtered table.
   const supabase = await createClient();
-  const { data, error } = await supabase.from("vendors").select("id, name, phone, trades").order("name");
+  const { data, error } = await supabase.from("vendors").select("id, name, phone, trades, commission_percent").order("name");
   const vendors: VendorRowData[] = (data ?? []).map((v) => ({
     id: v.id as string,
     name: v.name as string,
     phone: (v.phone as string | null) ?? null,
     trades: (v.trades as string[] | null) ?? [],
+    commission: v.commission_percent === null ? null : Number(v.commission_percent),
   }));
   const trades = [...new Set(vendors.flatMap((v) => v.trades))].sort((a, b) => a.localeCompare(b, "he"));
   const shown = trade ? vendors.filter((v) => v.trades.includes(trade)) : vendors;
@@ -69,6 +70,7 @@ export default async function VendorsPage({
                   <th scope="col">שם</th>
                   <th scope="col">תחומים</th>
                   <th scope="col">טלפון</th>
+                  <th scope="col">עמלה</th>
                   <th scope="col">פעולות</th>
                 </tr>
               </thead>

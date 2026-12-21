@@ -110,17 +110,34 @@ test.describe("desktop (Li)", () => {
         await openWhatsApp(page, vendorLink);
         await expect(page.locator("header").getByText("אצל ספק")).toBeVisible();
 
-        // 6. Estimated cost above the limit: a warning (not blocking), a message to the owner, the approval.
+        // 6. Estimated cost above the limit: the fault waits for the owner until the approval is recorded.
         const cost = region(page, "הערכת עלות");
         await cost.getByLabel("הערכת עלות (₪)").fill("800");
         await cost.getByRole("button", { name: "שמירת העלות" }).click();
         await expect(cost.getByText(/מעל סף האישור/)).toBeVisible();
+        const header = page.locator("main header");
+        await expect(header.getByText("ממתין לאישור בעלים")).toBeVisible();
+        // The tenant is not told about the owner's approval.
+        const tenantPage = await page.context().newPage();
+        await tenantPage.goto(`/t/${SEED_LEASES.dizengoffActive.token}`);
+        const tenantRow = tenantPage.getByRole("listitem").filter({ hasText: description });
+        await expect(tenantRow.getByText("בטיפול")).toBeVisible();
+        await expect(tenantPage.getByText("אישור בעלים")).toHaveCount(0);
+        await tenantPage.close();
         const ownerLink = cost.getByRole("link", { name: `שלח בוואטסאפ ל${owner.name}` });
         expect(decodeWa((await ownerLink.getAttribute("href"))!).number).toBe(toWaNumber(owner.phone));
         await openWhatsApp(page, ownerLink);
         await cost.getByLabel("הערה").fill("אישר בטלפון");
         await cost.getByRole("button", { name: "בעל הדירה אישר" }).click();
         await expect(cost.getByText(/בעל הדירה אישר ב/)).toBeVisible();
+        await expect(header.getByText("אצל ספק")).toBeVisible();
+        // A higher cost than the one he approved waits for him again.
+        await cost.getByLabel("הערכת עלות (₪)").fill("950");
+        await cost.getByRole("button", { name: "שמירת העלות" }).click();
+        await expect(header.getByText("ממתין לאישור בעלים")).toBeVisible();
+        await cost.getByLabel("הערה").fill("אישר גם 950");
+        await cost.getByRole("button", { name: "בעל הדירה אישר" }).click();
+        await expect(header.getByText("אצל ספק")).toBeVisible();
 
         // 7. Arrival time, then the message to the tenant.
         const arrival = region(page, "מועד הגעה");
@@ -134,29 +151,31 @@ test.describe("desktop (Li)", () => {
         expect(tenantWa.text).toContain(yossi.name);
         await openWhatsApp(page, tenantLink);
 
-        // 8. Close: vendor cost 450, charge 550, profit 100.
+        // 8. Close: vendor cost 450, charge 550, and yossi's usual 10% commission: profit 145.
         const close = region(page, "סגירת התקלה");
         await close.getByLabel("עלות הספק (₪)").fill("450");
         await close.getByLabel("מי משלם").selectOption({ label: "בעל הדירה" });
         await close.getByLabel("חיוב בעל הדירה (₪)").fill("550");
-        await expect(close.getByText("רווח: 100 ₪")).toBeVisible();
+        await expect(close.getByLabel("עמלה מהספק (₪)")).toHaveValue("45");
+        await expect(close.getByText("רווח: 145 ₪")).toBeVisible();
         await close.getByRole("button", { name: "סגירת התקלה" }).click();
         await expect(page.locator("header").getByText("סגורה")).toBeVisible();
-        await expect(close.getByText("רווח: 100 ₪")).toBeVisible();
+        await expect(close.getByText("רווח: 145 ₪")).toBeVisible();
 
         // The database: closed, with the amounts, and 6 or more events.
         const { data: t } = await db
           .from("tickets")
-          .select("status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, owner_charge, payer, closed_at")
+          .select("status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, owner_charge, commission, payer, closed_at")
           .eq("id", id)
           .single();
         expect(t).toMatchObject({
           status: "closed",
           vendor_id: yossi.id,
-          owner_approval_note: "אישר בטלפון",
+          owner_approval_note: "אישר גם 950",
           payer: "owner",
         });
-        expect(Number(t!.estimated_cost)).toBe(800);
+        expect(Number(t!.estimated_cost)).toBe(950);
+        expect(Number(t!.commission)).toBe(45);
         expect(Number(t!.vendor_cost)).toBe(450);
         expect(Number(t!.owner_charge)).toBe(550);
         expect(t!.owner_approved_at).not.toBeNull();

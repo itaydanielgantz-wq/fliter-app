@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
 import { daysOpen, isRecurring } from "@/lib/tickets/flags";
 import { OPENED_BY_LABELS } from "@/lib/tickets/format";
+import { isNeglected } from "@/lib/tickets/stage";
 import { isTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUSES, type TicketStatus } from "@/lib/tickets/status";
 import { formatIsraelDate } from "@/lib/tenant/format";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +21,8 @@ type Row = {
   status: string;
   opened_by: "tenant" | "staff";
   created_at: string;
+  scheduled_at: string | null;
+  ticket_events: { at: string }[];
   properties: PropertyRef | PropertyRef[] | null;
   vendors: { name: string } | { name: string }[] | null;
 };
@@ -77,8 +80,11 @@ export default async function TicketsPage({
   const supabase = await createClient();
   let query = supabase
     .from("tickets")
-    .select("id, property_id, category, description, status, opened_by, created_at, properties(id, address, city, unit), vendors(name)")
-    .order("created_at", { ascending: false });
+    .select("id, property_id, category, description, status, opened_by, created_at, scheduled_at, properties(id, address, city, unit), vendors(name), ticket_events(at)")
+    .order("created_at", { ascending: false })
+    // Only the newest line of each timeline: when something was last done.
+    .order("at", { referencedTable: "ticket_events", ascending: false })
+    .limit(1, { referencedTable: "ticket_events" });
   if (view === "table") {
     if (status === "open") query = query.neq("status", "closed");
     else if (status !== "all") query = query.eq("status", status);
@@ -97,6 +103,7 @@ export default async function TicketsPage({
   for (const t of all) byProperty.set(t.property_id, [...(byProperty.get(t.property_id) ?? []), t]);
   const properties = (propertyRows ?? []) as PropertyRef[];
   const now = new Date().toISOString();
+  const neglected = (t: Row) => isNeglected(t, t.ticket_events[0]?.at ?? null, new Date(now));
   const columns = TICKET_STATUSES.map((st) => {
     const inColumn = tickets.filter((t) => t.status === st);
     return { status: st, tickets: st === "closed" ? inColumn.slice(0, BOARD_CLOSED_MAX) : inColumn, total: inColumn.length };
@@ -189,7 +196,8 @@ export default async function TicketsPage({
                             {recurring || t.status !== "closed" ? (
                               <span className="status-row">
                                 {t.status !== "closed" ? <span className="muted">פתוחה {daysOpen(t.created_at, now)} ימים</span> : null}
-                                {recurring && <span className="status status-attention">תקלה חוזרת</span>}
+                                {neglected(t) && <span className="status status-attention">לא טופלה שבוע</span>}
+                          {recurring && <span className="status status-attention">תקלה חוזרת</span>}
                               </span>
                             ) : null}
                           </Link>
@@ -235,6 +243,7 @@ export default async function TicketsPage({
                           ) : (
                             t.status
                           )}
+                          {neglected(t) && <span className="status status-attention">לא טופלה שבוע</span>}
                           {recurring && <span className="status status-attention">תקלה חוזרת</span>}
                         </span>
                         {t.status !== "closed" && (
