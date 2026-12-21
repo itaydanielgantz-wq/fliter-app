@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ApartmentSelect } from "@/components/ApartmentSelect";
+import { NEW_APARTMENT, apartmentLabel, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
 import {
   CONTRACT_CONCURRENCY,
   MAX_CONTRACTS_PER_UPLOAD,
@@ -11,10 +13,12 @@ import {
   runPool,
 } from "@/lib/contracts/drafts";
 import { createClient } from "@/lib/supabase/browser";
+import type { DraftItem } from "@/lib/contracts/drafts-server";
 import { createDrafts } from "./actions";
 
 type Phase = "ready" | "uploading" | "uploaded" | "failed";
-type Row = { file: File; error: string | null; phase: Phase };
+/** `apartment`: "" until picked. `guessed`: filled in from the file name, so Li is asked to check it. */
+type Row = { file: File; error: string | null; phase: Phase; apartment: string; guessed: boolean; apartmentError: string | null };
 type Stage = "idle" | "uploading" | "saving" | "reading" | "done";
 
 const PHASE_LABELS: Record<Phase, string> = {
@@ -25,14 +29,15 @@ const PHASE_LABELS: Record<Phase, string> = {
 };
 
 /**
- * "העלאה וקריאה":
+ * Each picked file gets a "לאיזו דירה?" picker (guessed from the file name when it names one apartment), and
+ * nothing is uploaded until every file has its own apartment. Then "העלאה וקריאה":
  * 1. each file goes straight from the browser to the private bucket (contracts/<uuid>.<ext>; RLS lets only Tal
  *    and Li write there), so no contract passes through a request body of ours (Vercel caps those at ~4.5 MB);
  * 2. createDrafts adds one "waiting" draft per uploaded file;
  * 3. the drafts are read one per request, a few at a time ("קורא את החוזים… (X מתוך N)"), then the queue opens.
  * If the tab is closed half way, the queue offers "קרא עכשיו" for what was not read yet.
  */
-export function UploadForm() {
+export function UploadForm({ apartments, picked }: { apartments: ContractApartment[]; picked: string | null }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
   const [stage, setStage] = useState<Stage>("idle");
@@ -51,7 +56,37 @@ export function UploadForm() {
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     setError(files.length > MAX_CONTRACTS_PER_UPLOAD ? `אפשר להעלות עד ${MAX_CONTRACTS_PER_UPLOAD} קבצים בכל פעם.` : null);
-    setRows(files.map((file) => ({ file, error: checkContractFile(file), phase: "ready" })));
+    const free = apartments.filter((a) => !a.hasContract);
+    setRows(
+      files.map((file) => {
+        const guess = guessApartment(file.name.replace(/\.[^.]+$/, ""), free)?.id ?? "";
+        const fromCard = files.length === 1 && picked ? picked : "";
+        return {
+          file,
+          error: checkContractFile(file),
+          phase: "ready",
+          apartment: fromCard || guess,
+          guessed: !fromCard && guess !== "",
+          apartmentError: null,
+        };
+      }),
+    );
+  }
+
+  const setApartment = (i: number, apartment: string) =>
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, apartment, guessed: false } : r)).map((r) => ({ ...r, apartmentError: null })));
+
+  /** Every file needs an apartment, and an apartment takes one contract. */
+  function apartmentErrors(): (string | null)[] {
+    const good = rows.filter((r) => !r.error);
+    return rows.map((r) => {
+      if (r.error) return null;
+      if (!r.apartment) return "בחרו לאיזו דירה החוזה שייך.";
+      if (r.apartment !== NEW_APARTMENT && good.filter((o) => o.apartment === r.apartment).length > 1) {
+        return "הדירה הזו נבחרה ליותר מקובץ אחד. לכל דירה חוזה אחד.";
+      }
+      return null;
+    });
   }
 
   const setPhase = (i: number, phase: Phase) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, phase } : r)));
@@ -63,13 +98,21 @@ export function UploadForm() {
     if (rows.length > MAX_CONTRACTS_PER_UPLOAD) return setError(`אפשר להעלות עד ${MAX_CONTRACTS_PER_UPLOAD} קבצים בכל פעם.`);
     const valid = rows.map((r, i) => ({ ...r, i })).filter((r) => !r.error);
     if (valid.length === 0) return setError("אף אחד מהקבצים אינו PDF או תמונה עד 20 מגה.");
+    const errors = apartmentErrors();
+    const firstBad = errors.findIndex(Boolean);
+    if (firstBad !== -1) {
+      setRows((rs) => rs.map((r, i) => ({ ...r, apartmentError: errors[i] })));
+      setError("לכל חוזה צריך לבחור דירה אחת. תקנו את השורות המסומנות.");
+      document.getElementById(`contract-apartment-${firstBad}`)?.focus();
+      return;
+    }
     setError(null);
 
     // 1. Straight to storage.
     setStage("uploading");
     const storage = createClient().storage.from("private");
-    const uploaded: { path: string; originalName: string }[] = [];
-    await runPool(valid, CONTRACT_CONCURRENCY, async ({ file, i }) => {
+    const uploaded: DraftItem[] = [];
+    await runPool(valid, CONTRACT_CONCURRENCY, async ({ file, apartment, i }) => {
       setPhase(i, "uploading");
       const ext = contractExtension(file.type)!;
       const path = `contracts/${crypto.randomUUID()}.${ext}`;
@@ -77,7 +120,7 @@ export function UploadForm() {
         .upload(path, file, { contentType: contentTypeOf(ext), upsert: false })
         .catch(() => ({ error: new Error("network") }));
       if (uploadError) return setPhase(i, "failed");
-      uploaded.push({ path, originalName: file.name });
+      uploaded.push({ path, originalName: file.name, apartment });
       setPhase(i, "uploaded");
     });
     let notUploaded = rows.length - uploaded.length;
@@ -119,10 +162,11 @@ export function UploadForm() {
   }
 
   const hasBadFiles = rows.some((r) => r.error);
+  const fromCard = apartments.find((a) => a.id === picked);
   return (
     <section className="card" aria-labelledby="upload-title">
       <h2 id="upload-title" className="card-title">
-        העלאת חוזים
+        {fromCard ? `חוזה לדירה: ${apartmentLabel(fromCard)}` : "העלאת חוזים"}
       </h2>
       <form onSubmit={onSubmit} aria-labelledby="upload-title" noValidate>
         <div className="field">
@@ -150,18 +194,49 @@ export function UploadForm() {
         </div>
 
         {rows.length > 0 && (
-          <ul className="stack" aria-label="הקבצים שנבחרו" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {rows.map((r, i) => (
-              <li key={i} data-file={r.file.name}>
-                <span>{r.file.name}</span>
-                {" · "}
-                {r.error ? (
-                  <span className="field-error">{r.error} הקובץ לא יועלה.</span>
-                ) : (
-                  <span className={r.phase === "failed" ? "field-error" : "muted"}>{PHASE_LABELS[r.phase]}</span>
-                )}
-              </li>
-            ))}
+          <ul className="upload-list" aria-label="הקבצים שנבחרו">
+            {rows.map((r, i) => {
+              const id = `contract-apartment-${i}`;
+              const lease = apartments.find((a) => a.id === r.apartment)?.lease;
+              const hint = [
+                r.guessed ? "זוהתה לפי שם הקובץ, בדקו שזו הדירה הנכונה." : "",
+                lease ? "החוזה ישלים את השכירות שכבר רשומה בדירה." : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <li key={i} data-file={r.file.name}>
+                  <div className="upload-file">
+                    <bdi>{r.file.name}</bdi>
+                    {r.error ? (
+                      <span className="field-error">{r.error} הקובץ לא יועלה.</span>
+                    ) : (
+                      <span className={r.phase === "failed" ? "field-error" : "muted"}>{PHASE_LABELS[r.phase]}</span>
+                    )}
+                  </div>
+                  {!r.error && (
+                    <div className="field upload-apartment">
+                      <label htmlFor={id}>לאיזו דירה?</label>
+                      <ApartmentSelect
+                        id={id}
+                        aria-label={`לאיזו דירה? ${r.file.name}`}
+                        apartments={apartments}
+                        value={r.apartment}
+                        onChange={(v) => setApartment(i, v)}
+                        disabled={busy}
+                        aria-invalid={r.apartmentError ? true : undefined}
+                        aria-describedby={r.apartmentError || hint ? `${id}-hint` : undefined}
+                      />
+                      {(r.apartmentError || hint) && (
+                        <p id={`${id}-hint`} className={r.apartmentError ? "field-error" : "field-hint"}>
+                          {r.apartmentError ?? hint}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
 

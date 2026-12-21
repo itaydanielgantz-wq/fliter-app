@@ -2,10 +2,20 @@ import { expect, test } from "@playwright/test";
 import { SEED_PROPERTIES, SEED_VENDORS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
+import { acquireLock, VENDORS_LOCK } from "./helpers/lock";
 
 // AI fault triage with AI_MOCK=1 (lib/ai/mock-data.ts mockTriage): a leak is plumbing, urgent, יוסי.
 // The suggestion changes nothing until Li confirms it; then the vendor step is prefilled. Nothing is sent.
 test.skip(({ isMobile }) => isMobile, "Li triages faults on desktop");
+
+let releaseVendors: (() => void) | undefined;
+test.beforeEach(async () => {
+  releaseVendors = await acquireLock(VENDORS_LOCK);
+});
+test.afterEach(() => {
+  releaseVendors?.();
+  releaseVendors = undefined;
+});
 
 test("triage: suggest, nothing changes, confirm, and the vendor step is ready", async ({ page }) => {
   test.setTimeout(90_000);

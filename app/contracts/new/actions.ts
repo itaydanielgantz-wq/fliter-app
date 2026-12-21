@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ApprovedContractSchema } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
-import { createDraftRows, readDraft, type CreateDraftsResult, type ReadDraftResult } from "@/lib/contracts/drafts-server";
-import { saveApprovedContract } from "@/lib/contracts/save";
+import { NEW_APARTMENT } from "@/lib/contracts/apartment";
+import { createDraftRows, readDraft, type CreateDraftsResult, type DraftItem, type ReadDraftResult } from "@/lib/contracts/drafts-server";
+import { saveApprovedContract, type SaveRefusal } from "@/lib/contracts/save";
 import { createClient } from "@/lib/supabase/server";
 
 const BUCKET = "private";
 const DraftId = z.uuid();
+const Apartment = z.union([z.literal(NEW_APARTMENT), z.uuid()]);
 
 /**
  * "העלאה וקריאה", step 2: the browser has already uploaded every file straight to the private bucket
@@ -18,7 +20,7 @@ const DraftId = z.uuid();
  * Creates one "waiting" contract_drafts row per file; the reading happens one draft per request after this.
  * Saves nothing into properties/leases: that happens only on "אשר ושמור".
  */
-export async function createDrafts(items: { path: string; originalName: string }[]): Promise<CreateDraftsResult> {
+export async function createDrafts(items: DraftItem[]): Promise<CreateDraftsResult> {
   await requireAppUser();
   // RLS client: the private bucket and contract_drafts are open only to Tal and Li.
   const result = await createDraftRows(await createClient(), items);
@@ -44,13 +46,35 @@ export async function extractDraft(draftId: string): Promise<ReadDraftResult> {
 
 export type ApproveState = { status: "idle" } | { status: "error"; message: string; fieldErrors: Record<string, string> };
 
-/** "אשר ושמור": the only path that writes a contract into properties / leases / tenants / guarantees. */
-export async function approveContract(draftId: string, values: unknown): Promise<ApproveState> {
+const REFUSAL_MESSAGES: Record<SaveRefusal, string> = {
+  has_contract: "לדירה הזו כבר יש חוזה פעיל. סיימו או חדשו אותו בכרטיס הדירה, ואז שמרו את החדש.",
+  later_contract: "החוזה הזה מתחיל אחרי שהחוזה הרשום בדירה מסתיים. סיימו או חדשו את הקיים בכרטיס הדירה, ואז שמרו את החדש.",
+};
+
+/**
+ * "אשר ושמור": the only path that writes a contract into properties / leases / tenants / guarantees.
+ * `apartment` is the apartment's id or NEW_APARTMENT; without one nothing is saved.
+ */
+export async function approveContract(draftId: string, apartment: string, values: unknown): Promise<ApproveState> {
   await requireAppUser();
   const id = DraftId.safeParse(draftId);
   if (!id.success) return { status: "error", message: "החוזה לא נמצא.", fieldErrors: {} };
 
-  const parsed = ApprovedContractSchema.safeParse(values);
+  const chosen = Apartment.safeParse(apartment);
+  if (!chosen.success) {
+    return { status: "error", message: "בחרו לאיזו דירה החוזה שייך.", fieldErrors: { apartment: "בחרו דירה" } };
+  }
+  const existingId = chosen.data === NEW_APARTMENT ? null : chosen.data;
+  const supabase = await createClient();
+  let input = values;
+  if (existingId) {
+    // The address comes from the apartment's card, never from the form.
+    const { data: property } = await supabase.from("properties").select("address, city, unit").eq("id", existingId).maybeSingle();
+    if (!property) return { status: "error", message: "הדירה לא נמצאה. בחרו דירה אחרת.", fieldErrors: { apartment: "הדירה לא נמצאה" } };
+    input = { ...(values as object), address: property.address || "-", city: property.city || "-", unit: property.unit ?? "" };
+  }
+
+  const parsed = ApprovedContractSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
@@ -60,7 +84,6 @@ export async function approveContract(draftId: string, values: unknown): Promise
     return { status: "error", message: "יש שדות שצריך לתקן לפני השמירה.", fieldErrors };
   }
 
-  const supabase = await createClient();
   const { data: draft } = await supabase
     .from("contract_drafts")
     .select("path, status")
@@ -72,7 +95,9 @@ export async function approveContract(draftId: string, values: unknown): Promise
 
   let propertyId: string;
   try {
-    ({ propertyId } = await saveApprovedContract(parsed.data, draft.path as string));
+    const saved = await saveApprovedContract(parsed.data, draft.path as string, existingId);
+    if ("refused" in saved) return { status: "error", message: REFUSAL_MESSAGES[saved.refused], fieldErrors: {} };
+    propertyId = saved.propertyId;
   } catch (e) {
     console.error("[approveContract] save failed:", e instanceof Error ? e.message : "unknown");
     return { status: "error", message: "לא הצלחנו לשמור את החוזה. נסו שוב.", fieldErrors: {} };
@@ -80,7 +105,7 @@ export async function approveContract(draftId: string, values: unknown): Promise
 
   revalidatePath("/contracts/queue");
   revalidatePath("/properties");
-  // Straight to the new apartment's card, with a "saved" notice.
+  // Straight to the apartment's card, with a "saved" notice.
   redirect(`/properties/${propertyId}?saved=1`);
 }
 

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { SEED_VENDORS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
+import { acquireLock, VENDORS_LOCK } from "./helpers/lock";
 
 // Li's vendor book is a desktop screen (1280px).
 test.skip(({ isMobile }) => isMobile, "Li's vendor book is tested at desktop size (mobile project skipped)");
@@ -11,13 +12,18 @@ const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toStrin
 let counter = 0;
 const uniqueName = (prefix: string) => `${prefix} ${RUN}${++counter}`;
 
+let releaseVendors: (() => void) | undefined;
+
 test.beforeEach(async ({ page }) => {
+  releaseVendors = await acquireLock(VENDORS_LOCK);
   await signInAs(page, "li");
 });
 
 test.afterEach(async () => {
   // Clean up only the vendors this worker created (the seed vendors stay).
   const { error } = await serviceClient().from("vendors").delete().like("name", `%${RUN}%`);
+  releaseVendors?.();
+  releaseVendors = undefined;
   if (error) throw new Error(`cleanup failed: ${error.message}`);
 });
 
@@ -82,6 +88,8 @@ test("paste a list, preview it, then save all", async ({ page }) => {
   await expect(preview.getByText(b)).toBeVisible();
   await expect(preview.getByText("חסר טלפון")).toBeVisible();
   await preview.getByRole("button", { name: "שמירת 2 ספקים" }).click();
+  // The preview is a table too: wait until it closes, so the rows below are the saved ones (and cleanup finds them).
+  await expect(preview).toBeHidden();
 
   await expect(page.getByRole("table").getByRole("row").filter({ hasText: a })).toContainText("050-5551111");
   await expect(page.getByRole("table").getByRole("row").filter({ hasText: b })).toContainText("חשמל");

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
+import { apartmentLabel } from "@/lib/contracts/apartment";
 import { isStuckReading } from "@/lib/contracts/drafts";
 import { createClient } from "@/lib/supabase/server";
 import { ReadButton } from "./read-button";
@@ -36,15 +37,17 @@ export default async function ContractQueuePage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contract_drafts")
-    .select("id, original_name, status, created_at, read_started_at")
+    .select("id, original_name, status, created_at, read_started_at, new_property, properties(address, unit, city)")
     .in("status", ["waiting", "reading", "ready", "failed"])
     .order("created_at", { ascending: true });
-  const drafts = (data ?? []) as {
+  const drafts = (data ?? []) as unknown as {
     id: string;
     original_name: string;
     status: OpenStatus;
     created_at: string;
     read_started_at: string | null;
+    new_property: boolean;
+    properties: { address: string; unit: string | null; city: string } | null;
   }[];
 
   return (
@@ -60,7 +63,7 @@ export default async function ContractQueuePage({
       <div className="stack">
         {saved === "1" && (
           <p className="notice" role="status">
-            החוזה נשמר. הדירה, החוזה, הדיירים והבטוחות נוספו.
+            החוזה נשמר בכרטיס הדירה, עם הדיירים והבטוחות.
           </p>
         )}
         {typeof uploadFailed === "string" && (
@@ -80,6 +83,7 @@ export default async function ContractQueuePage({
               <thead>
                 <tr>
                   <th scope="col">קובץ</th>
+                  <th scope="col">דירה</th>
                   <th scope="col">הועלה</th>
                   <th scope="col">מצב</th>
                   <th scope="col">פעולות</th>
@@ -89,6 +93,15 @@ export default async function ContractQueuePage({
                 {drafts.map((d) => (
                   <tr key={d.id}>
                     <td data-label="קובץ">{d.original_name}</td>
+                    <td data-label="דירה">
+                      {d.properties ? (
+                        apartmentLabel(d.properties)
+                      ) : d.new_property ? (
+                        "דירה חדשה"
+                      ) : (
+                        <span className="status status-attention">לא נבחרה דירה</span>
+                      )}
+                    </td>
                     <td data-label="הועלה">
                       <span className="ltr">{formatDate(d.created_at)}</span>
                     </td>

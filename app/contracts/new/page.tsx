@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
+import { contractApartments } from "@/lib/contracts/apartments-server";
+import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "./upload-form";
 
 export const metadata = { title: "חוזה חדש · פליטר" };
@@ -8,9 +10,17 @@ export const metadata = { title: "חוזה חדש · פליטר" };
 // (app/api/contracts/drafts/[id]/read), so the one Server Action here (createDrafts) only adds rows.
 export const maxDuration = 60;
 
-// "חוזה חדש": upload one or many contracts (PDF or photo). Each goes to the review queue.
-export default async function NewContractPage() {
+// "חוזה חדש": upload one or many contracts (PDF or photo), each for its own apartment. Each goes to the review queue.
+// The apartment card links here with ?property=<id>, and that apartment is picked already.
+export default async function NewContractPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const user = await requireAppUser();
+  const { property } = await searchParams;
+  const apartments = await contractApartments(await createClient());
+  const picked = apartments?.find((a) => a.id === property && !a.hasContract)?.id ?? null;
   return (
     <AppShell current="/contracts/new" user={user}>
       <header className="page-header">
@@ -24,10 +34,16 @@ export default async function NewContractPage() {
       <div className="stack">
         <p className="muted">
           אפשר להעלות חוזה אחד או כמה חוזים יחד: קובץ <bdi dir="ltr">PDF</bdi> או צילום (<bdi dir="ltr">JPEG</bdi> או{" "}
-          <bdi dir="ltr">PNG</bdi>). המערכת קוראת כל חוזה וממלאת טופס. שום
-          דבר לא נשמר עד שלוחצים &quot;אשר ושמור&quot;.
+          <bdi dir="ltr">PNG</bdi>). לכל חוזה
+          בוחרים את הדירה שלו. המערכת קוראת כל חוזה וממלאת טופס. שום דבר לא נשמר עד שלוחצים &quot;אשר ושמור&quot;.
         </p>
-        <UploadForm />
+        {apartments ? (
+          <UploadForm apartments={apartments} picked={picked} />
+        ) : (
+          <p className="notice notice-error" role="alert">
+            לא הצלחנו לטעון את רשימת הדירות. נסו לרענן את הדף.
+          </p>
+        )}
       </div>
     </AppShell>
   );

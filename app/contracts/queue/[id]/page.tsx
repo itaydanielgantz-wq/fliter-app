@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { ContractFieldsSchema, type ContractFields } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
+import { NEW_APARTMENT, guessApartment } from "@/lib/contracts/apartment";
+import { contractApartments } from "@/lib/contracts/apartments-server";
 import { createClient } from "@/lib/supabase/server";
 import { ReviewForm } from "./review-form";
 
@@ -19,7 +21,7 @@ export default async function ReviewContractPage({ params }: { params: Promise<{
   const supabase = await createClient();
   const { data: draft } = await supabase
     .from("contract_drafts")
-    .select("id, path, original_name, status, extracted")
+    .select("id, path, original_name, status, extracted, property_id, new_property")
     .eq("id", id)
     .maybeSingle();
   if (!draft || draft.status === "approved" || draft.status === "cancelled") notFound();
@@ -29,6 +31,12 @@ export default async function ReviewContractPage({ params }: { params: Promise<{
 
   const checked = draft.extracted ? ContractFieldsSchema.safeParse(draft.extracted) : null;
   const extracted: ContractFields | null = checked?.success ? checked.data : null;
+
+  // The apartment picked at upload; for a draft without one, a guess from the contract's address that Li confirms.
+  const apartments = await contractApartments(supabase);
+  const foundAddress = extracted?.address ? `${extracted.address}${extracted.unit ? ` דירה ${extracted.unit}` : ""}` : "";
+  const found = guessApartment(foundAddress, apartments ?? [])?.id ?? null;
+  const picked = (draft.property_id as string | null) ?? (draft.new_property ? NEW_APARTMENT : (found ?? ""));
 
   return (
     <AppShell current="/contracts/new" user={user}>
@@ -64,7 +72,13 @@ export default async function ReviewContractPage({ params }: { params: Promise<{
             זה לא נראה כמו חוזה שכירות
           </p>
         )}
-        <ReviewForm draftId={draft.id as string} extracted={extracted} />
+        {apartments ? (
+          <ReviewForm draftId={draft.id as string} extracted={extracted} apartments={apartments} picked={picked} found={found} />
+        ) : (
+          <p className="notice notice-error" role="alert">
+            לא הצלחנו לטעון את רשימת הדירות. נסו לרענן את הדף.
+          </p>
+        )}
       </div>
     </AppShell>
   );

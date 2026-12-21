@@ -48,3 +48,6 @@ export const BIALIK_LEASE_LOCK = "bialik-lease";
  * When a test needs both, take BIALIK_LEASE_LOCK first, then this one.
  */
 export const ROW_COUNTS_LOCK = "row-counts";
+
+/** vendors.spec adds vendors for a moment; triage.spec expects the suggestion to pick from the seed vendors only. */
+export const VENDORS_LOCK = "vendors";
