@@ -8,6 +8,8 @@ import "./globals.css";
 const openSansHebrew = localFont({
   variable: "--font-open-sans-hebrew",
   display: "swap",
+  // No Arial-based "Fallback" face: it would sit before Heebo in the font list and draw the ₪ in Arial.
+  adjustFontFallback: false,
   src: [
     { path: "./fonts/open-sans-hebrew/opensanshebrew-light-webfont.woff", weight: "300", style: "normal" },
     { path: "./fonts/open-sans-hebrew/opensanshebrew-regular-webfont.woff", weight: "400", style: "normal" },

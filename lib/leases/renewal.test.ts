@@ -12,7 +12,7 @@ describe("renewalAttention", () => {
     expect(renewalAttention(75, "renewing")).toBeNull();
   });
   it("60 days and less: until signed or not renewing", () => {
-    expect(renewalAttention(60, null)).toBe("אין תשובה מהשוכר");
+    expect(renewalAttention(60, null)).toBe("עוד לא פנו לשוכר");
     expect(renewalAttention(30, "asked")).toBe("אין תשובה מהשוכר");
     expect(renewalAttention(10, "renewing")).toBe("החידוש עוד לא נחתם");
     expect(renewalAttention(10, "signed")).toBeNull();
