@@ -5,6 +5,14 @@ import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
 import { attentionItems, type Attention } from "@/lib/dashboard/attention";
 import {
+  monthActuals,
+  monthStart,
+  percentOf,
+  TARGET_LINES,
+  targetFor,
+  type TargetRow,
+} from "@/lib/dashboard/target";
+import {
   incomeByMonth,
   monthlyIncome,
   portfolio,
@@ -12,6 +20,7 @@ import {
   type LeaseForIncome,
 } from "@/lib/dashboard/portfolio";
 import {
+  addDays,
   END_REMINDER_DAYS,
   leaseReminders,
   reminderLabel,
@@ -26,7 +35,11 @@ import {
 import type { IconName } from "@/lib/nav/menu";
 import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
-import { daysOpen } from "@/lib/tickets/flags";
+import {
+  daysOpen,
+  RECURRING_WINDOW_DAYS,
+  recurringFaults,
+} from "@/lib/tickets/flags";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { isNeglected } from "@/lib/tickets/stage";
 import { isoToIsraelLocal } from "@/lib/tickets/israel-time";
@@ -56,8 +69,7 @@ type TicketRow = {
   created_at: string;
   property_id: string;
   ticket_events: { at: string }[];
-  properties:
-    PropertyRef | PropertyRef[] | null;
+  properties: PropertyRef | PropertyRef[] | null;
 };
 type LeaseRow = LeaseForIncome & {
   id: string;
@@ -65,7 +77,17 @@ type LeaseRow = LeaseForIncome & {
   renewal_status: RenewalStatus | null;
   properties: PropertyRef | PropertyRef[] | null;
 };
-type PropertyRow = PropertyRef & { status: string };
+type PropertyRow = PropertyRef & {
+  status: string;
+  management_fee: number | string | null;
+};
+type RecentRow = {
+  id: string;
+  category: string;
+  created_at: string;
+  property_id: string;
+  properties: PropertyRef | PropertyRef[] | null;
+};
 type EventRow = {
   id: string;
   kind: string;
@@ -222,7 +244,7 @@ export default async function HomePage() {
         ),
       supabase
         .from("properties")
-        .select("id, address, city, unit, status")
+        .select("id, address, city, unit, status, management_fee")
         .order("address"),
     ]);
   const { data: eventRows } = await supabase
@@ -234,6 +256,33 @@ export default async function HomePage() {
     .limit(ACTIVITY_MAX);
 
   const today = todayInIsrael();
+  // Tal's screen adds the month's target; the faults of the last half year show which ones keep coming back.
+  const [{ data: recentRows }, { data: targetRows }, { data: closedRows }] =
+    await Promise.all([
+      supabase
+        .from("tickets")
+        .select(
+          "id, category, created_at, property_id, properties(id, address, city, unit)",
+        )
+        .gte("created_at", addDays(today, -2 * RECURRING_WINDOW_DAYS)),
+      user.role === "tal"
+        ? supabase
+            .from("monthly_targets")
+            .select("month, rent, management, commission")
+        : { data: null },
+      user.role === "tal"
+        ? supabase
+            .from("tickets")
+            .select("closed_at, commission")
+            .eq("status", "closed")
+            .not("commission", "is", null)
+            .gte("closed_at", addDays(monthStart(today), -1))
+        : { data: null },
+    ]);
+  const recurring = recurringFaults(
+    (recentRows ?? []) as RecentRow[],
+    new Date(),
+  );
   const now = new Date().toISOString();
   const open = (ticketRows ?? []) as TicketRow[];
   const leases = ((leaseRows ?? []) as LeaseRow[]).map((l) => ({
@@ -254,6 +303,14 @@ export default async function HomePage() {
   const rentedOnly = Math.max(0, stats.occupied - stats.ending);
   const months = incomeByMonth(leases, today);
   const peak = Math.max(1, ...months.map((m) => m.total));
+
+  const target = targetFor((targetRows ?? []) as TargetRow[], today);
+  const actuals = monthActuals({
+    rent: income,
+    properties,
+    closed: closedRows ?? [],
+    today,
+  });
 
   // Faults
   const fresh = open.filter((t) => t.status === "new");
@@ -504,6 +561,122 @@ export default async function HomePage() {
     );
   };
 
+  // Li's screen opens with it. Tal's opens with the target and the work, and it comes after them.
+  const hero = (
+    <section
+      id="home-chart"
+      className="hero reveal"
+      style={order(0)}
+      aria-labelledby="home-chart-title"
+    >
+      <div className="hero-head">
+        <h2 id="home-chart-title" className="hero-title">
+          הכנסה צפויה לפי חודש
+        </h2>
+        <div className="hero-legend" aria-hidden="true">
+          <span>
+            <i className="legend-dot legend-dot-current" /> החודש
+          </span>
+          <span>
+            <i className="legend-dot" /> חודשים קודמים
+          </span>
+          <span className="muted">שכר דירה מכל החוזים</span>
+        </div>
+      </div>
+      <div className="hero-body">
+        <nav className="hero-kpis dash-kpis" aria-label="מספרים על התיק">
+          <Link className="kpi kpi-hero" href={incomeKpi.href}>
+            <span className="kpi-label">{incomeKpi.label}</span>
+            <span className="kpi-value">{incomeKpi.value}</span>
+            <span className="kpi-sub">{incomeKpi.detail}</span>
+          </Link>
+          <div className="hero-stats">
+            {statKpis.map((k) => (
+              <Link
+                key={k.label}
+                className={`kpi kpi-stat${k.alert ? " kpi-alert" : ""}`}
+                href={k.href}
+              >
+                <span className="kpi-label">{k.label}</span>
+                <span className="kpi-value">{k.value}</span>
+                <span className="kpi-sub">{k.detail}</span>
+                <Icon name="chevron" className="kpi-go" />
+              </Link>
+            ))}
+          </div>
+        </nav>
+        <ol
+          className="income-chart dot-chart"
+          aria-label="הכנסה צפויה לפי חודש"
+        >
+          {months.map((m) => {
+            const n =
+              m.total > 0
+                ? Math.max(1, Math.round((m.total / peak) * DOT_ROWS))
+                : 0;
+            return (
+              <li
+                key={m.month}
+                className={m.current ? "is-current" : undefined}
+              >
+                {m.current ? (
+                  <span className="dot-tag ltr" aria-hidden="true">
+                    {formatShekels(m.total)}
+                  </span>
+                ) : null}
+                <span className="dot-col" aria-hidden="true">
+                  {Array.from({ length: DOT_ROWS }, (_, i) => (
+                    <span key={i} className={i < n ? "is-on" : undefined} />
+                  ))}
+                </span>
+                <span className="income-month">{shortMonth(m.month)}</span>
+                <span className="visually-hidden">
+                  {formatShekels(m.total)}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {firstUrgent && user.role === "li" ? (
+        <div className="hero-strip">
+          <span className="hero-strip-icon" aria-hidden="true">
+            <Icon name="alert" />
+          </span>
+          <p>
+            {firstUrgent.kind === "renewal" ? (
+              <>
+                <b>{apartment(one(firstUrgent.lease.properties))}</b>: החוזה
+                מסתיים בעוד {firstUrgent.daysLeft} ימים, {firstUrgent.reason}.
+              </>
+            ) : firstUrgent.kind === "stale" ? (
+              <>
+                <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה חדשה
+                בלי טיפול כבר {firstUrgent.hours} שעות.
+              </>
+            ) : firstUrgent.kind === "neglected" ? (
+              <>
+                <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה שלא
+                טופלה שבוע.
+              </>
+            ) : (
+              <>
+                <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה מחכה
+                לאישור בעל הדירה.
+              </>
+            )}
+            {urgent.length > 1 ? (
+              <span className="muted">{` ועוד ${urgent.length - 1} ברשימה.`}</span>
+            ) : null}
+          </p>
+          <Link className="btn btn-primary btn-sm" href="#home-urgent">
+            לרשימה
+          </Link>
+        </div>
+      ) : null}
+    </section>
+  );
+
   return (
     <AppShell current="/" user={user}>
       <header className="page-header dash-header">
@@ -528,119 +701,72 @@ export default async function HomePage() {
       </header>
 
       <div className="dash">
-        <section
-          id="home-chart"
-          className="hero reveal"
-          style={order(0)}
-          aria-labelledby="home-chart-title"
-        >
-          <div className="hero-head">
-            <h2 id="home-chart-title" className="hero-title">
-              הכנסה צפויה לפי חודש
-            </h2>
-            <div className="hero-legend" aria-hidden="true">
-              <span>
-                <i className="legend-dot legend-dot-current" /> החודש
-              </span>
-              <span>
-                <i className="legend-dot" /> חודשים קודמים
-              </span>
-              <span className="muted">שכר דירה מכל החוזים</span>
-            </div>
-          </div>
-          <div className="hero-body">
-            <nav className="hero-kpis dash-kpis" aria-label="מספרים על התיק">
-              <Link className="kpi kpi-hero" href={incomeKpi.href}>
-                <span className="kpi-label">{incomeKpi.label}</span>
-                <span className="kpi-value">{incomeKpi.value}</span>
-                <span className="kpi-sub">{incomeKpi.detail}</span>
-              </Link>
-              <div className="hero-stats">
-                {statKpis.map((k) => (
-                  <Link
-                    key={k.label}
-                    className={`kpi kpi-stat${k.alert ? " kpi-alert" : ""}`}
-                    href={k.href}
-                  >
-                    <span className="kpi-label">{k.label}</span>
-                    <span className="kpi-value">{k.value}</span>
-                    <span className="kpi-sub">{k.detail}</span>
-                    <Icon name="chevron" className="kpi-go" />
-                  </Link>
-                ))}
-              </div>
-            </nav>
-            <ol
-              className="income-chart dot-chart"
-              aria-label="הכנסה צפויה לפי חודש"
-            >
-              {months.map((m) => {
-                const n =
-                  m.total > 0
-                    ? Math.max(1, Math.round((m.total / peak) * DOT_ROWS))
-                    : 0;
+        {user.role === "tal" ? (
+          <Panel
+            id="home-target"
+            title="יעד מול ביצוע החודש"
+            index={0}
+            className="dash-target"
+          >
+            <ul className="target-list">
+              {TARGET_LINES.map((l) => {
+                const goal = target ? toMoney(target.row[l.key]) : null;
+                const percent = percentOf(actuals[l.key], goal);
                 return (
-                  <li
-                    key={m.month}
-                    className={m.current ? "is-current" : undefined}
-                  >
-                    {m.current ? (
-                      <span className="dot-tag ltr" aria-hidden="true">
-                        {formatShekels(m.total)}
-                      </span>
-                    ) : null}
-                    <span className="dot-col" aria-hidden="true">
-                      {Array.from({ length: DOT_ROWS }, (_, i) => (
-                        <span key={i} className={i < n ? "is-on" : undefined} />
-                      ))}
+                  <li key={l.key}>
+                    <span className="kpi-label">{l.label}</span>
+                    <b className="target-value ltr">
+                      {formatShekels(actuals[l.key])}
+                    </b>
+                    <span className="target-track" aria-hidden="true">
+                      <span
+                        style={{
+                          inlineSize: `${Math.min(100, percent ?? 0)}%`,
+                        }}
+                      />
                     </span>
-                    <span className="income-month">{shortMonth(m.month)}</span>
-                    <span className="visually-hidden">
-                      {formatShekels(m.total)}
+                    <span className="muted">
+                      {goal === null ? (
+                        "עוד לא נקבע יעד"
+                      ) : (
+                        <>
+                          {percent === null ? null : (
+                            <>
+                              <b className="ltr">{percent}%</b>{" "}
+                            </>
+                          )}
+                          מתוך יעד של{" "}
+                          <span className="ltr">{formatShekels(goal)}</span>
+                        </>
+                      )}
+                    </span>
+                    <span
+                      className={`muted${l.key === "management" && actuals.feesMissing > 0 ? "" : " target-hint"}`}
+                    >
+                      {l.key === "management" && actuals.feesMissing > 0
+                        ? actuals.feesMissing === 1
+                          ? "בדירה מושכרת אחת עוד לא הוזנו דמי ניהול"
+                          : `ב-${actuals.feesMissing} דירות מושכרות עוד לא הוזנו דמי ניהול`
+                        : l.hint}
                     </span>
                   </li>
                 );
               })}
-            </ol>
-          </div>
-          {firstUrgent ? (
-            <div className="hero-strip">
-              <span className="hero-strip-icon" aria-hidden="true">
-                <Icon name="alert" />
-              </span>
-              <p>
-                {firstUrgent.kind === "renewal" ? (
-                  <>
-                    <b>{apartment(one(firstUrgent.lease.properties))}</b>: החוזה
-                    מסתיים בעוד {firstUrgent.daysLeft} ימים,{" "}
-                    {firstUrgent.reason}.
-                  </>
-                ) : firstUrgent.kind === "stale" ? (
-                  <>
-                    <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה
-                    חדשה בלי טיפול כבר {firstUrgent.hours} שעות.
-                  </>
-                ) : firstUrgent.kind === "neglected" ? (
-                  <>
-                    <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה
-                    שלא טופלה שבוע.
-                  </>
-                ) : (
-                  <>
-                    <b>{apartment(one(firstUrgent.fault.properties))}</b>: תקלה
-                    מחכה לאישור בעל הדירה.
-                  </>
-                )}
-                {urgent.length > 1 ? (
-                  <span className="muted">{` ועוד ${urgent.length - 1} ברשימה.`}</span>
-                ) : null}
-              </p>
-              <Link className="btn btn-primary btn-sm" href="#home-urgent">
-                לרשימה
+            </ul>
+            <div className="target-foot">
+              {target?.carried ? (
+                <span className="muted">
+                  היעד מחודש {shortMonth(target.row.month.slice(0, 7))}
+                </span>
+              ) : null}
+              <Link className="btn btn-primary btn-sm" href="/target">
+                {target ? "עדכון היעד" : "קביעת יעד"}
               </Link>
             </div>
-          ) : null}
-        </section>
+          </Panel>
+        ) : null}
+
+        {user.role === "li" ? hero : null}
 
         <div
           className={`dash-row dash-row-work${todos.length === 0 ? " is-single" : ""}`}
@@ -709,6 +835,8 @@ export default async function HomePage() {
             )}
           </Panel>
         </div>
+
+        {user.role === "tal" ? hero : null}
 
         <div className="dash-row dash-row-3">
           <Panel
@@ -861,37 +989,74 @@ export default async function HomePage() {
           </Panel>
         </div>
 
-        <Panel id="home-activity" title="פעילות אחרונה" index={6}>
-          {events.length === 0 ? (
-            <Empty>עוד אין פעילות</Empty>
-          ) : (
-            <ol className="timeline">
-              {events.map((e) => {
-                const t = one(e.tickets);
-                return (
-                  <li key={e.id}>
-                    <span className="timeline-dot" aria-hidden="true" />
+        <div className="dash-row dash-row-2">
+          <Panel
+            id="home-recurring"
+            title="תקלות חוזרות"
+            index={6}
+            count={recurring.length}
+          >
+            {recurring.length === 0 ? (
+              <Empty>
+                אין תקלות שחזרו שלוש פעמים ב-{RECURRING_WINDOW_DAYS} יום
+              </Empty>
+            ) : (
+              <ul className="dash-list">
+                {recurring.map(({ last, count }) => (
+                  <li key={last.id}>
                     <div className="dash-item-main">
-                      <span>
-                        {e.text ?? e.kind}
-                        {t ? (
-                          <>
-                            {" · "}
-                            <Link href={`/tickets/${t.id}`}>{t.category}</Link>
-                          </>
-                        ) : null}
-                      </span>
-                      <span className="muted">
-                        {t ? `${apartment(one(t.properties))} · ` : ""}
-                        <span className="ltr">{when(e.at)}</span>
-                      </span>
+                      <b>{apartment(one(last.properties))}</b>
+                      <span className="muted">{last.category}</span>
                     </div>
+                    <span className="status status-attention">
+                      {count} פעמים ב-{RECURRING_WINDOW_DAYS} יום
+                    </span>
+                    <Link
+                      className="btn btn-primary btn-sm"
+                      href={`/tickets/${last.id}`}
+                    >
+                      לתקלה האחרונה
+                    </Link>
                   </li>
-                );
-              })}
-            </ol>
-          )}
-        </Panel>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel id="home-activity" title="פעילות אחרונה" index={7}>
+            {events.length === 0 ? (
+              <Empty>עוד אין פעילות</Empty>
+            ) : (
+              <ol className="timeline">
+                {events.map((e) => {
+                  const t = one(e.tickets);
+                  return (
+                    <li key={e.id}>
+                      <span className="timeline-dot" aria-hidden="true" />
+                      <div className="dash-item-main">
+                        <span>
+                          {e.text ?? e.kind}
+                          {t ? (
+                            <>
+                              {" · "}
+                              <Link href={`/tickets/${t.id}`}>
+                                {t.category}
+                              </Link>
+                            </>
+                          ) : null}
+                        </span>
+                        <span className="muted">
+                          {t ? `${apartment(one(t.properties))} · ` : ""}
+                          <span className="ltr">{when(e.at)}</span>
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Panel>
+        </div>
       </div>
     </AppShell>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysOpen, isRecurring, needsOwnerApproval, profit, usualCommission } from "./flags";
+import { daysOpen, isRecurring, needsOwnerApproval, profit, recurringFaults, usualCommission } from "./flags";
 
 const DAY = 86_400_000;
 const NOW = "2026-12-20T10:00:00.000Z";
@@ -65,6 +65,25 @@ describe("daysOpen", () => {
   it("uses the Israeli date, not UTC: 23:30 Israel time to 00:30 the next day is 1 day", () => {
     // 2026-12-19 23:30 in Israel (UTC+2) = 21:30Z; 2026-12-20 00:30 in Israel = 22:30Z on the 19th.
     expect(daysOpen("2026-12-19T21:30:00.000Z", "2026-12-19T22:30:00.000Z")).toBe(1);
+  });
+});
+
+describe("recurringFaults", () => {
+  const now = new Date("2026-12-21T10:00:00Z");
+  const t = (id: string, daysAgo: number, property_id = "p1", category = "מזגן") => ({
+    id, property_id, category, created_at: new Date(now.getTime() - daysAgo * 86_400_000).toISOString(),
+  });
+  it("lists an apartment and category with 3 faults in 90 days, by its last one", () => {
+    expect(recurringFaults([t("a", 80), t("b", 1), t("c", 40)], now)).toEqual([{ last: t("b", 1), count: 3 }]);
+  });
+  it("does not mix apartments or categories, or count faults outside the 90 days", () => {
+    expect(recurringFaults([t("a", 1), t("b", 2), t("c", 3, "p2"), t("d", 4, "p1", "חשמל"), t("e", 92)], now)).toEqual([]);
+  });
+  it("drops what stopped recurring over 90 days ago, and puts the most frequent first", () => {
+    const old = [t("a", 91), t("b", 95), t("c", 99)];
+    const three = [t("d", 1, "p2"), t("e", 2, "p2"), t("f", 3, "p2")];
+    const four = [t("g", 5, "p3"), t("h", 6, "p3"), t("i", 7, "p3"), t("j", 8, "p3")];
+    expect(recurringFaults([...old, ...three, ...four], now).map((r) => [r.last.id, r.count])).toEqual([["g", 4], ["d", 3]]);
   });
 });
 

@@ -91,6 +91,17 @@ export const EXPORT_TABLES: ExportTable[] = [
     name: "ticket_events",
     columns: [ID, ["ticket_id", "מזהה תקלה"], ["kind", "סוג"], ["text", "טקסט"], ["at", "זמן"], ["by_user", "מזהה משתמש"]],
   },
+  {
+    name: "monthly_targets",
+    columns: [
+      ["month", "חודש"],
+      ["rent", "יעד שכר דירה"],
+      ["management", "יעד דמי ניהול"],
+      ["commission", "יעד עמלות"],
+      ["updated_at", "עודכן"],
+      ["updated_by", "עודכן על ידי"],
+    ],
+  },
   { name: "tenant_submissions", columns: [ID, ["token", "קוד קישור לדייר"], ["at", "זמן"]] },
   {
     name: "contract_drafts",

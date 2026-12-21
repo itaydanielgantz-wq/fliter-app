@@ -3,6 +3,9 @@
 -- All dates are relative to current_date so the seed stays valid on any day.
 -- Names and phone numbers are invented.
 
+-- current_date is the day in Israel, like the app's "today". In UTC the seed was a day behind between midnight and 02:00.
+set time zone 'Asia/Jerusalem';
+
 -- ---------------------------------------------------------------------------
 -- Auth users: Tal and Li (app users) and a stranger (signed in, NOT an app user).
 -- Passwords are for tests only; the app itself signs in with an email code.

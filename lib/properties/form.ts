@@ -1,4 +1,5 @@
 // The apartment form ("עריכת דירה" / "דירה חדשה"): what was typed → the fields save_apartment takes, or what is wrong.
+import { readMoney } from "@/lib/forms/money";
 import { toWaNumber } from "@/lib/whatsapp/link";
 
 export const DEFAULT_APPROVAL_LIMIT = 500;
@@ -6,7 +7,6 @@ export const DEFAULT_APPROVAL_LIMIT = 500;
 export const NEW_OWNER = "new";
 
 const MAX_TEXT = 120;
-const MAX_MONEY = 10_000_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const APARTMENT_FORM_FIELDS = [
@@ -33,15 +33,6 @@ export type ApartmentFields = {
 
 export type ApartmentFormResult = { ok: true; fields: ApartmentFields } | { ok: false; message: string };
 
-/** "5,500 ₪" → 5500. Empty → null. Not an amount → undefined. */
-function money(text: string): number | null | undefined {
-  const clean = text.replace(/[,\s₪]/g, "");
-  if (clean === "") return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return undefined;
-  const n = Number(clean);
-  return n <= MAX_MONEY ? n : undefined;
-}
-
 /** "2026-02-30" is the right shape and still not a day. */
 function isDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
@@ -66,11 +57,11 @@ export function readApartmentForm(values: ApartmentFormValues): ApartmentFormRes
   }
   if (!newOwner && v.ownerId && !UUID_RE.test(v.ownerId)) return no("בחרו בעל דירה מהרשימה.");
 
-  const approvalLimit = money(v.approvalLimit);
+  const approvalLimit = readMoney(v.approvalLimit);
   if (approvalLimit === undefined) return no("כתבו את סף האישור במספרים, למשל 500.");
-  const managementFee = money(v.managementFee);
+  const managementFee = readMoney(v.managementFee);
   if (managementFee === undefined) return no("כתבו את דמי הניהול במספרים, למשל 350.");
-  const rent = money(v.rent);
+  const rent = readMoney(v.rent);
   if (rent === undefined) return no("כתבו את שכר הדירה במספרים, למשל 5500.");
 
   if ([v.bedekStart, v.bedekEnd].some((d) => d && !isDate(d))) return no("התאריך של תקופת הבדק לא תקין.");
