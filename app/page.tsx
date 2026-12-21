@@ -24,6 +24,7 @@ import {
   type RenewalStatus,
 } from "@/lib/leases/renewal";
 import type { IconName } from "@/lib/nav/menu";
+import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
 import { daysOpen, needsOwnerApproval } from "@/lib/tickets/flags";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
@@ -446,11 +447,7 @@ export default async function HomePage() {
             {p?.city} · החוזה מסתיים בעוד {u.daysLeft} ימים
           </span>
           <div className="queue-actions">
-            <span
-              className={`status ${u.daysLeft <= 60 ? "status-todo-new" : "status-reminder"}`}
-            >
-              {u.reason}
-            </span>
+            <span className="status status-attention">{u.reason}</span>
             {p ? (
               <Link
                 className="btn btn-primary btn-sm"
@@ -561,9 +558,9 @@ export default async function HomePage() {
                     href={k.href}
                   >
                     <span className="kpi-label">{k.label}</span>
-                    <span className="kpi-leader" aria-hidden="true" />
                     <span className="kpi-value">{k.value}</span>
                     <span className="kpi-sub">{k.detail}</span>
+                    <Icon name="chevron" className="kpi-go" />
                   </Link>
                 ))}
               </div>
@@ -665,7 +662,7 @@ export default async function HomePage() {
                     <DaysOpen days={daysOpen(t.created_at, now)} />
                     <span className={`status status-todo-${tone}`}>{why}</span>
                     <Link
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-primary btn-sm"
                       href={`/tickets/${t.id}`}
                     >
                       לתקלה
@@ -790,6 +787,9 @@ export default async function HomePage() {
                       <b>{apartment(p)}</b>
                       <span className="muted">{p.city}</span>
                     </div>
+                    <span className="status status-vacant">
+                      {PROPERTY_STATUS_LABELS.vacant}
+                    </span>
                     <span className="muted">
                       {lastRent ? (
                         <>
@@ -801,7 +801,7 @@ export default async function HomePage() {
                       )}
                     </span>
                     <Link
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-primary btn-sm"
                       href={`/properties/${p.id}`}
                     >
                       לכרטיס הדירה

@@ -189,7 +189,7 @@ export default async function TicketsPage({
                             {recurring || t.status !== "closed" ? (
                               <span className="status-row">
                                 {t.status !== "closed" ? <span className="muted">פתוחה {daysOpen(t.created_at, now)} ימים</span> : null}
-                                {recurring && <span className="status status-reminder">תקלה חוזרת</span>}
+                                {recurring && <span className="status status-attention">תקלה חוזרת</span>}
                               </span>
                             ) : null}
                           </Link>
@@ -235,7 +235,7 @@ export default async function TicketsPage({
                           ) : (
                             t.status
                           )}
-                          {recurring && <span className="status status-reminder">תקלה חוזרת</span>}
+                          {recurring && <span className="status status-attention">תקלה חוזרת</span>}
                         </span>
                         {t.status !== "closed" && (
                           <span className="muted" style={{ display: "block" }}>
@@ -252,7 +252,7 @@ export default async function TicketsPage({
                         <span className="ltr">{formatIsraelDate(t.created_at)}</span>
                       </td>
                       <td data-label="פעולות">
-                        <Link className="btn btn-secondary" href={`/tickets/${t.id}`}>
+                        <Link className="btn btn-primary" href={`/tickets/${t.id}`}>
                           פתח תקלה
                         </Link>
                       </td>

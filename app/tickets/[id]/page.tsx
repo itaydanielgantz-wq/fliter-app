@@ -177,7 +177,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <p className="status-row" style={{ margin: 0 }}>
             <StatusLabel status={status} />
             {!closed && <span className="muted">פתוחה {daysOpen(ticket.created_at, now)} ימים</span>}
-            {recurring && <span className="status status-reminder">תקלה חוזרת</span>}
+            {recurring && <span className="status status-attention">תקלה חוזרת</span>}
             {ticket.urgency && <span className={`status status-urgency-${ticket.urgency}`}>{URGENCY_LABELS[ticket.urgency]}</span>}
           </p>
         </div>

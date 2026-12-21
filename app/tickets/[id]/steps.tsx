@@ -72,7 +72,7 @@ export function ResolveStep({ ticketId }: { ticketId: string }) {
         <textarea id={`${uid}-note`} name="note" className="textarea" rows={2} required data-required-message="כתבו בקצרה מה סוכם בשיחה." maxLength={1000} />
       </div>
       <div className="btn-row">
-        <button type="submit" className="btn btn-secondary" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
           פתרתי בשיחה
         </button>
       </div>
@@ -216,7 +216,7 @@ export function CostStep({
           </p>
         </div>
         <div className="btn-row">
-          <button type="submit" className="btn btn-secondary" disabled={pending}>
+          <button type="submit" className="btn btn-primary" disabled={pending}>
             שמירת העלות
           </button>
         </div>
@@ -257,7 +257,7 @@ export function CostStep({
                 </div>
               </div>
               <div className="btn-row">
-                <button type="submit" className="btn btn-secondary" disabled={approving}>
+                <button type="submit" className="btn btn-primary" disabled={approving}>
                   בעל הדירה אישר
                 </button>
               </div>
@@ -311,7 +311,7 @@ export function ArrivalStep({
           <p className="field-hint">לפי שעון ישראל.</p>
         </div>
         <div className="btn-row">
-          <button type="submit" className="btn btn-secondary" disabled={pending}>
+          <button type="submit" className="btn btn-primary" disabled={pending}>
             שמירת המועד
           </button>
         </div>

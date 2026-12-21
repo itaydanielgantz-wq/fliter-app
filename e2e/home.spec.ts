@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { daysBetween, todayInIsrael } from "../lib/leases/reminders";
 import { SEED_LEASES, SEED_PROPERTIES, SEED_TICKETS, SEED_USERS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
@@ -134,6 +134,50 @@ test("the open-faults card opens the list of faults, with the seed leak in it", 
   await page.getByRole("navigation", { name: "מספרים על התיק" }).getByRole("link").filter({ hasText: "תקלות פתוחות" }).click();
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(page.locator(`a[href="/tickets/${SEED_TICKETS.newLeak.id}"]`).first()).toBeVisible();
+});
+
+test("the three number buttons stay put on hover and press", async ({ page, isMobile }) => {
+  test.skip(isMobile, "hover is a desktop thing");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const buttons = page.getByRole("navigation", { name: "מספרים על התיק" }).locator(".kpi-stat");
+  await expect(buttons).toHaveCount(3);
+  // Every button and the words inside it, before, on hover, and while pressed.
+  const boxes = () =>
+    buttons.evaluateAll((els) =>
+      els.flatMap((el) => [el, ...el.children].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })),
+    );
+  const before = await boxes();
+  for (let i = 0; i < 3; i++) {
+    await buttons.nth(i).hover();
+    await page.waitForTimeout(250); // past the 0.15s transition
+    expect(await boxes()).toEqual(before);
+    await page.mouse.down();
+    await page.waitForTimeout(250);
+    expect(await boxes()).toEqual(before);
+    await page.mouse.move(2, 2); // release elsewhere, so nothing opens
+    await page.mouse.up();
+  }
+});
+
+test("every status is the same gray glass pill, a red light marks what needs attention, and every action is lime", async ({ page }) => {
+  await page.goto("/");
+  const css = (l: Locator, pseudo?: string) =>
+    l.evaluateAll((els, ps) => els.map((e) => { const c = getComputedStyle(e, ps); return [c.backgroundColor, c.color].join(" "); }), pseudo);
+  const pills = page.locator("main .status");
+  await expect(pills.first()).toBeVisible();
+  expect(new Set(await css(pills)).size).toBe(1);
+
+  const red = "rgb(240, 40, 45)";
+  const vacant = page.locator("#home-vacant .status-vacant");
+  expect(await vacant.count()).toBeGreaterThan(0);
+  for (const pill of [vacant, page.locator("#home-urgent .status")])
+    for (const light of await css(pill, "::before")) expect(light).toContain(red);
+  for (const light of await css(page.locator("main .status-reminder"), "::before")) expect(light).not.toContain(red);
+
+  const actions = await css(page.locator("main .dash-list .btn, main .queue-item .btn"));
+  expect(actions.length).toBeGreaterThan(2);
+  expect(new Set(actions)).toEqual(new Set(["rgb(200, 243, 110) rgb(29, 51, 0)"]));
 });
 
 test("the cards rise in, and show at once when the user asks for reduced motion", async ({ browser }, testInfo) => {
