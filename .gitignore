@@ -39,3 +39,6 @@ yarn-error.log*
 
 # transfer archive from the cloud build
 .sync/
+
+# client data (real names and phones): never committed
+/data/private/
