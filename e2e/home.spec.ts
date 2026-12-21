@@ -23,41 +23,40 @@ test.beforeEach(async ({ page }) => {
   await signInAs(page, "li");
 });
 
-test("the morning screen shows the portfolio, the bialik lease ending and today's faults", async ({ page, isMobile }) => {
+test("the dashboard shows the portfolio, the bialik lease ending and today's faults", async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   await withLock(BIALIK_LEASE_LOCK, async () => {
     const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
     const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "היום", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "לוח בקרה", level: 1 })).toBeVisible();
     await expect(page.getByText(greetingFor(SEED_USERS.li.name))).toBeVisible();
     await expect(page.getByRole("img", { name: "פליטר, שיווק וניהול נכסים" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "פתיחת תקלה" })).toHaveAttribute("href", "/tickets/new");
 
-    // The hero: this month's expected rent from the active leases (dizengoff 7,200 + bialik 5,800 in the seed, at least).
-    const hero = section(page, "הכנסה חודשית מהתיק");
-    await expect(hero).toBeVisible();
-    const income = Number((await hero.locator(".dash-hero-value").innerText()).replace(/[^\d.]/g, ""));
-    expect(income).toBeGreaterThanOrEqual(13000);
-    await expect(hero.getByRole("link", { name: "פתיחת תקלה" })).toHaveAttribute("href", "/tickets/new");
-    await expect(hero.getByRole("link", { name: "חוזה חדש" })).toHaveAttribute("href", "/contracts/new");
-
-    // The portfolio tiles: counts that include the seed rows (other specs add rows in parallel, so "at least").
-    const tiles = page.getByRole("navigation", { name: "מספרים על התיק" });
-    const tile = (label: string) => tiles.getByRole("link").filter({ hasText: label });
-    const tileCount = async (label: string) => {
-      await expect(tile(label)).toHaveCount(1);
-      return Number(await tile(label).locator(".kpi-value").innerText());
+    // The KPI cards: counts that include the seed rows (other specs add rows in parallel, so "at least").
+    const kpis = page.getByRole("navigation", { name: "מספרים על התיק" });
+    const kpi = (label: string) => kpis.getByRole("link").filter({ hasText: label });
+    const kpiNumber = async (label: string) => {
+      await expect(kpi(label)).toHaveCount(1);
+      return Number((await kpi(label).locator(".kpi-value").innerText()).replace(/[^\d.]/g, ""));
     };
-    expect(await tileCount("מושכרות ומכניסות")).toBeGreaterThanOrEqual(2); // dizengoff, bialik
-    expect(await tileCount("לקראת סיום חוזה")).toBeGreaterThanOrEqual(1); // bialik (under the lock)
-    expect(await tileCount("בחיפוש שוכרים")).toBeGreaterThanOrEqual(1); // herzl
-    expect(await tileCount("תקלות פתוחות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
-    await expect(tile("מושכרות ומכניסות")).toHaveAttribute("href", "/properties?status=occupied");
-    await expect(tile("לקראת סיום חוזה")).toHaveAttribute("href", "#home-ending");
-    await expect(tile("בחיפוש שוכרים")).toHaveAttribute("href", "#home-vacant");
-    await expect(tile("תקלות פתוחות")).toHaveAttribute("href", "/tickets");
-    await expect(tile("תקלות פתוחות")).toHaveClass(/kpi-alert/); // the seed leak is new
+    expect(await kpiNumber("תפוסה")).toBeGreaterThan(0); // dizengoff and bialik are rented
+    await expect(kpi("תפוסה")).toContainText("דירות מושכרות");
+    // This month's expected rent from the active leases (dizengoff 7,200 + bialik 5,800 in the seed, at least).
+    expect(await kpiNumber("שכר דירה צפוי החודש")).toBeGreaterThanOrEqual(13000);
+    expect(await kpiNumber("לקראת סיום חוזה")).toBeGreaterThanOrEqual(1); // bialik (under the lock)
+    expect(await kpiNumber("תקלות פתוחות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
+    await expect(kpi("תפוסה")).toHaveAttribute("href", "/properties?status=occupied");
+    await expect(kpi("לקראת סיום חוזה")).toHaveAttribute("href", "#home-ending");
+    await expect(kpi("תקלות פתוחות")).toHaveAttribute("href", "/tickets");
+    await expect(kpi("תקלות פתוחות")).toHaveClass(/kpi-alert/); // the seed leak is new
+
+    // The portfolio: a donut with the occupancy, and the counts in words.
+    const portfolio = section(page, "התיק שלך", false);
+    await expect(portfolio.getByRole("img", { name: /תפוסה/ })).toBeVisible();
+    await expect(portfolio.getByRole("listitem").filter({ hasText: "פנויות" })).toBeVisible();
 
     // Income by month: 12 bars, this month last.
     const chart = section(page, "הכנסה צפויה לפי חודש").getByRole("list");
@@ -94,16 +93,16 @@ test("the morning screen shows the portfolio, the bialik lease ending and today'
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
     if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
-    // Desktop: the hero and the portfolio side by side, the four tiles on one row. Mobile: stacked, no horizontal scroll at 375px.
-    const a = await hero.boundingBox();
-    const b = await section(page, "התיק שלך", false).boundingBox();
-    const tileBoxes = await Promise.all(["מושכרות ומכניסות", "תקלות פתוחות"].map((l) => tile(l).boundingBox()));
+    // Desktop: the chart and the donut side by side, the four KPI cards on one row. Mobile: stacked, no horizontal scroll at 375px.
+    const a = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
+    const b = await portfolio.boundingBox();
+    const kpiBoxes = await Promise.all(["תפוסה", "תקלות פתוחות"].map((l) => kpi(l).boundingBox()));
     if (isMobile) {
       expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     } else {
-      expect(Math.abs(b!.y - a!.y)).toBeLessThan(2);
-      expect(Math.abs(tileBoxes[0]!.y - tileBoxes[1]!.y)).toBeLessThan(2);
+      expect(Math.abs(b!.y - a!.y)).toBeLessThan(2); // chart and donut side by side
+      expect(Math.abs(kpiBoxes[0]!.y - kpiBoxes[1]!.y)).toBeLessThan(2); // the 4 KPI cards on one row
     }
 
     // Each row opens its page.
@@ -112,7 +111,7 @@ test("the morning screen shows the portfolio, the bialik lease ending and today'
   });
 });
 
-test("the open-faults tile opens the list of faults, with the seed leak in it", async ({ page }) => {
+test("the open-faults card opens the list of faults, with the seed leak in it", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "מספרים על התיק" }).getByRole("link").filter({ hasText: "תקלות פתוחות" }).click();
   await expect(page).toHaveURL(/\/tickets$/);
@@ -127,7 +126,7 @@ test("the cards rise in, and show at once when the user asks for reduced motion"
     try {
       await signInAs(page, "li");
       await page.goto("/");
-      const card = page.getByRole("region", { name: "הכנסה חודשית מהתיק" });
+      const card = page.getByRole("navigation", { name: "מספרים על התיק" }).getByRole("link").first();
       await expect(card).toBeVisible();
       const anim = await card.evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe(reducedMotion === "reduce" ? "none" : "fliter-reveal");

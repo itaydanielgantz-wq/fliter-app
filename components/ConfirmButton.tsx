@@ -1,0 +1,58 @@
+"use client";
+
+import { useId, useRef, type ReactNode } from "react";
+
+/**
+ * A button for a step that can't be undone (end a lease, delete an upload). It opens a dialog that says what
+ * will happen; nothing happens until "confirmLabel" is pressed. Escape or "ביטול" closes it.
+ */
+export function ConfirmButton({
+  children,
+  title,
+  text,
+  confirmLabel,
+  onConfirm,
+  disabled,
+  className = "btn btn-danger",
+  describedBy,
+}: {
+  children: ReactNode;
+  title: string;
+  text: ReactNode;
+  confirmLabel: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+  className?: string;
+  describedBy?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const uid = useId();
+  return (
+    <>
+      <button type="button" className={className} onClick={() => ref.current?.showModal()} disabled={disabled} aria-describedby={describedBy}>
+        {children}
+      </button>
+      <dialog ref={ref} className="confirm-dialog" aria-labelledby={`${uid}-title`} aria-describedby={`${uid}-text`}>
+        <h2 id={`${uid}-title`} className="card-title">
+          {title}
+        </h2>
+        <p id={`${uid}-text`}>{text}</p>
+        <div className="btn-row">
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => {
+              ref.current?.close();
+              onConfirm();
+            }}
+          >
+            {confirmLabel}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => ref.current?.close()}>
+            ביטול
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}

@@ -1,18 +1,22 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
 import { incomeByMonth, monthlyIncome, portfolio, shortMonth, type LeaseForIncome } from "@/lib/dashboard/portfolio";
 import { leaseReminders, reminderLabel, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
+import type { IconName } from "@/lib/nav/menu";
 import { createClient } from "@/lib/supabase/server";
 import { daysOpen, needsOwnerApproval } from "@/lib/tickets/flags";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { isoToIsraelLocal } from "@/lib/tickets/israel-time";
 
-export const metadata = { title: "בוקר · פליטר" };
+export const metadata = { title: "לוח בקרה · פליטר" };
 
 /** How many faults "לטפל היום" shows at most. */
 const TODO_MAX = 8;
+/** How many lines "פעילות אחרונה" shows. */
+const ACTIVITY_MAX = 6;
 
 type PropertyRef = { id: string; address: string; city: string; unit: string | null };
 type OwnerRef = { approval_limit: number | string };
@@ -34,6 +38,13 @@ type LeaseRow = LeaseForIncome & {
   properties: PropertyRef | PropertyRef[] | null;
 };
 type PropertyRow = PropertyRef & { status: string };
+type EventRow = {
+  id: string;
+  kind: string;
+  text: string | null;
+  at: string;
+  tickets: { id: string; category: string; properties: PropertyRef | PropertyRef[] | null } | { id: string; category: string; properties: PropertyRef | PropertyRef[] | null }[] | null;
+};
 
 function one<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
@@ -82,6 +93,13 @@ function thousands(n: number): string {
   return (n / 1000).toLocaleString("he-IL", { maximumFractionDigits: 1 });
 }
 
+/** An ISO time → "21/12/2026 14:05" in Israel time. */
+function when(iso: string): string {
+  const local = isoToIsraelLocal(iso); // YYYY-MM-DDTHH:mm
+  const [d, t] = local.split("T");
+  return `${d.split("-").reverse().join("/")} ${t}`;
+}
+
 function Empty({ children }: { children: ReactNode }) {
   return (
     <p className="muted" style={{ margin: 0 }}>
@@ -90,11 +108,20 @@ function Empty({ children }: { children: ReactNode }) {
   );
 }
 
-type Tile = { label: string; count: number; sub: string; href: string; tone: "rented" | "ending" | "vacant" | "faults"; alert?: boolean };
+type Kpi = {
+  label: string;
+  value: ReactNode;
+  detail: ReactNode;
+  href: string;
+  icon: IconName;
+  tone: "blue" | "green" | "amber" | "pink";
+  alert?: boolean;
+  extra?: ReactNode;
+};
 
 type Todo = { t: TicketRow; why: ReactNode; tone: "new" | "owner" | "today" | "open" };
 
-// The morning screen: Li's portfolio at a glance (income, how the apartments stand), then what needs her today.
+// The dashboard (לוח בקרה): Li's portfolio at a glance (occupancy, income, leases ending, faults), then what needs her today.
 export default async function HomePage() {
   const user = await requireAppUser();
 
@@ -111,6 +138,11 @@ export default async function HomePage() {
     supabase.from("leases").select("id, property_id, start_date, end_date, rent, option_notice_date, status, properties(id, address, city, unit)"),
     supabase.from("properties").select("id, address, city, unit, status").order("address"),
   ]);
+  const { data: eventRows } = await supabase
+    .from("ticket_events")
+    .select("id, kind, text, at, tickets(id, category, properties(id, address, city, unit))")
+    .order("at", { ascending: false })
+    .limit(ACTIVITY_MAX);
 
   const today = todayInIsrael();
   const now = new Date().toISOString();
@@ -122,6 +154,7 @@ export default async function HomePage() {
   const income = monthlyIncome(leases, today);
   const activeLeases = leases.filter((l) => l.status === "active").length;
   const stats = portfolio(properties, leases, open.map((t) => t.property_id), today);
+  const rentedOnly = Math.max(0, stats.occupied - stats.ending);
   const months = incomeByMonth(leases, today);
   const peak = Math.max(1, ...months.map((m) => m.total));
 
@@ -166,20 +199,72 @@ export default async function HomePage() {
       return { p, lastRent: last ? toMoney(last.rent) : null };
     });
 
-  const tiles: Tile[] = [
-    { label: "מושכרות ומכניסות", count: stats.occupied, sub: `${activeLeases} חוזים פעילים`, href: "/properties?status=occupied", tone: "rented" },
-    { label: "לקראת סיום חוזה", count: stats.ending, sub: "ב-120 יום", href: "#home-ending", tone: "ending" },
-    { label: "בחיפוש שוכרים", count: stats.vacant, sub: "דירות פנויות", href: "#home-vacant", tone: "vacant" },
+  const occupancy = stats.total ? Math.round((stats.occupied / stats.total) * 100) : 0;
+  const lastMonth = months.at(-2)?.total ?? 0;
+  const change = lastMonth ? Math.round(((income - lastMonth) / lastMonth) * 100) : null;
+  const events = (eventRows ?? []) as EventRow[];
+
+  const kpis: Kpi[] = [
+    {
+      label: "תפוסה",
+      value: `${occupancy}%`,
+      detail: `${stats.occupied} מתוך ${stats.total} דירות מושכרות`,
+      href: "/properties?status=occupied",
+      icon: "building",
+      tone: "blue",
+      extra: (
+        <span className="kpi-progress" aria-hidden="true">
+          <span style={{ inlineSize: `${occupancy}%` }} />
+        </span>
+      ),
+    },
+    {
+      label: "שכר דירה צפוי החודש",
+      value: <span className="ltr">{formatShekels(income)}</span>,
+      detail:
+        change === null || change === 0 ? (
+          `${activeLeases} חוזים פעילים`
+        ) : (
+          <span className={change > 0 ? "trend trend-up" : "trend trend-down"}>
+            {change > 0 ? "▲" : "▼"} <span className="ltr">{Math.abs(change)}%</span> לעומת החודש שעבר
+          </span>
+        ),
+      href: "#home-chart",
+      icon: "list",
+      tone: "green",
+    },
+    {
+      label: "לקראת סיום חוזה",
+      value: stats.ending,
+      detail: "ב-120 הימים הקרובים",
+      href: "#home-ending",
+      icon: "file-plus",
+      tone: "amber",
+    },
     {
       label: "תקלות פתוחות",
-      count: open.length,
-      sub: fresh.length === 1 ? "חדשה אחת" : `${fresh.length} חדשות`,
+      value: open.length,
+      detail: fresh.length === 1 ? "חדשה אחת" : `${fresh.length} חדשות`,
       href: "/tickets",
-      tone: "faults",
+      icon: "wrench",
+      tone: "pink",
       alert: fresh.length > 0,
     },
   ];
-  const rentedOnly = Math.max(0, stats.occupied - stats.ending);
+  const donut = [
+    { label: "מושכרות", count: rentedOnly, cls: "tone-rented" },
+    { label: "לקראת סיום חוזה", count: stats.ending, cls: "tone-ending" },
+    { label: "פנויות", count: stats.vacant, cls: "tone-vacant" },
+  ];
+  let acc = 0;
+  const stops = donut
+    .map((d) => {
+      const from = stats.total ? (acc / stats.total) * 100 : 0;
+      acc += d.count;
+      const to = stats.total ? (acc / stats.total) * 100 : 0;
+      return `var(--${d.cls}) ${from}% ${to}%`;
+    })
+    .join(", ");
 
   const todayLabel = new Intl.DateTimeFormat("he-IL", {
     timeZone: "Asia/Jerusalem",
@@ -187,79 +272,52 @@ export default async function HomePage() {
     day: "numeric",
     month: "long",
   }).format(new Date());
-  const monthName = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", month: "long" }).format(new Date());
 
   return (
     <AppShell current="/" user={user}>
       <header className="page-header">
         <div>
-          <h1>היום</h1>
+          <h1>לוח בקרה</h1>
           <p className="muted" style={{ margin: 0 }}>
             {todayLabel}
           </p>
         </div>
+        <div className="btn-row">
+          <Link className="btn btn-secondary" href="/contracts/new">
+            חוזה חדש
+          </Link>
+          <Link className="btn btn-primary" href="/tickets/new">
+            פתיחת תקלה
+          </Link>
+        </div>
       </header>
 
       <div className="dash">
-        <div className="dash-top">
-          <section className="dash-hero reveal" style={order(0)} aria-labelledby="home-hero-title">
-            <h2 id="home-hero-title" className="dash-hero-label">
-              הכנסה חודשית מהתיק
-            </h2>
-            <p className="dash-hero-value ltr">{formatShekels(income)}</p>
-            <p className="dash-hero-sub">שכר דירה צפוי ב{monthName}</p>
-            <div className="btn-row">
-              <Link className="btn btn-on-hero" href="/tickets/new">
-                פתיחת תקלה
-              </Link>
-              <Link className="btn btn-primary" href="/contracts/new">
-                חוזה חדש
-              </Link>
-            </div>
-          </section>
+        <nav className="kpi-row dash-kpis" aria-label="מספרים על התיק">
+          {kpis.map((k, i) => (
+            <Link key={k.label} className={`kpi reveal${k.alert ? " kpi-alert" : ""}`} style={order(i)} href={k.href}>
+              <span className={`kpi-icon kpi-icon-${k.tone}`} aria-hidden="true">
+                <Icon name={k.icon} />
+              </span>
+              <span className="kpi-label">{k.label}</span>
+              <span className="kpi-value">{k.value}</span>
+              {k.extra}
+              <span className="kpi-sub">{k.detail}</span>
+            </Link>
+          ))}
+        </nav>
 
-          <section className="card dash-portfolio reveal" style={order(1)} aria-labelledby="home-portfolio-title">
-            <div className="dash-panel-head">
-              <h2 id="home-portfolio-title" className="card-title">
-                {stats.total === 1 ? "התיק שלך: דירה אחת" : `התיק שלך: ${stats.total} דירות`}
-              </h2>
-              <Link href="/properties">לכל הדירות</Link>
-            </div>
-            {stats.total > 0 ? (
-              <div
-                className="portfolio-bar"
-                role="img"
-                aria-label={`${rentedOnly} מושכרות, ${stats.ending} לקראת סיום חוזה, ${stats.vacant} בחיפוש שוכרים`}
-              >
-                {rentedOnly > 0 && <span className="portfolio-seg tone-rented" style={{ flexGrow: rentedOnly }} />}
-                {stats.ending > 0 && <span className="portfolio-seg tone-ending" style={{ flexGrow: stats.ending }} />}
-                {stats.vacant > 0 && <span className="portfolio-seg tone-vacant" style={{ flexGrow: stats.vacant }} />}
-              </div>
-            ) : null}
-            <nav className="kpi-row" aria-label="מספרים על התיק">
-              {tiles.map((k) => (
-                <Link key={k.label} className={`kpi${k.alert ? " kpi-alert" : ""}`} href={k.href}>
-                  <span className="kpi-label">
-                    <span className={`kpi-dot tone-${k.tone}`} aria-hidden="true" />
-                    {k.label}
-                  </span>
-                  <span className="kpi-value">{k.count}</span>
-                  <span className="kpi-sub">{k.sub}</span>
-                </Link>
-              ))}
-            </nav>
-          </section>
-        </div>
-
-        <div className="dash-grid">
-          <Panel id="home-chart" title="הכנסה צפויה לפי חודש" index={2}>
+        <div className="dash-row dash-row-2-1">
+          <Panel id="home-chart" title="הכנסה צפויה לפי חודש" index={4}>
             <p className="muted" style={{ margin: 0 }}>
               שכר דירה מכל החוזים, באלפי ₪
             </p>
             <ol className="income-chart" aria-label="הכנסה צפויה ב-12 החודשים האחרונים">
               {months.map((m) => (
                 <li key={m.month} className={m.current ? "is-current" : undefined}>
-                  <span className="income-value ltr" aria-hidden="true">{thousands(m.total)}</span>
+                  <span className="income-value ltr" aria-hidden="true">
+                    {thousands(m.total)}
+                  </span>
                   <span className="income-bar" style={{ blockSize: `${Math.max(4, (m.total / peak) * 160)}px` }} />
                   <span className="income-month">{shortMonth(m.month)}</span>
                   <span className="visually-hidden">{formatShekels(m.total)}</span>
@@ -268,7 +326,27 @@ export default async function HomePage() {
             </ol>
           </Panel>
 
-          <Panel id="home-ending" title="לקראת סיום חוזה" index={3} more={{ href: "/properties?reminders=1", label: "לכל התזכורות" }}>
+          <Panel id="home-portfolio" title={stats.total === 1 ? "התיק שלך: דירה אחת" : `התיק שלך: ${stats.total} דירות`} index={5} more={{ href: "/properties", label: "לכל הדירות" }}>
+            <div className="donut" role="img" aria-label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות, ${stats.ending} לקראת סיום חוזה, ${stats.vacant} פנויות`} style={{ background: stats.total ? `conic-gradient(${stops})` : undefined }}>
+              <span className="donut-hole">
+                <b className="ltr">{occupancy}%</b>
+                <span>תפוסה</span>
+              </span>
+            </div>
+            <ul className="donut-legend">
+              {donut.map((d) => (
+                <li key={d.label}>
+                  <span className={`kpi-dot ${d.cls}`} aria-hidden="true" />
+                  {d.label}
+                  <b>{d.count}</b>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </div>
+
+        <div className="dash-row dash-row-3">
+          <Panel id="home-ending" title="לקראת סיום חוזה" index={6} more={{ href: "/properties?reminders=1", label: "לכל התזכורות" }}>
             {reminders.length === 0 ? (
               <Empty>אין חוזים שמסתיימים בקרוב</Empty>
             ) : (
@@ -305,7 +383,7 @@ export default async function HomePage() {
             )}
           </Panel>
 
-          <Panel id="home-vacant" title="בחיפוש שוכרים" index={4} more={{ href: "/properties?status=vacant", label: "לכל הדירות הפנויות" }}>
+          <Panel id="home-vacant" title="בחיפוש שוכרים" index={7} more={{ href: "/properties?status=vacant", label: "לכל הדירות הפנויות" }}>
             {vacant.length === 0 ? (
               <Empty>כל הדירות מושכרות</Empty>
             ) : (
@@ -334,7 +412,7 @@ export default async function HomePage() {
             )}
           </Panel>
 
-          <Panel id="home-todo" title="לטפל היום" index={5} more={{ href: "/tickets", label: "לכל התקלות" }}>
+          <Panel id="home-todo" title="לטפל היום" index={8} more={{ href: "/tickets", label: "לכל התקלות" }}>
             {todos.length === 0 ? (
               <Empty>אין תקלות פתוחות</Empty>
             ) : (
@@ -358,6 +436,38 @@ export default async function HomePage() {
             )}
           </Panel>
         </div>
+
+        <Panel id="home-activity" title="פעילות אחרונה" index={9}>
+          {events.length === 0 ? (
+            <Empty>עוד אין פעילות</Empty>
+          ) : (
+            <ol className="timeline">
+              {events.map((e) => {
+                const t = one(e.tickets);
+                return (
+                  <li key={e.id}>
+                    <span className="timeline-dot" aria-hidden="true" />
+                    <div className="dash-item-main">
+                      <span>
+                        {e.text ?? e.kind}
+                        {t ? (
+                          <>
+                            {" · "}
+                            <Link href={`/tickets/${t.id}`}>{t.category}</Link>
+                          </>
+                        ) : null}
+                      </span>
+                      <span className="muted">
+                        {t ? `${apartment(one(t.properties))} · ` : ""}
+                        <span className="ltr">{when(e.at)}</span>
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </Panel>
       </div>
     </AppShell>
   );

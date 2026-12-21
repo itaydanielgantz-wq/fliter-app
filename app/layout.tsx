@@ -1,16 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Assistant, Open_Sans } from "next/font/google";
+import { Heebo } from "next/font/google";
 import "./globals.css";
 
-// Fliter's own fonts (fliter.co.il): Assistant for text, Open Sans (Hebrew) for headings.
-const assistant = Assistant({
-  variable: "--font-assistant",
+// Heebo for everything (400/500/600/700), the Hebrew match for DoorLoop's geometric, friendly feel.
+const heebo = Heebo({
+  variable: "--font-heebo",
   subsets: ["hebrew", "latin"],
-  display: "swap",
-});
-const openSans = Open_Sans({
-  variable: "--font-open-sans",
-  subsets: ["hebrew", "latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -22,12 +18,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0E3B2C",
+  themeColor: "#162050",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="he" dir="rtl" className={`${assistant.variable} ${openSans.variable}`}>
+    <html lang="he" dir="rtl" className={heebo.variable}>
       <body>{children}</body>
     </html>
   );

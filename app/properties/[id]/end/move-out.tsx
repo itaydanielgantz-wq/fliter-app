@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { PropertyPhotoUpload } from "../photos";
 import { endLease, setGuaranteeReturned } from "./actions";
+import { ConfirmButton } from "@/components/ConfirmButton";
 
 type Guarantee = { id: string; label: string; notes: string | null; returned: boolean };
 
@@ -123,9 +124,16 @@ export function MoveOutChecklist({
         </p>
       )}
       <div className="btn-row" style={{ alignItems: "center" }}>
-        <button type="button" className="btn btn-danger" onClick={finish} disabled={!canFinish} aria-describedby={`${uid}-why`}>
+        <ConfirmButton
+          onConfirm={finish}
+          disabled={!canFinish}
+          describedBy={`${uid}-why`}
+          title="לסיים את החוזה?"
+          text="החוזה יסתיים, הדירה תסומן פנויה, והקישור לדייר יפסיק לעבוד. אי אפשר לבטל את זה."
+          confirmLabel="כן, לסיים את החוזה"
+        >
           {ending ? "מסיים…" : "סיים חוזה"}
-        </button>
+        </ConfirmButton>
         <span id={`${uid}-why`} className="muted">
           {!paymentsClosed
             ? "סמנו שהתשלומים נסגרו."

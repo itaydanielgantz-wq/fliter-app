@@ -311,6 +311,10 @@ test("a file that is not a lease shows the notice; ביטול deletes the file a
 
   const [draft] = await draftsOfRun();
   await page.getByRole("button", { name: "ביטול" }).click();
+  // Nothing is deleted until Li confirms in the dialog.
+  const dialog = page.getByRole("dialog", { name: "לבטל את החוזה הזה?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "כן, למחוק ולבטל" }).click();
   await expect(page).toHaveURL(/\/contracts\/queue$/);
   await expect(queueRow(page, name)).toHaveCount(0);
 

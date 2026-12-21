@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import Link from "next/link";
 import { ViewTransition, type ReactNode } from "react";
 import type { AppUser } from "@/lib/auth";
 import { signOut } from "@/lib/auth-actions";
@@ -6,6 +8,7 @@ import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, type MenuHref } from "@/lib/nav/m
 import { createClient } from "@/lib/supabase/server";
 import { Icon } from "./Icon";
 import { NavigatedFlag } from "./NavigatedFlag";
+import { MenuToggle } from "./MenuToggle";
 import { NavLink } from "./NavLink";
 import { BrandMark } from "./BrandMark";
 
@@ -55,10 +58,13 @@ export async function AppShell({
   children: ReactNode;
 }) {
   const faults = await newFaultCount();
+  const collapsed = (await cookies()).get("fliter-menu")?.value === "collapsed";
+  const currentItem = MENU_ITEMS.find((i) => i.href === current) ?? null;
+  const initials = user.name.trim().slice(0, 1);
   const moreIsCurrent = MOBILE_MORE.some((i) => i.href === current);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-menu-collapsed={collapsed ? "" : undefined}>
       <NavigatedFlag />
       {faults ? (
         <>
@@ -70,8 +76,8 @@ export async function AppShell({
           </span>
         </>
       ) : null}
-      <nav className="app-menu" aria-label="תפריט ראשי">
-        <BrandMark />
+      <nav id="app-menu" className="app-menu" aria-label="תפריט ראשי">
+        <BrandMark onDark />
         {MENU_ITEMS.map((item) => (
           <NavLink
             key={item.href}
@@ -86,8 +92,14 @@ export async function AppShell({
             {item.href === "/tickets" ? <FaultBadge count={faults} /> : null}
           </NavLink>
         ))}
+        <MenuToggle initialCollapsed={collapsed} />
         <form action={signOut} className="menu-footer">
-          <span className="muted">{user.name}</span>
+          <span className="menu-user">
+            <span className="avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <span className="nav-label">{user.name}</span>
+          </span>
           <button type="submit" className="btn btn-secondary">
             יציאה
           </button>
@@ -123,9 +135,44 @@ export async function AppShell({
             <a className="btn btn-secondary topbar-export" href="/api/export" download>
               ייצוא כל הנתונים
             </a>
+            <button type="button" className="btn btn-primary topbar-new" popoverTarget="new-menu" aria-haspopup="menu">
+              <Icon name="plus" />
+              חדש
+            </button>
+            <div id="new-menu" popover="auto" className="new-menu">
+              <p className="new-menu-title">מה ליצור?</p>
+              <Link className="new-menu-link" href="/tickets/new">
+                <Icon name="wrench" />
+                תקלה חדשה
+              </Link>
+              <Link className="new-menu-link" href="/contracts/new">
+                <Icon name="file-plus" />
+                חוזה חדש
+              </Link>
+              <Link className="new-menu-link" href="/ask">
+                <Icon name="question" />
+                שאלה על חוזה
+              </Link>
+            </div>
+            <Link className="topbar-bell" href="/tickets?status=new" aria-describedby={faults ? "menu-faults-count" : undefined}>
+              <Icon name="bell" />
+              <span className="visually-hidden">תקלות חדשות</span>
+              {faults ? (
+                <span className="nav-badge" aria-hidden="true">
+                  {faults}
+                </span>
+              ) : null}
+            </Link>
           </div>
         </header>
         <main className="app-main">
+          {currentItem && currentItem.href !== "/" ? (
+            <nav className="breadcrumbs" aria-label="מיקום">
+              <Link href="/">לוח בקרה</Link>
+              <Icon name="chevron" />
+              <span aria-current="page">{currentItem.label}</span>
+            </nav>
+          ) : null}
           <ViewTransition enter="page-in" exit="page-out" default="none">
             <div className="page-content">{children}</div>
           </ViewTransition>

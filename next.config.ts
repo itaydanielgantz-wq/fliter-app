@@ -15,8 +15,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // The dev "N" badge sits bottom-left, on top of the phone tab bar's "עוד" tab in RTL. Move it to the top.
-  devIndicators: { position: "top-left" },
+  // The dev "N" badge covers the phone tab bar (bottom) or the top bar's bell (top). Errors still show in dev.
+  devIndicators: false,
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

@@ -249,6 +249,10 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
       await checklist.getByLabel("תשלומים נסגרו").check();
 
       await finish.click();
+      // Ending a lease can't be undone: a dialog says what happens, and only its button ends it.
+      const confirm = page.getByRole("dialog", { name: "לסיים את החוזה?" });
+      await expect(confirm).toContainText("אי אפשר לבטל את זה");
+      await confirm.getByRole("button", { name: "כן, לסיים את החוזה" }).click();
       await expect(page).toHaveURL(new RegExp(`/properties/${propertyId}\\?ended=1$`), { timeout: 15_000 });
       await expect(page.getByRole("status").filter({ hasText: "החוזה הסתיים" })).toBeVisible();
       await expect(page.locator(".status-row").getByText("פנויה", { exact: true })).toBeVisible();

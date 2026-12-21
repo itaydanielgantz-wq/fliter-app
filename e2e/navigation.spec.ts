@@ -15,11 +15,11 @@ test.describe("staff", () => {
 
   test("a tap moves to the screen and marks it as the current one", async ({ page }) => {
     await page.goto("/");
-    await expect(menu(page).getByRole("link", { name: "בוקר", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(menu(page).getByRole("link", { name: "לוח בקרה", exact: true })).toHaveAttribute("aria-current", "page");
     await menu(page).getByRole("link", { name: "דירות", exact: true }).click();
     await expect(page).toHaveURL(/\/properties$/);
     await expect(menu(page).getByRole("link", { name: "דירות", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(menu(page).getByRole("link", { name: "בוקר", exact: true })).not.toHaveAttribute("aria-current", "page");
+    await expect(menu(page).getByRole("link", { name: "לוח בקרה", exact: true })).not.toHaveAttribute("aria-current", "page");
     // A sub-page keeps its screen's tab lit.
     await page.goto("/tickets/new");
     await expect(menu(page).getByRole("link", { name: "תקלות", exact: true })).toHaveAttribute("aria-current", "page");
@@ -36,7 +36,7 @@ test.describe("staff", () => {
   test("desktop: the side menu shows every screen, with an icon and its word", async ({ page, isMobile }) => {
     test.skip(isMobile, "desktop layout");
     await page.goto("/");
-    for (const item of ["בוקר", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]) {
+    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]) {
       const link = menu(page).getByRole("link", { name: item, exact: true });
       await expect(link).toBeVisible();
       await expect(link.locator("svg")).toHaveCount(1);
@@ -51,7 +51,7 @@ test.describe("staff", () => {
     const viewport = page.viewportSize()!;
     expect(bar!.y + bar!.height).toBeGreaterThanOrEqual(viewport.height - 1);
     expect(bar!.height).toBeLessThan(110);
-    for (const item of ["בוקר", "דירות", "תקלות", "שאלה על חוזה"]) {
+    for (const item of ["לוח בקרה", "דירות", "תקלות", "שאלה על חוזה"]) {
       const box = await menu(page).getByRole("link", { name: item, exact: true }).boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(48); // big targets
     }

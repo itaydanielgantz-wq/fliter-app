@@ -12,7 +12,7 @@ export function hebrewErrorPage(message: string, status: number): Response {
   const html = `<!doctype html>
 <html lang="he" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${text} · פליטר</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#EEF0EC;color:#15201B;font:18px/1.6 Assistant,"Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif}main{background:#fff;border:1px solid #E4E8E3;border-radius:20px;padding:32px;max-width:420px;margin:16px;text-align:start}a{color:#2F6B12;font-weight:700}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FAFAFA;color:#182C4C;font:18px/1.6 Heebo,"Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif}main{background:#fff;border:1px solid #ECEEF5;border-radius:16px;padding:32px;max-width:420px;margin:16px;text-align:start}a{color:#1665D8;font-weight:700}</style>
 </head>
 <body><main><h1 style="font-size:28px;margin:0 0 12px">${text}</h1><p style="margin:0"><a href="/">חזרה לדף הבית</a></p></main></body>
 </html>`;
