@@ -14,7 +14,7 @@ export function ReadButton({ draftId, label, fileName }: { draftId: string; labe
     <>
       <button
         type="button"
-        className="btn btn-secondary"
+        className="btn btn-primary"
         disabled={pending}
         aria-label={`${label}: ${fileName}`}
         onClick={() =>

@@ -14,9 +14,9 @@
   --color-ink: #111111; /* primary buttons, headings, the current menu item (19:1 on white) */
   --color-ink-soft: #2b2b2b; /* primary button hover */
   --color-on-ink: #ffffff;
-  --color-primary: var(--color-ink); /* primary button fill: a black pill (white text 19:1) */
-  --color-primary-hover: var(--color-ink-soft);
-  --color-on-primary: var(--color-on-ink);
+  --color-primary: var(--color-lime); /* action button: a glowing lime pill (dark text 13:1), day and night */
+  --color-primary-hover: var(--color-lime-hover);
+  --color-on-primary: var(--color-on-lime);
   --color-brand-blue: var(--color-ink); /* kept name: the focus ring */
   --color-accent: #e6e8eb; /* light gray: selected rows, the phone tab's active pill */
   --color-accent-strong: var(--color-ink); /* links and text accents */
@@ -27,11 +27,20 @@
   --color-lime-dot: #7cc417; /* small dots and the hero chart's current month (decorative, always with words) */
   --color-on-lime: #1d3300;
   --color-lime-border: #a9d94f;
+  --color-lime-hover: #bdec58;
+  --lime-glow: 0 0 0 1px rgb(169 217 79 / 0.55), 0 2px 14px rgb(168 226 58 / 0.5); /* action buttons glow */
+  --color-alert: #f0282d; /* the one red: the light on a status that needs attention, never text or a fill */
+  --alert-glow: 0 0 0 2px rgb(240 40 45 / 0.2), 0 0 9px 2px rgb(240 40 45 / 0.6);
+  --color-lamp: #ffffff; /* the light on any other status */
+  --color-lamp-rim: rgb(17 17 17 / 0.28);
+  --color-status-glass: rgb(120 126 136 / 0.16); /* every status pill */
+  --color-status-rim: rgb(120 126 136 / 0.3);
   --color-purple: #c4c8ce; /* kept name: light gray, "vacant" in the donut */
   --color-chart-on: #2a2a2a; /* filled dots and day bars */
   --color-chart-off: rgb(17 17 17 / 0.08); /* empty dots and day bars */
   --color-bar: rgb(255 255 255 / 0.92); /* the phone's top bar and tab bar */
   --color-backdrop: rgb(0 0 0 / 0.45); /* behind a dialog or the "עוד" sheet */
+  --color-press: rgb(127 127 127 / 0.18); /* the tint of a pressed button, day and night */
   --color-menu-current: #ffffff; /* the pill behind the current menu item */
   --logo-filter: none; /* the ink logo; inverted to light gray at night */
 
@@ -56,8 +65,6 @@
   /* Feedback: no red, orange or blue. Urgent is black (filled), good is lime. */
   --color-danger: var(--color-ink); /* overdue, urgent, destructive: ink, always with words */
   --color-success: #2f6b00; /* dark green text (7:1 on white) */
-  --color-whatsapp: var(--color-lime); /* the WhatsApp button: lime pill, dark text */
-  --color-on-whatsapp: var(--color-on-lime);
 
   /* Status labels: text / background / border. The words carry the meaning; the shade orders them:
      new = black pill (filled), with vendor = gray, scheduled = white with a black outline, closed = lime. */
@@ -225,11 +232,15 @@ a {
   white-space: nowrap;
 }
 
-.btn-primary {
+.btn-primary,
+.btn-whatsapp {
   background: var(--color-primary);
   color: var(--color-on-primary);
+  border-color: var(--color-lime-border);
+  box-shadow: var(--lime-glow);
 }
-.btn-primary:hover {
+.btn-primary:hover,
+.btn-whatsapp:hover {
   background: var(--color-primary-hover);
 }
 .btn-sm {
@@ -254,17 +265,16 @@ a {
   border-color: var(--color-danger);
 }
 
-.btn-whatsapp {
-  background: var(--color-whatsapp);
-  color: var(--color-on-whatsapp);
-}
-
 .btn:disabled,
 .btn[aria-disabled="true"] {
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
   border-color: var(--color-border);
+  box-shadow: none;
   cursor: not-allowed;
+}
+.btn:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .btn-row {
@@ -386,15 +396,23 @@ a {
   border-style: dashed;
 }
 
-/* ---------- Status labels (color + text, never color alone) ---------- */
+/* ---------- Status labels: one gray glass pill for every status; only its small light changes ----------
+   A status is read, not clicked, so it never looks like a button (buttons are lime).
+   Light: red and glowing = needs attention, lime = good, white = everything else. */
 
 .status {
+  --lamp: var(--color-lamp);
+  --lamp-glow: 0 0 0 1px var(--color-lamp-rim);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid;
+  border: 1px solid var(--color-status-rim);
   border-radius: var(--radius-pill);
+  background: var(--color-status-glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   line-height: 1.4;
@@ -402,73 +420,34 @@ a {
 }
 .status::before {
   content: "";
+  flex: none;
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--lamp);
+  box-shadow: var(--lamp-glow);
 }
-
-.status-new {
-  color: var(--status-new-fg);
-  background: var(--status-new-bg);
-  border-color: var(--status-new-border);
-}
-.status-with_vendor {
-  color: var(--status-with-vendor-fg);
-  background: var(--status-with-vendor-bg);
-  border-color: var(--status-with-vendor-border);
-}
-.status-scheduled {
-  color: var(--status-scheduled-fg);
-  background: var(--status-scheduled-bg);
-  border-color: var(--status-scheduled-border);
-}
-.status-closed {
-  color: var(--status-closed-fg);
-  background: var(--status-closed-bg);
-  border-color: var(--status-closed-border);
-}
-
-/* Contract drafts in the review queue reuse the same colors:
-   failed = red (like new), ready for review = orange (waiting on Li), waiting / reading = blue (not read yet). */
+.status-new,
+.status-vacant,
+.status-attention,
+.status-todo-new,
+.status-todo-owner,
+.status-reminder-overdue,
+.status-renewal-not_renewing,
+.status-urgency-urgent,
 .status-draft-failed {
-  color: var(--status-new-fg);
-  background: var(--status-new-bg);
-  border-color: var(--status-new-border);
+  --lamp: var(--color-alert);
+  --lamp-glow: var(--alert-glow);
 }
-.status-draft-ready {
-  color: var(--status-with-vendor-fg);
-  background: var(--status-with-vendor-bg);
-  border-color: var(--status-with-vendor-border);
+/* A count of zero needs no attention: the light goes back to white. */
+.status.is-empty {
+  --lamp: var(--color-lamp);
+  --lamp-glow: 0 0 0 1px var(--color-lamp-rim);
 }
-.status-draft-waiting,
-.status-draft-reading {
-  color: var(--status-scheduled-fg);
-  background: var(--status-scheduled-bg);
-  border-color: var(--status-scheduled-border);
-}
-
-/* Apartment status: occupied = neutral, vacant = blue tint (needs attention, not an alarm). */
-.status-occupied {
-  color: var(--status-closed-fg);
-  background: var(--status-closed-bg);
-  border-color: var(--status-closed-border);
-}
-.status-vacant {
-  color: var(--status-scheduled-fg);
-  background: var(--status-scheduled-bg);
-  border-color: var(--status-scheduled-border);
-}
-/* Lease reminders: coming up = orange, option notice date passed = red. */
-.status-reminder {
-  color: var(--status-with-vendor-fg);
-  background: var(--status-with-vendor-bg);
-  border-color: var(--status-with-vendor-border);
-}
-.status-reminder-overdue {
-  color: var(--status-new-fg);
-  background: var(--status-new-bg);
-  border-color: var(--status-new-border);
+.status-closed,
+.status-occupied,
+.status-renewal-signed {
+  --lamp: var(--color-lime-dot);
 }
 .status-row {
   display: flex;
@@ -771,13 +750,13 @@ a {
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--status-new-fg);
-  color: var(--color-on-whatsapp);
+  color: var(--color-on-lime);
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   line-height: 1;
 }
 
-/* Press feedback: everything you tap gives a little, so the app answers the finger at once. */
+/* Nothing you tap moves or changes size (Itay, 21.12.2026): hover and press answer with color and shadow only. */
 .btn,
 .menu-link,
 .tab,
@@ -785,19 +764,13 @@ a {
 .kpi,
 .sheet-link {
   transition:
-    transform 0.16s ease-out,
     background-color 0.15s ease-out,
-    box-shadow 0.2s ease-out;
+    border-color 0.15s ease-out,
+    box-shadow 0.15s ease-out;
 }
 .btn:active,
-.menu-link:active,
-.tab:active,
-.chip:active,
-.sheet-link:active {
-  transform: scale(0.97);
-}
-.kpi:active {
-  transform: scale(0.985);
+.chip:active {
+  box-shadow: inset 0 0 0 999px var(--color-press);
 }
 
 /* The phone tab bar: hidden on the desktop, fixed at the bottom under 768px (see the mobile block). */
@@ -1408,14 +1381,6 @@ a {
   .nav-pending {
     transition: none;
   }
-  .btn:active,
-  .menu-link:active,
-  .tab:active,
-  .chip:active,
-  .kpi:active,
-  .sheet-link:active {
-    transform: none;
-  }
 }
 
 /* ---------- Dashboard (DESIGN.md "Dashboard") ---------- */
@@ -1481,10 +1446,7 @@ a {
   container-type: inline-size; /* the number below shrinks with its card */
   min-height: 0;
   gap: var(--space-2);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.dash-kpis .kpi:hover {
-  transform: translateY(-2px);
+  transition: box-shadow 0.15s ease;
 }
 .dash-kpis .kpi-label {
   min-height: 0;
@@ -1511,7 +1473,7 @@ a {
   inline-size: 22px;
   block-size: 22px;
 }
-.kpi-icon-blue { background: var(--color-accent); color: var(--color-primary); }
+.kpi-icon-blue { background: var(--color-accent); color: var(--color-ink); }
 .kpi-icon-green { background: var(--status-closed-bg); color: var(--status-closed-fg); }
 .kpi-icon-amber { background: var(--status-with-vendor-bg); color: var(--status-with-vendor-fg); }
 .kpi-icon-pink { background: var(--status-new-bg); color: var(--status-new-fg); }
@@ -1705,27 +1667,6 @@ a {
   overflow-wrap: anywhere;
 }
 
-/* "לטפל היום" labels: why the fault is on the list, with words. */
-.status-todo-new {
-  color: var(--status-new-fg);
-  background: var(--status-new-bg);
-  border-color: var(--status-new-border);
-}
-.status-todo-owner {
-  color: var(--status-with-vendor-fg);
-  background: var(--status-with-vendor-bg);
-  border-color: var(--status-with-vendor-border);
-}
-.status-todo-today {
-  color: var(--status-scheduled-fg);
-  background: var(--status-scheduled-bg);
-  border-color: var(--status-scheduled-border);
-}
-.status-todo-open {
-  color: var(--color-text-muted);
-  background: var(--color-surface-muted);
-  border-color: var(--color-border);
-}
 .dash-list li .btn {
   margin-inline-start: auto;
 }
@@ -1853,7 +1794,7 @@ a {
 .new-menu-link .icon {
   inline-size: 20px;
   block-size: 20px;
-  color: var(--color-primary);
+  color: var(--color-ink);
 }
 
 .menu-toggle {
@@ -1925,9 +1866,10 @@ a {
   block-size: 8px;
   border-radius: 50%;
 }
-.live-dot-new { background: var(--status-new-fg); box-shadow: 0 0 0 3px var(--status-new-bg); }
-.live-dot-with_vendor { background: var(--color-border-strong); box-shadow: 0 0 0 3px var(--status-with-vendor-bg); }
-.live-dot-scheduled { background: var(--color-lime-dot); box-shadow: 0 0 0 3px rgb(124 196 23 / 0.2); }
+.live-dot-new { background: var(--color-alert); box-shadow: var(--alert-glow); }
+.live-dot.is-empty,
+.live-dot-with_vendor,
+.live-dot-scheduled { background: var(--color-lamp); box-shadow: 0 0 0 1px var(--color-lamp-rim); }
 
 @media (min-width: 768px) {
   .app-shell {
@@ -2172,10 +2114,9 @@ a {
   color: var(--color-text);
   text-decoration: none;
   line-height: var(--leading-tight);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: box-shadow 0.15s ease;
 }
 .board-card:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-raised);
 }
 .board-desc {
@@ -2215,10 +2156,9 @@ a {
   box-shadow: var(--shadow-card);
   color: var(--color-text);
   text-decoration: none;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: box-shadow 0.15s ease;
 }
 .property-card:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-raised);
 }
 .property-photo {
@@ -2226,7 +2166,7 @@ a {
   place-items: center;
   block-size: 120px;
   background: linear-gradient(135deg, var(--color-accent), var(--color-accent-soft));
-  color: var(--color-primary);
+  color: var(--color-ink);
 }
 .property-photo .icon {
   inline-size: 40px;
@@ -2319,44 +2259,7 @@ a {
   border-color: var(--status-new-border);
   border-inline-start: 4px solid var(--status-new-fg);
 }
-/* Lease renewal status (DESIGN.md "Status labels"). */
-.status-renewal-asked {
-  color: var(--status-scheduled-fg);
-  background: var(--status-scheduled-bg);
-  border-color: var(--status-scheduled-border);
-}
-.status-renewal-renewing {
-  color: var(--status-with-vendor-fg);
-  background: var(--status-with-vendor-bg);
-  border-color: var(--status-with-vendor-border);
-}
-.status-renewal-signed {
-  color: var(--status-closed-fg);
-  background: var(--status-closed-bg);
-  border-color: var(--status-closed-border);
-}
-.status-renewal-not_renewing {
-  color: var(--color-text-muted);
-  background: var(--color-surface-muted);
-  border-color: var(--color-border);
-}
 
-/* Fault urgency (AI triage, confirmed by Li): always with its word. */
-.status-urgency-urgent {
-  color: var(--status-new-fg);
-  background: var(--status-new-bg);
-  border-color: var(--status-new-border);
-}
-.status-urgency-normal {
-  color: var(--status-scheduled-fg);
-  background: var(--status-scheduled-bg);
-  border-color: var(--status-scheduled-border);
-}
-.status-urgency-low {
-  color: var(--color-text-muted);
-  background: var(--color-surface-muted);
-  border-color: var(--color-border);
-}
 
 /* 768-1000px (a split screen): the search gets its own full row, the buttons go under it. */
 @media (min-width: 768px) and (max-width: 1000px) {
@@ -2462,15 +2365,14 @@ a {
   flex-direction: column;
   gap: var(--space-4);
 }
-.hero .kpi,
-.hero .kpi:hover {
+.hero .kpi-hero,
+.hero .kpi-hero:hover {
   min-height: 0;
   padding: 0;
   background: none;
   border: 0;
   border-radius: var(--radius-md);
   box-shadow: none;
-  transform: none;
 }
 .hero .kpi-hero {
   gap: var(--space-2);
@@ -2508,20 +2410,40 @@ a {
 .hero-stats {
   display: flex;
   flex-direction: column;
-  border-block-start: 1px solid var(--color-border);
+  gap: var(--space-2);
 }
+/* Three buttons: words, number and an arrow in a bordered box. Hover changes the color only, never the size. */
 .hero .kpi-stat {
+  container-type: normal;
   display: grid;
-  grid-template-columns: auto minmax(16px, 1fr) auto;
-  grid-template-areas: "label leader value" "sub sub sub";
-  align-items: baseline;
-  gap: 0 var(--space-2);
-  padding-block: var(--space-2);
-  border-block-end: 1px solid var(--color-border);
-  border-radius: 0;
+  grid-template-columns: minmax(0, 1fr) auto 30px;
+  grid-template-areas: "label value go" "sub value go";
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgb(17 17 17 / 0.05);
 }
-.hero .kpi-stat:hover .kpi-label {
-  text-decoration: underline;
+.hero .kpi-stat:hover {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  box-shadow: 0 1px 2px rgb(17 17 17 / 0.05);
+}
+.hero .kpi-stat:active {
+  background: var(--color-accent);
+}
+.kpi-go {
+  grid-area: go;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--color-lime);
+  color: var(--color-on-lime);
+  box-shadow: var(--lime-glow);
 }
 .hero .kpi-stat .kpi-label {
   grid-area: label;
@@ -2530,16 +2452,10 @@ a {
   font-weight: var(--weight-medium);
   color: var(--color-text);
 }
-.kpi-leader {
-  grid-area: leader;
-  align-self: center;
-  border-block-end: 1px dotted var(--color-border-strong);
-  opacity: 0.6;
-}
 .hero .kpi-stat .kpi-value {
   grid-area: value;
   font-family: var(--font-mono);
-  font-size: var(--text-base);
+  font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   color: var(--color-ink);
 }
@@ -2547,10 +2463,6 @@ a {
   grid-area: sub;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
-}
-.hero .kpi-stat.kpi-alert,
-.hero .kpi-stat.kpi-alert:hover {
-  box-shadow: none;
 }
 .hero .kpi-stat.kpi-alert .kpi-value {
   color: var(--status-new-fg);
@@ -2762,7 +2674,7 @@ a {
   white-space: normal;
 }
 .dash-urgent {
-  border-color: var(--color-border-soft);
+  border: 1px solid var(--color-border-soft);
 }
 
 @media (max-width: 1100px) {
@@ -2876,16 +2788,6 @@ a {
   margin-block-end: var(--space-3);
 }
 
-/* ---------- Strong labels: new / urgent / overdue are a filled black pill (white text 19:1) ---------- */
-.status-new,
-.status-todo-new,
-.status-urgency-urgent,
-.status-reminder-overdue,
-.status-draft-failed {
-  color: var(--color-on-ink);
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-}
 .nav-badge {
   background: var(--color-lime);
   color: var(--color-on-lime);
@@ -2924,6 +2826,13 @@ a {
   --color-heading: #f4f5f6;
   --color-text-muted: #b8bcc3;
   --color-success: #c8f36e;
+  --color-alert: #ff4a4d;
+  --alert-glow: 0 0 0 2px rgb(255 74 77 / 0.25), 0 0 11px 3px rgb(255 74 77 / 0.65);
+  --lime-glow: 0 0 0 1px rgb(200 243 110 / 0.35), 0 0 16px rgb(200 243 110 / 0.35);
+  --color-lamp: #f4f5f6;
+  --color-lamp-rim: rgb(255 255 255 / 0.25);
+  --color-status-glass: rgb(255 255 255 / 0.1);
+  --color-status-rim: rgb(255 255 255 / 0.18);
   --status-new-bg: #474b52;
   --status-with-vendor-fg: #e4e5e8;
   --status-with-vendor-bg: #474b52;

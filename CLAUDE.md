@@ -12,7 +12,7 @@ vendors, reminders), and Tal works from his phone. Next.js App Router + TypeScri
 ## Global Constraints (from the plan, verbatim)
 
 - Hebrew UI, `<html lang="he" dir="rtl">`, and no English or left-to-right strings on screen.
-- Li's screens are built for desktop at 1280px: tables and lists, a button text on every action, and status labels in black, gray and green only (changed by Itay 21.12.2026: filled black = new, gray = with vendor, black outline = scheduled, lime = closed). Tal's flows (handover photos, opening a fault, contract Q&A) must work at 375px.
+- Li's screens are built for desktop at 1280px: tables and lists, a button text on every action, and statuses as one gray glass pill whose small light is red (glowing) when it needs attention, lime when good and white otherwise, while every action button is glowing lime (changed by Itay 21.12.2026; see DESIGN.md). Tal's flows (handover photos, opening a fault, contract Q&A) must work at 375px.
 - No code path sends a message. The only way out is a `wa.me` link that Li or Tal opens. The UI says "נפתח בוואטסאפ".
 - Nothing from a contract is saved until Li presses "אשר ושמור".
 - A contract answer always shows the cited text and its page, or "לא מצאתי את זה בחוזה". It never shows an uncited answer, and it shows the line "התשובה עוזרת למצוא מידע ואינה ייעוץ משפטי".

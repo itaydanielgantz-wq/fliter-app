@@ -97,7 +97,7 @@ export default async function ContractQueuePage({
                     </td>
                     <td data-label="פעולות">
                       <div className="btn-row">
-                        <Link className="btn btn-secondary" href={`/contracts/queue/${d.id}`}>
+                        <Link className="btn btn-primary" href={`/contracts/queue/${d.id}`}>
                           בדיקה
                         </Link>
                         {d.status === "failed" && (

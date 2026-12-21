@@ -2,7 +2,7 @@
 
 > 21.12.2026 (night): Itay sent a new reference, a **light glassy ops dashboard**
 > (`docs/design-reference/2026-12-21-ops-dashboard.png`), and called it the current design. It replaces the navy
-> DoorLoop look: monochrome ink on frosted white panels, black pill buttons, one lime accent for "good", a giant hero
+> DoorLoop look: monochrome ink on frosted white panels, lime pill buttons, gray glass statuses, a giant hero
 > number with a dot chart, a "needs you" queue and a work list with status pills. The **workflow** stays (one dashboard
 > for the whole portfolio, each list with one next step), and so do the Hebrew RTL, Open Sans Hebrew and Fliter's own
 > house logo (recolored ink, `public/brand/fliter-logo-ink.png`; the white original stays for dark backgrounds).
@@ -22,21 +22,22 @@ tokens only (for example under `[data-theme="dark"]`), without touching a compon
 
 ## Colors
 
-**Black, gray and lime green only** (Itay, 21.12.2026). No red, orange, amber or blue anywhere, statuses included.
+**Black, gray and lime green only** (Itay, 21.12.2026). No orange, amber or blue anywhere. One exception (Itay, same
+night): the small **red light** (`--color-alert`, glowing) on a status that needs attention. Never red text, borders or fills.
 
 | Token | Day | Night | Use |
 |---|---|---|---|
-| `--color-ink` / `--color-on-ink` | `#111111` / white | `#ECECEE` / `#141517` | Primary pills, headings, links, urgent. Flips to light gray at night. |
+| `--color-ink` / `--color-on-ink` | `#111111` / white | `#ECECEE` / `#141517` | Headings, links, filled dots. Flips to light gray at night. |
 | `--color-bg` | `#E8EAED` | `#202225` | Page background, with two soft glows. |
 | `--color-glass`, `-strong`, `-soft` | white, translucent | gray, translucent | Cards, menu / hero / user box, with `--glass-blur`. |
 | `--color-surface` | white | `#303338` | Inputs, popovers, queue cards. |
 | `--color-text` / `--color-text-muted` | `#141414` / `#5B6069` | `#E4E5E8` / `#B8BCC3` | Body / helper text. |
-| `--color-lime` / `--color-on-lime` | `#C8F36E` / `#1D3300` | same | Good, closed, occupied, count chips, the WhatsApp button. |
+| `--color-lime` / `--color-on-lime` | `#C8F36E` / `#1D3300` | same | **Every action button** (`.btn-primary`, `.btn-whatsapp`, with `--lime-glow`), count chips, the stat buttons' arrow. |
 | `--color-lime-dot` | `#7CC417` | `#C8F36E` | Dots, and "rented" in the donut (ending = ink, vacant = gray). Darker by day so it shows on white. |
 | `--color-chart-on` / `-off` | dark / faint gray | light / faint gray | Dot chart and day bars. |
 
-**Status labels** (the words carry the meaning, the shade orders them): new, urgent and overdue = filled ink pill;
-with vendor and pending = gray; scheduled = ink outline; closed, occupied and signed = lime.
+**A status is read, a button is pressed, and they never look alike:** every status is the same gray glass pill; every
+action is a glowing lime button. The same status or action looks the same on every screen. See "Status labels".
 
 **Night mode:** `<html data-theme="light|dark">`, set by the server from the `fliter-theme` cookie (`lib/theme/theme.ts`;
 no cookie = day). `ThemeToggle` ("מצב לילה" / "מצב יום") sits in the side menu and in the phone's "עוד" sheet.
@@ -71,7 +72,7 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
 
 ## Components (classes in `app/globals.css`)
 
-- **Buttons:** `.btn` plus one of `.btn-primary` (black pill, the one main action per screen), `.btn-secondary` (white pill, light gray border, ink text),
+- **Buttons:** `.btn` plus one of `.btn-primary` (glowing lime pill: every action, in lists too; it never moves on hover or press), `.btn-secondary` (white pill, light gray border, ink text),
   `.btn-danger` (red outline), `.btn-whatsapp` (green, for "שלח בוואטסאפ"; show "נפתח בוואטסאפ" next to it).
   Disabled: the `disabled` attribute or `aria-disabled="true"`, with the reason in text next to it (for example "חסר טלפון").
   Group with `.btn-row`; `.btn-sm` for row buttons inside dashboard lists.
@@ -87,7 +88,7 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
   each `<td>` then needs `data-label="<column name>"`.
 - **Form field:** `<div class="field"><label>…</label><input class="input">` (also `.select`, `.textarea`),
   hint `.field-hint`, error `.field-error`. A field the AI did not find gets `.field-missing` on `.field` and the hint "לא נמצא".
-- **Notice:** `.notice`, `.notice-warning`, `.notice-error` (blue/amber/pink bar on the inline-start side).
+- **Notice:** `.notice`, `.notice-warning`, `.notice-error` (bar on the inline-start side).
 - **Filter chips:** `<nav class="chip-row" aria-label="…">` with `<a class="chip">` links; the selected one has
   `aria-current="true"` (black fill, white text). Used for the vendor book's trade filter.
   For a choice in a form, use `<label class="chip chip-choice"><input type="radio">…</label>` (the checked one gets the same
@@ -102,27 +103,22 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
 
 ## Status labels
 
-`<span class="status status-<value>">טקסט</span>` — a pill with a colored dot, text and border. The class suffix
-is the fault status value from the database.
+`<span class="status status-<value>">טקסט</span>`: one gray glass pill for all of them (`--color-status-glass`), day and
+night. The words carry the meaning; only the small light before them changes. No per-status backgrounds or borders.
 
-| Status | Class | Meaning | Text / background |
-|---|---|---|---|
-| new | `.status-new` | Pink: new fault | `#C2185B` on `#FFE4F0` |
-| with_vendor | `.status-with_vendor` | Amber: with the vendor | `#8A5A00` on `#FEF3DC` |
-| scheduled | `.status-scheduled` | Blue: visit scheduled | `#1254B5` on `#DBEAFF` |
-| closed | `.status-closed` | Green: closed | `#00764A` on `#E0F8EC` |
+| Light | Token | Statuses |
+|---|---|---|
+| Red, glowing: needs attention | `--color-alert`, `--alert-glow` | `new`, `vacant` (no income), `attention`, `todo-new`, `todo-owner`, `reminder-overdue`, `renewal-not_renewing`, `urgency-urgent`, `draft-failed` |
+| Lime: good | `--color-lime-dot` | `closed`, `occupied`, `renewal-signed` |
+| White: everything else | `--color-lamp` | `with_vendor`, `scheduled`, `reminder`, `todo-today`, `todo-open`, `renewal-asked`, `renewal-renewing`, `urgency-normal`, `urgency-low`, other drafts |
 
-Contract drafts (review queue) reuse the same colors: `.status-draft-failed` (pink, "נכשל"),
-`.status-draft-ready` (amber, "מוכן לבדיקה"), `.status-draft-waiting` (blue, "ממתין").
+`.status-attention` is for a reason to act that is not a database status: "עוד לא פנו לשוכר", "אין תשובה מהשוכר", "תקלה חוזרת".
+The light is steady, it does not blink. Beside a count of zero (`.is-empty`: a board column, the menu) it stays white. The menu's "עכשיו" dots follow the same colors.
 
-Apartment status: `.status-occupied` (green, "מושכרת") and `.status-vacant` (blue, "פנויה").
-Lease renewal (`.status-renewal-<status>`): asked (blue, "נשלחה הודעה לשוכר"), renewing (amber, "מחדשים"),
-signed (green, "החידוש נחתם"), not_renewing (gray, "לא מחדשים"). The apartment card's "חידוש חוזה" section
-(`#renewal`) shows from 90 days before the end: the drafted WhatsApp message per tenant, then "מה השוכר ענה?" buttons.
-Fault urgency (`.status-urgency-<urgent|normal|low>`): pink "דחוף", blue "רגיל", gray "יכול לחכות". It is set only
+The apartment card's "חידוש חוזה" section (`#renewal`) shows from 90 days before the end: the drafted WhatsApp message per
+tenant, then "מה השוכר ענה?" buttons. Fault urgency (`.status-urgency-<urgent|normal|low>`) is set only
 when Li confirms the ticket's "הצעת מיון" (AI triage: category, urgency, vendor, a line for the vendor message, and why;
 always labelled as a suggestion that can be wrong). After she confirms, the vendor step opens with that vendor and line.
-Lease reminders: `.status-reminder` (amber, coming up) and `.status-reminder-overdue` (pink, the option notice date passed: "עבר").
 Wrap several labels in `.status-row`.
 
 Contract Q&A citations: `<blockquote class="quote">` (blue bar on the inline-start side, muted fill) followed by "עמוד N".
@@ -187,9 +183,9 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
   with the blue bar in the desktop menu; a light-blue pill behind the icon on a tab, with the word in bold dark text). The indicator has one
   shared view-transition name, so it **glides** from the old tab to the new one (0.32s, `cubic-bezier(0.32, 0.72, 0, 1)`).
   A sub-page lights its screen's tab (`/tickets/new` → תקלות). A screen inside "עוד" lights the "עוד" tab.
-- **The tap registered:** every link and button gives a little when pressed (`scale(0.97)`, 0.16s). While a dynamic
+- **The tap registered:** hover and press change color or shadow only; nothing you tap ever moves or changes size. While a dynamic
   screen loads, the pressed link shows a soft blue tint (`.nav-pending`, after 80ms so fast loads don't flash).
-- **New faults:** the תקלות link carries `.nav-badge`, the number of new faults in the "new" pink; the same number in words
+- **New faults:** the תקלות link carries `.nav-badge`, the number of new faults in a lime chip; the same number in words
   sits in a visually hidden span next to the link (outside it, so the link's name stays "תקלות").
 - **Tab bar** (`.tabbar`, `.tab`): 5 equal columns, 60px+ tall, icon above its word (14px). The 5th tab "עוד" opens a
   bottom sheet (`.sheet`, the HTML `popover`: closes on outside tap or Escape, no JavaScript): ספקים, חוזה חדש,
@@ -220,15 +216,15 @@ The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartme
 Only figures derived from existing data (no collection or invoices). Order, top to bottom:
 
 1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
-   time in mono; "חוזה חדש" (secondary pill) and "+ פתיחת תקלה" (black pill).
+   time in mono; "חוזה חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
    - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
      החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then three
-     rows with dotted leaders and mono numbers: תפוסה, לקראת סיום חוזה, תקלות פתוחות . Each is a link to its list.
+     bordered buttons (`.kpi-stat`: words, a mono number and an arrow; hover changes the color only): תפוסה, לקראת סיום חוזה, תקלות פתוחות . Each is a link to its list.
    - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
      its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
      6 months on a phone. Each month keeps its amount for screen readers.
-   - under both, the **strip** (`.hero-strip`): the first item of "דורש טיפול עכשיו" in one sentence, with a black
+   - under both, the **strip** (`.hero-strip`): the first item of "דורש טיפול עכשיו" in one sentence, with a lime
      "לרשימה" button.
 3. **Work row** (`.dash-row-work`, 1.6fr / 1fr; stacked under 1100px):
    - **לטפל היום** (`#home-todo`, lime count chip): new faults, waiting for the owner, visits today, then the longest
@@ -236,7 +232,7 @@ Only figures derived from existing data (no collection or invoices). Order, top 
      darker from 7 days, under the status pill; hidden on a phone) with "N ימים", the status pill, "לתקלה".
    - **דורש טיפול עכשיו** (`#home-urgent`, lime count chip): a queue of white cards (`.queue-item`): a small kind
      line (תקלה חדשה / אישור בעל הדירה / חידוש חוזה, with hours or days), the address, the detail, then the status
-     pill and one black button. Items come from `lib/dashboard/attention.ts`; "לטפל היום" skips the faults listed here.
+     pill and one lime button. Items come from `lib/dashboard/attention.ts`; "לטפל היום" skips the faults listed here.
 4. **Row 3** (`.dash-row-3`): "לקראת סיום חוזה", "בחיפוש שוכרים", "התיק שלך: N דירות" (a donut, `role="img"`, with a
    legend in words; donut and legend side by side when the card is 520px or wider).
 5. **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.

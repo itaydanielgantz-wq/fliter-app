@@ -234,7 +234,7 @@ export default async function PropertyCardPage({
                   החוזה מסתיים בעוד {endReminder.daysLeft} ימים, ב-<span className="ltr">{formatDate(lease.end_date)}</span>
                 </span>
               ) : null}
-              <span className={renewal ? `status status-renewal-${renewal}` : "status status-todo-open"}>
+              <span className={renewal ? `status status-renewal-${renewal}` : "status status-attention"}>
                 {renewal ? RENEWAL_LABELS[renewal] : "עוד לא פנו לשוכר"}
               </span>
             </p>
@@ -420,7 +420,7 @@ export default async function PropertyCardPage({
                     <span>
                       {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{formatDateTime(d.uploaded_at)}</span>
                     </span>
-                    <a className="btn btn-secondary" href={`/api/contract-file/${d.id}`} target="_blank" rel="noopener noreferrer">
+                    <a className="btn btn-primary" href={`/api/contract-file/${d.id}`} target="_blank" rel="noopener noreferrer">
                       פתח
                     </a>
                   </li>
@@ -502,7 +502,7 @@ export default async function PropertyCardPage({
                         )}
                       </td>
                       <td data-label="פעולות">
-                        <Link className="btn btn-secondary" href={`/tickets/${t.id}`}>
+                        <Link className="btn btn-primary" href={`/tickets/${t.id}`}>
                           פתח תקלה
                         </Link>
                       </td>
