@@ -9,31 +9,41 @@
 :root {
   color-scheme: light;
 
-  /* Brand: the light glass ops look (docs/design-reference/2026-12-21-ops-dashboard.png, see DESIGN.md).
-     Monochrome ink on frosted white panels; one lime accent for "good"; status colors stay for meaning. */
+  /* Black, gray and lime green only (Itay, 21.12.2026 night). Light glass by day; a dark theme below
+     ([data-theme="dark"], or the system's dark mode) overrides these tokens only. See DESIGN.md "Colors". */
   --color-ink: #111111; /* primary buttons, headings, the current menu item (19:1 on white) */
   --color-ink-soft: #2b2b2b; /* primary button hover */
   --color-on-ink: #ffffff;
-  --color-primary: #111111; /* primary button fill: a black pill (white text 19:1) */
-  --color-primary-hover: #2b2b2b;
-  --color-on-primary: #ffffff;
-  --color-brand-blue: #111111; /* kept name: focus ring and the chart's current month */
-  --color-accent: #e6e8eb; /* light gray: selected rows, active chips, the menu's current item fill */
-  --color-accent-strong: #111111; /* links and text accents */
+  --color-primary: var(--color-ink); /* primary button fill: a black pill (white text 19:1) */
+  --color-primary-hover: var(--color-ink-soft);
+  --color-on-primary: var(--color-on-ink);
+  --color-brand-blue: var(--color-ink); /* kept name: the focus ring */
+  --color-accent: #e6e8eb; /* light gray: selected rows, the phone tab's active pill */
+  --color-accent-strong: var(--color-ink); /* links and text accents */
   --color-accent-soft: #f2f3f5; /* table header, soft tint, the tap-registered tint */
   --color-accent-hover: #dcdfe3;
-  --color-on-accent: #111111;
-  --color-lime: #c8f36e; /* "good" pills and the trend chip (dark text on it 13:1) */
+  --color-on-accent: var(--color-ink);
+  --color-lime: #c8f36e; /* the one color: "good" pills, count chips, closed / occupied (dark text on it 13:1) */
   --color-lime-dot: #7cc417; /* small dots and the hero chart's current month (decorative, always with words) */
   --color-on-lime: #1d3300;
-  --color-ending: #f5a524; /* warning: lease ending soon (decorative, always with words) */
-  --color-purple: #a3a8b0; /* second series and "vacant" in the donut (gray, decorative) */
+  --color-lime-border: #a9d94f;
+  --color-ending: var(--color-lime-dot); /* "lease ending" in the donut (decorative, always with words) */
+  --color-purple: #c4c8ce; /* kept name: light gray, "vacant" in the donut */
+  --color-chart-on: #2a2a2a; /* filled dots and day bars */
+  --color-chart-off: rgb(17 17 17 / 0.08); /* empty dots and day bars */
+  --color-bar: rgb(255 255 255 / 0.92); /* the phone's top bar and tab bar */
+  --color-backdrop: rgb(0 0 0 / 0.45); /* behind a dialog or the "עוד" sheet */
+  --color-menu-current: #ffffff; /* the pill behind the current menu item */
+  --logo-filter: none; /* the ink logo; inverted to light gray at night */
 
   /* Neutrals */
   --color-bg: #e8eaed; /* app background, under the glass */
+  --bg-glow-1: #ffffff;
+  --bg-glow-2: #f4f5f7;
   --color-surface: #ffffff; /* inputs, menus, solid fills */
   --color-glass: rgb(255 255 255 / 0.7); /* cards, panels and the menu: frosted white over the background */
   --color-glass-strong: rgb(255 255 255 / 0.86); /* the hero card and popovers */
+  --color-glass-soft: rgb(255 255 255 / 0.6); /* the menu's user box */
   --glass-blur: blur(18px) saturate(1.4);
   --color-surface-muted: #f2f3f5; /* table header, hover, disabled fills */
   --color-row-hover: rgb(17 17 17 / 0.035); /* table row hover */
@@ -44,25 +54,26 @@
   --color-heading: #0b0b0b; /* page and card titles */
   --color-text-muted: #5b6069; /* labels and helper text (6.4:1 on white, 5.3:1 on bg) */
 
-  /* Feedback */
-  --color-danger: #c2185b; /* pink: overdue, urgent, destructive */
-  --color-success: #2f6b00;
-  --color-whatsapp: #1f7a45;
-  --color-on-whatsapp: #ffffff; /* 5.4:1 */
+  /* Feedback: no red, orange or blue. Urgent is black (filled), good is lime. */
+  --color-danger: var(--color-ink); /* overdue, urgent, destructive: ink, always with words */
+  --color-success: #2f6b00; /* dark green text (7:1 on white) */
+  --color-whatsapp: var(--color-lime); /* the WhatsApp button: lime pill, dark text */
+  --color-on-whatsapp: var(--color-on-lime);
 
-  /* Status labels: text / background / border (soft tinted pill, darker text of the same color) */
-  --status-new-fg: #c2185b; /* pink = new / urgent */
-  --status-new-bg: #ffe4f0;
-  --status-new-border: #ffa3cb;
-  --status-with-vendor-fg: #8a5a00; /* amber = with vendor / pending */
-  --status-with-vendor-bg: #fef3dc;
-  --status-with-vendor-border: #f5c46b;
-  --status-scheduled-fg: #1254b5; /* blue = scheduled */
-  --status-scheduled-bg: #dbeaff;
-  --status-scheduled-border: #9cc3fb;
-  --status-closed-fg: #00764a; /* green = closed / occupied */
-  --status-closed-bg: #e0f8ec;
-  --status-closed-border: #8fdcb7;
+  /* Status labels: text / background / border. The words carry the meaning; the shade orders them:
+     new = black pill (filled), with vendor = gray, scheduled = white with a black outline, closed = lime. */
+  --status-new-fg: var(--color-ink);
+  --status-new-bg: #dcdfe3;
+  --status-new-border: var(--color-ink);
+  --status-with-vendor-fg: #3d4148;
+  --status-with-vendor-bg: #e6e8eb;
+  --status-with-vendor-border: #c4c8ce;
+  --status-scheduled-fg: var(--color-ink);
+  --status-scheduled-bg: var(--color-surface);
+  --status-scheduled-border: var(--color-ink);
+  --status-closed-fg: var(--color-on-lime);
+  --status-closed-bg: var(--color-lime);
+  --status-closed-border: var(--color-lime-border);
 
   /* Type */
   --font-sans: var(--font-open-sans-hebrew), "Open Sans Hebrew", var(--font-heebo), "Heebo", system-ui, "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
@@ -131,8 +142,8 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(1200px 700px at 85% -10%, #ffffff 0%, rgb(255 255 255 / 0) 60%),
-    radial-gradient(900px 600px at 0% 100%, #f4f5f7 0%, rgb(244 245 247 / 0) 70%),
+    radial-gradient(1200px 700px at 85% -10%, var(--bg-glow-1) 0%, transparent 60%),
+    radial-gradient(900px 600px at 0% 100%, var(--bg-glow-2) 0%, transparent 70%),
     var(--color-bg);
   background-attachment: fixed;
   color: var(--color-text);
@@ -584,6 +595,7 @@ a {
 }
 .brand-mark img {
   display: block;
+  filter: var(--logo-filter);
   inline-size: 168px; /* the logo from fliter.co.il, deep green */
   block-size: auto;
 }
@@ -907,7 +919,7 @@ a {
     overlay 0.32s allow-discrete;
 }
 .sheet:popover-open::backdrop {
-  background: rgb(28 27 25 / 0.35);
+  background: var(--color-backdrop);
 }
 @starting-style {
   .sheet:popover-open::backdrop {
@@ -975,7 +987,7 @@ a {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: rgb(255 255 255 / 0.92);
+  background: var(--color-bar);
   backdrop-filter: blur(12px);
   border-block-end: 1px solid var(--color-border-soft);
 }
@@ -1004,7 +1016,7 @@ a {
 .tabbar-always {
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  background: rgb(255 255 255 / 0.94);
+  background: var(--color-bar);
   backdrop-filter: blur(12px);
   border-block-start: 1px solid var(--color-border-soft);
   box-shadow: 0 -4px 16px rgb(28 27 25 / 0.04);
@@ -1915,8 +1927,8 @@ a {
   border-radius: 50%;
 }
 .live-dot-new { background: var(--status-new-fg); box-shadow: 0 0 0 3px var(--status-new-bg); }
-.live-dot-with_vendor { background: #e08a00; box-shadow: 0 0 0 3px var(--status-with-vendor-bg); }
-.live-dot-scheduled { background: var(--status-scheduled-fg); box-shadow: 0 0 0 3px var(--status-scheduled-bg); }
+.live-dot-with_vendor { background: var(--color-border-strong); box-shadow: 0 0 0 3px var(--status-with-vendor-bg); }
+.live-dot-scheduled { background: var(--color-lime-dot); box-shadow: 0 0 0 3px rgb(124 196 23 / 0.2); }
 
 @media (min-width: 768px) {
   .app-shell {
@@ -1973,11 +1985,11 @@ a {
     color: var(--color-ink);
   }
   .menu-link .nav-indicator {
-    background: var(--color-surface);
+    background: var(--color-menu-current);
     box-shadow: 0 1px 2px rgb(17 17 17 / 0.06), 0 4px 12px rgb(17 17 17 / 0.06);
   }
   .menu-link[aria-current="page"]:hover .nav-indicator {
-    background: var(--color-surface);
+    background: var(--color-menu-current);
   }
   .menu-link .nav-pending {
     background: var(--color-row-hover);
@@ -1987,7 +1999,7 @@ a {
     padding: var(--space-3);
     border: 1px solid var(--color-border-soft);
     border-radius: var(--radius-lg);
-    background: rgb(255 255 255 / 0.6);
+    background: var(--color-glass-soft);
   }
 
   /* Collapsed: icons only, the words stay for screen readers. */
@@ -2255,7 +2267,7 @@ a {
   color: var(--color-text);
 }
 .confirm-dialog::backdrop {
-  background: rgb(22 32 80 / 0.45);
+  background: var(--color-backdrop);
 }
 
 /* Loading skeletons (app/loading.tsx). */
@@ -2435,7 +2447,7 @@ a {
   inline-size: 8px;
   block-size: 8px;
   border-radius: 50%;
-  background: #2a2a2a;
+  background: var(--color-chart-on);
 }
 .legend-dot-current {
   background: var(--color-lime-dot);
@@ -2572,10 +2584,10 @@ a {
   inline-size: 10px;
   block-size: 10px;
   border-radius: 50%;
-  background: rgb(17 17 17 / 0.08);
+  background: var(--color-chart-off);
 }
 .dot-col span.is-on {
-  background: #2a2a2a;
+  background: var(--color-chart-on);
 }
 .dot-chart .is-current .dot-col span.is-on {
   background: var(--color-lime-dot);
@@ -2649,7 +2661,7 @@ a {
 }
 .work-list li {
   display: grid;
-  grid-template-columns: 40px minmax(160px, 1fr) auto auto auto;
+  grid-template-columns: 40px minmax(0, 1fr) 172px 88px;
   gap: var(--space-3);
   border-block-start-color: var(--color-border);
 }
@@ -2694,13 +2706,16 @@ a {
   inline-size: 5px;
   block-size: 18px;
   border-radius: 2px;
-  background: rgb(17 17 17 / 0.08);
+  background: var(--color-chart-off);
 }
 .day-bars span.is-on {
-  background: #2a2a2a;
+  background: var(--color-chart-on);
 }
 .day-bars span.is-long {
-  background: var(--status-new-fg);
+  background: var(--color-ink);
+}
+.day-bars span.is-on:not(.is-long) {
+  background: var(--color-border-strong);
 }
 
 .queue {
@@ -2757,14 +2772,15 @@ a {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (min-width: 1101px) and (max-width: 1360px) {
-  /* The work list is narrow beside the queue: the day bars go, the number of days stays under the pill. */
-  .work-list li {
-    grid-template-columns: 40px minmax(0, 1fr) auto auto;
-  }
-  .work-list .days-open {
-    display: none;
-  }
+@media (min-width: 768px) {
+  /* The status sits above the day bars in one column, so every row lines up at any width. */
+  .work-list li { row-gap: var(--space-2); }
+  .work-list .work-icon,
+  .work-list .dash-item-main,
+  .work-list li .btn { grid-row: 1 / span 2; }
+  .work-list .status { grid-column: 3; grid-row: 1; align-self: end; }
+  .work-list .days-open { grid-column: 3; grid-row: 2; align-self: start; }
+  .work-list li .btn { grid-column: 4; }
 }
 @media (max-width: 767px) {
   .dash-header h1 {
@@ -2859,4 +2875,73 @@ a {
 }
 .queue-more[open] summary {
   margin-block-end: var(--space-3);
+}
+
+/* ---------- Strong labels: new / urgent / overdue are a filled black pill (white text 19:1) ---------- */
+.status-new,
+.status-todo-new,
+.status-urgency-urgent,
+.status-reminder-overdue,
+.status-draft-failed {
+  color: var(--color-on-ink);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.nav-badge {
+  background: var(--color-lime);
+  color: var(--color-on-lime);
+}
+
+/* ---------- Night: dark gray glass, light gray text, the same lime ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #ececee; /* "ink" turns light: primary pills are light gray with dark text */
+  --color-ink-soft: #d6d7da;
+  --color-on-ink: #141517;
+  --color-accent: #474b52;
+  --color-accent-soft: #383b40;
+  --color-accent-hover: #51555c;
+  --color-purple: #71767e;
+  --color-lime-dot: #c8f36e; /* one green at night: the light lime itself */
+  --color-menu-current: rgb(255 255 255 / 0.14);
+  --color-chart-on: #d6d7da;
+  --color-chart-off: rgb(255 255 255 / 0.1);
+  --color-bar: rgb(42 44 48 / 0.94);
+  --color-backdrop: rgb(0 0 0 / 0.6);
+  --logo-filter: invert(1) brightness(0.93);
+  --color-bg: #202225;
+  --bg-glow-1: #3d4046;
+  --bg-glow-2: #2d2f33;
+  --color-surface: #303338;
+  --color-glass: rgb(66 69 75 / 0.5);
+  --color-glass-strong: rgb(68 71 78 / 0.62);
+  --color-glass-soft: rgb(255 255 255 / 0.05);
+  --color-surface-muted: #383b40;
+  --color-row-hover: rgb(255 255 255 / 0.05);
+  --color-border-soft: rgb(255 255 255 / 0.12);
+  --color-border: #4a4e55;
+  --color-border-strong: #969ba3;
+  --color-text: #e4e5e8;
+  --color-heading: #f4f5f6;
+  --color-text-muted: #b8bcc3;
+  --color-success: #c8f36e;
+  --status-new-bg: #474b52;
+  --status-with-vendor-fg: #e4e5e8;
+  --status-with-vendor-bg: #474b52;
+  --status-with-vendor-border: #686d75;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.25);
+  --shadow-raised: 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.4);
+  --focus-ring: 0 0 0 2px #202225, 0 0 0 4px #c8f36e;
+}
+.menu-toggle + .menu-toggle {
+  margin-block-start: 0;
+}
+button.sheet-link {
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: inherit;
+  text-align: start;
+  cursor: pointer;
 }

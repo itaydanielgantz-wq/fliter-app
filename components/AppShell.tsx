@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Icon } from "./Icon";
 import { NavigatedFlag } from "./NavigatedFlag";
 import { MenuToggle } from "./MenuToggle";
+import { ThemeToggle } from "./ThemeToggle";
+import { THEME_COOKIE, themeFrom } from "@/lib/theme/theme";
 import { NavLink } from "./NavLink";
 import { BrandMark } from "./BrandMark";
 
@@ -89,7 +91,9 @@ export async function AppShell({
 }) {
   const counts = await shellCounts();
   const faults = counts.faults;
-  const collapsed = (await cookies()).get("fliter-menu")?.value === "collapsed";
+  const jar = await cookies();
+  const collapsed = jar.get("fliter-menu")?.value === "collapsed";
+  const theme = themeFrom(jar.get(THEME_COOKIE)?.value);
   const currentItem = MENU_ITEMS.find((i) => i.href === current) ?? null;
   const initials = user.name.trim().slice(0, 1);
   const moreIsCurrent = MOBILE_MORE.some((i) => i.href === current);
@@ -143,6 +147,7 @@ export async function AppShell({
           </div>
         ) : null}
         <MenuToggle initialCollapsed={collapsed} />
+        <ThemeToggle initial={theme} />
         <form action={signOut} className="menu-footer">
           <span className="menu-user">
             <span className="avatar" aria-hidden="true">
@@ -278,6 +283,9 @@ export async function AppShell({
                 </NavLink>
               </li>
             ))}
+            <li>
+              <ThemeToggle initial={theme} className="sheet-link" />
+            </li>
             <li>
               <a className="sheet-link" href="/api/export" download>
                 <Icon name="download" />

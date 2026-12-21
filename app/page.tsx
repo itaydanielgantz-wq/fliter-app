@@ -161,7 +161,7 @@ function DaysOpen({ days }: { days: number }) {
         ))}
       </span>
       <span className="days-open-n">
-        {days === 1 ? "יום אחד" : `${days} ימים`}
+        {days === 0 ? "נפתחה היום" : days === 1 ? "יום אחד" : `${days} ימים`}
       </span>
     </span>
   );

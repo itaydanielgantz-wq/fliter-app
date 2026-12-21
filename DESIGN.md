@@ -10,7 +10,7 @@
 
 The tokens live as CSS custom properties in `:root` of `app/globals.css`. Use the token, never a raw value.
 **Theme rule:** every color, border and shadow is a token, so a dark theme can be added later by overriding the
-tokens only (for example under `[data-theme="dark"]`), without touching a component. No dark theme is built yet.
+tokens only (for example under `[data-theme="dark"]`), without touching a component. The night theme does exactly that.
 
 ## Principles
 
@@ -22,32 +22,25 @@ tokens only (for example under `[data-theme="dark"]`), without touching a compon
 
 ## Colors
 
-| Token | Value | Use |
-|---|---|---|
-| `--color-ink` / `--color-primary` | `#111111` | Primary buttons (black pills, white text 19:1), headings, the current menu item's icon and words. |
-| `--color-primary-hover` | `#2B2B2B` | Primary button hover. |
-| `--color-brand-blue` | `#111111` | Kept name: the focus ring. |
-| `--color-accent` | `#E6E8EB` | Light gray: selected chips, the phone tab's active pill. |
-| `--color-accent-soft` | `#F2F3F5` | Table header, soft tints, the "tap registered" tint. |
-| `--color-accent-strong` | `#111111` | Links and text accents (underlined). |
-| `--color-lime` / `--color-on-lime` | `#C8F36E` / `#1D3300` | "Good" pills: the trend chip, the count chips beside card titles (13:1). |
-| `--color-lime-dot` | `#7CC417` | This month in the dot chart and the legend dot (decorative, always with words). |
-| `--color-ending` | `#F5A524` | Amber: "lease ending" in the donut (decorative; always next to words). |
-| `--color-purple` | `#A3A8B0` | Kept name: gray, "vacant" in the donut. |
-| `--color-bg` | `#E8EAED` | Page background, with two soft white radial glows (`body`). |
-| `--color-glass` / `--color-glass-strong` | white at 70% / 86% | Cards, panels, the menu / the hero, with `--glass-blur` (`backdrop-filter`). |
-| `--color-surface` | `#FFFFFF` | Inputs, popovers, queue cards, the current menu item's pill. |
-| `--color-border-soft` | white at 90% | The bright rim around glass cards. |
-| `--color-border` | `#E1E3E7` | Dividers inside cards and tables, secondary button borders. |
-| `--color-border-strong` | `#8A8F98` | Input borders (3.3:1, non-text). |
-| `--color-text` / `--color-heading` | `#141414` / `#0B0B0B` | Body text / titles. |
-| `--color-text-muted` | `#5B6069` | Labels and helper text (6.4:1 on white, 5.3:1 on the background). |
-| `--color-danger` | `#C2185B` | Pink: overdue, urgent, destructive. |
-| `--color-whatsapp` | `#1F7A45` | The WhatsApp button (white text 5.4:1). |
+**Black, gray and lime green only** (Itay, 21.12.2026). No red, orange, amber or blue anywhere, statuses included.
 
-Status label colors are unchanged (red new, orange with vendor, blue scheduled, green closed: the plan's rule).
-Focus ring: 2px white then 2px ink. All text/background pairs meet WCAG AA (4.5:1).
-`--font-mono` (system monospace) is for numbers, times and counts only, never Hebrew words.
+| Token | Day | Night | Use |
+|---|---|---|---|
+| `--color-ink` / `--color-on-ink` | `#111111` / white | `#ECECEE` / `#141517` | Primary pills, headings, links, urgent. Flips to light gray at night. |
+| `--color-bg` | `#E8EAED` | `#202225` | Page background, with two soft glows. |
+| `--color-glass`, `-strong`, `-soft` | white, translucent | gray, translucent | Cards, menu / hero / user box, with `--glass-blur`. |
+| `--color-surface` | white | `#303338` | Inputs, popovers, queue cards. |
+| `--color-text` / `--color-text-muted` | `#141414` / `#5B6069` | `#E4E5E8` / `#B8BCC3` | Body / helper text. |
+| `--color-lime` / `--color-on-lime` | `#C8F36E` / `#1D3300` | same | Good, closed, occupied, count chips, the WhatsApp button. |
+| `--color-lime-dot` | `#7CC417` | `#C8F36E` | Dots and the donut (darker by day so it shows on white). |
+| `--color-chart-on` / `-off` | dark / faint gray | light / faint gray | Dot chart and day bars. |
+
+**Status labels** (the words carry the meaning, the shade orders them): new, urgent and overdue = filled ink pill;
+with vendor and pending = gray; scheduled = ink outline; closed, occupied and signed = lime.
+
+**Night mode:** `<html data-theme="light|dark">`, set by the server from the `fliter-theme` cookie (`lib/theme/theme.ts`;
+no cookie = day). `ThemeToggle` ("מצב לילה" / "מצב יום") sits in the side menu and in the phone's "עוד" sheet.
+The dark block in `app/globals.css` overrides tokens only. Never write a raw color in a component.
 
 ## Type
 
@@ -231,8 +224,7 @@ Only figures derived from existing data (no collection or invoices). Order, top 
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
    - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
      החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then three
-     rows with dotted leaders and mono numbers: תפוסה, לקראת סיום חוזה, תקלות פתוחות (red number via `.kpi-alert`
-     while a new fault waits). Each is a link to its list.
+     rows with dotted leaders and mono numbers: תפוסה, לקראת סיום חוזה, תקלות פתוחות . Each is a link to its list.
    - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
      its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
      6 months on a phone. Each month keeps its amount for screen readers.
@@ -241,7 +233,7 @@ Only figures derived from existing data (no collection or invoices). Order, top 
 3. **Work row** (`.dash-row-work`, 1.6fr / 1fr; stacked under 1100px):
    - **לטפל היום** (`#home-todo`, lime count chip): new faults, waiting for the owner, visits today, then the longest
      open, at most 8. Each row: a wrench tile, the address + muted detail, a strip of 14 day bars (one per day open,
-     red from 7 days; hidden from 1101 to 1360px and on a phone) with "N ימים", the status pill, "לתקלה".
+     darker from 7 days, under the status pill; hidden on a phone) with "N ימים", the status pill, "לתקלה".
    - **דורש טיפול עכשיו** (`#home-urgent`, lime count chip): a queue of white cards (`.queue-item`): a small kind
      line (תקלה חדשה / אישור בעל הדירה / חידוש חוזה, with hours or days), the address, the detail, then the status
      pill and one black button. Items come from `lib/dashboard/attention.ts`; "לטפל היום" skips the faults listed here.

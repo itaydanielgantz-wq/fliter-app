@@ -23,7 +23,9 @@ export type IconName =
   | "chevron"
   | "grid"
   | "table"
-  | "columns";
+  | "columns"
+  | "moon"
+  | "sun";
 
 export const MENU_ITEMS = [
   { href: "/", label: "לוח בקרה", icon: "home" },
