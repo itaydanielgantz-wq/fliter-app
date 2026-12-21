@@ -60,7 +60,7 @@
   --status-closed-border: #8fdcb7;
 
   /* Type */
-  --font-sans: var(--font-heebo), "Heebo", system-ui, "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
+  --font-sans: var(--font-open-sans-hebrew), "Open Sans Hebrew", var(--font-heebo), "Heebo", system-ui, "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
   --text-xs: 0.875rem; /* 14px: captions, table meta */
   --text-sm: 1rem; /* 16px: secondary text, labels */
   --text-base: 1.125rem; /* 18px: body, table cells, buttons */
