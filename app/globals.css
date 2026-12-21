@@ -27,7 +27,6 @@
   --color-lime-dot: #7cc417; /* small dots and the hero chart's current month (decorative, always with words) */
   --color-on-lime: #1d3300;
   --color-lime-border: #a9d94f;
-  --color-ending: var(--color-lime-dot); /* "lease ending" in the donut (decorative, always with words) */
   --color-purple: #c4c8ce; /* kept name: light gray, "vacant" in the donut */
   --color-chart-on: #2a2a2a; /* filled dots and day bars */
   --color-chart-off: rgb(17 17 17 / 0.08); /* empty dots and day bars */
@@ -1422,8 +1421,8 @@ a {
 /* ---------- Dashboard (DESIGN.md "Dashboard") ---------- */
 
 :root {
-  --tone-rented: var(--color-brand-blue);
-  --tone-ending: var(--color-ending);
+  --tone-rented: var(--color-lime-dot); /* green = good, as in the "מושכרת" label */
+  --tone-ending: var(--color-ink);
   --tone-vacant: var(--color-purple);
 }
 .tone-rented { background: var(--tone-rented); }
@@ -2944,4 +2943,10 @@ button.sheet-link {
   font-weight: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+/* Hints inside fields: the browser's default gray is too dark at night (2.75:1). */
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
 }

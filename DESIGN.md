@@ -32,7 +32,7 @@ tokens only (for example under `[data-theme="dark"]`), without touching a compon
 | `--color-surface` | white | `#303338` | Inputs, popovers, queue cards. |
 | `--color-text` / `--color-text-muted` | `#141414` / `#5B6069` | `#E4E5E8` / `#B8BCC3` | Body / helper text. |
 | `--color-lime` / `--color-on-lime` | `#C8F36E` / `#1D3300` | same | Good, closed, occupied, count chips, the WhatsApp button. |
-| `--color-lime-dot` | `#7CC417` | `#C8F36E` | Dots and the donut (darker by day so it shows on white). |
+| `--color-lime-dot` | `#7CC417` | `#C8F36E` | Dots, and "rented" in the donut (ending = ink, vacant = gray). Darker by day so it shows on white. |
 | `--color-chart-on` / `-off` | dark / faint gray | light / faint gray | Dot chart and day bars. |
 
 **Status labels** (the words carry the meaning, the shade orders them): new, urgent and overdue = filled ink pill;
