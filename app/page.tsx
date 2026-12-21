@@ -33,6 +33,8 @@ export const metadata = { title: "לוח בקרה · פליטר" };
 
 /** How many faults "לטפל היום" shows at most. */
 const TODO_MAX = 8;
+/** How many cards "דורש טיפול עכשיו" shows before "עוד N דברים". */
+const QUEUE_SHOWN = 5;
 /** How many lines "פעילות אחרונה" shows. */
 const ACTIVITY_MAX = 6;
 
@@ -428,6 +430,78 @@ export default async function HomePage() {
   const statKpis = kpis.filter((k) => k !== incomeKpi);
   const firstUrgent = urgent[0] ?? null;
 
+  const queueItem = (u: Attention<TicketRow, LeaseRow>) => {
+    if (u.kind === "renewal") {
+      const p = one(u.lease.properties);
+      return (
+        <li key={`lease-${u.lease.id}`} className="queue-item">
+          <p className="queue-meta">
+            <span className="queue-kind">חידוש חוזה</span>
+            <span>
+              <span className="mono">{u.daysLeft}</span> ימים
+            </span>
+          </p>
+          <b>{apartment(p)}</b>
+          <span className="muted">
+            {p?.city} · החוזה מסתיים בעוד {u.daysLeft} ימים
+          </span>
+          <div className="queue-actions">
+            <span
+              className={`status ${u.daysLeft <= 60 ? "status-todo-new" : "status-reminder"}`}
+            >
+              {u.reason}
+            </span>
+            {p ? (
+              <Link
+                className="btn btn-primary btn-sm"
+                href={`/properties/${p.id}#renewal`}
+              >
+                לחידוש החוזה
+              </Link>
+            ) : null}
+          </div>
+        </li>
+      );
+    }
+    const t = u.fault;
+    return (
+      <li key={`fault-${t.id}`} className="queue-item">
+        <p className="queue-meta">
+          <span className="queue-kind">
+            {u.kind === "stale" ? "תקלה חדשה" : "אישור בעל הדירה"}
+          </span>
+          {u.kind === "stale" ? (
+            <span>
+              <span className="mono">{u.hours}</span> שעות
+            </span>
+          ) : null}
+        </p>
+        <b>{apartment(one(t.properties))}</b>
+        <span className="muted">
+          {t.category}
+          {t.description ? `: ${t.description}` : ""}
+        </span>
+        <div className="queue-actions">
+          {u.kind === "stale" ? (
+            <span className="status status-todo-new">
+              תקלה חדשה בלי טיפול כבר {u.hours} שעות
+            </span>
+          ) : (
+            <span className="status status-todo-owner">
+              מחכה לאישור בעל הדירה,{" "}
+              <span className="ltr">
+                {formatShekels(toMoney(t.estimated_cost)!)}
+              </span>
+            </span>
+          )}
+          <Link className="btn btn-primary btn-sm" href={`/tickets/${t.id}`}>
+            לתקלה
+          </Link>
+        </div>
+      </li>
+    );
+  };
+
   return (
     <AppShell current="/" user={user}>
       <header className="page-header dash-header">
@@ -561,7 +635,9 @@ export default async function HomePage() {
           ) : null}
         </section>
 
-        <div className="dash-row dash-row-work">
+        <div
+          className={`dash-row dash-row-work${todos.length === 0 ? " is-single" : ""}`}
+        >
           <Panel
             id="home-todo"
             title="לטפל היום"
@@ -610,78 +686,19 @@ export default async function HomePage() {
             {urgent.length === 0 ? (
               <Empty>אין כרגע דברים דחופים</Empty>
             ) : (
-              <ul className="queue">
-                {urgent.map((u) => {
-                  if (u.kind === "renewal") {
-                    const p = one(u.lease.properties);
-                    return (
-                      <li key={`lease-${u.lease.id}`} className="queue-item">
-                        <p className="queue-meta">
-                          <span className="queue-kind">חידוש חוזה</span>
-                          <span className="ltr mono">{u.daysLeft} ימים</span>
-                        </p>
-                        <b>{apartment(p)}</b>
-                        <span className="muted">
-                          {p?.city} · החוזה מסתיים בעוד {u.daysLeft} ימים
-                        </span>
-                        <div className="queue-actions">
-                          <span
-                            className={`status ${u.daysLeft <= 60 ? "status-todo-new" : "status-reminder"}`}
-                          >
-                            {u.reason}
-                          </span>
-                          {p ? (
-                            <Link
-                              className="btn btn-primary btn-sm"
-                              href={`/properties/${p.id}#renewal`}
-                            >
-                              לחידוש החוזה
-                            </Link>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  }
-                  const t = u.fault;
-                  return (
-                    <li key={`fault-${t.id}`} className="queue-item">
-                      <p className="queue-meta">
-                        <span className="queue-kind">
-                          {u.kind === "stale" ? "תקלה חדשה" : "אישור בעל הדירה"}
-                        </span>
-                        {u.kind === "stale" ? (
-                          <span className="mono">{u.hours} שעות</span>
-                        ) : null}
-                      </p>
-                      <b>{apartment(one(t.properties))}</b>
-                      <span className="muted">
-                        {t.category}
-                        {t.description ? `: ${t.description}` : ""}
-                      </span>
-                      <div className="queue-actions">
-                        {u.kind === "stale" ? (
-                          <span className="status status-todo-new">
-                            תקלה חדשה בלי טיפול כבר {u.hours} שעות
-                          </span>
-                        ) : (
-                          <span className="status status-todo-owner">
-                            מחכה לאישור בעל הדירה,{" "}
-                            <span className="ltr">
-                              {formatShekels(toMoney(t.estimated_cost)!)}
-                            </span>
-                          </span>
-                        )}
-                        <Link
-                          className="btn btn-primary btn-sm"
-                          href={`/tickets/${t.id}`}
-                        >
-                          לתקלה
-                        </Link>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="queue">
+                  {urgent.slice(0, QUEUE_SHOWN).map(queueItem)}
+                </ul>
+                {urgent.length > QUEUE_SHOWN ? (
+                  <details className="queue-more">
+                    <summary>עוד {urgent.length - QUEUE_SHOWN} דברים</summary>
+                    <ul className="queue">
+                      {urgent.slice(QUEUE_SHOWN).map(queueItem)}
+                    </ul>
+                  </details>
+                ) : null}
+              </>
             )}
           </Panel>
         </div>

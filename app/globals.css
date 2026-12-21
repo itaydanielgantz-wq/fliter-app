@@ -2818,3 +2818,45 @@ a {
     grid-column: 1 / -1;
   }
 }
+
+/* No faults to do today: the queue takes the full row and lays its cards out in columns (no empty hole beside it). */
+.dash-row-work.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dash-row-work.is-single .queue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.dash-header {
+  flex-wrap: wrap;
+}
+.dash-header h1 {
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  /* The strip's sentence gets the full width, its button goes under it. */
+  .hero-strip p {
+    flex: 1 1 calc(100% - 48px);
+  }
+  .hero-strip .btn {
+    margin-inline-start: auto;
+  }
+}
+.queue-more {
+  margin-block-start: var(--space-3);
+}
+.queue-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+.queue-more[open] summary {
+  margin-block-end: var(--space-3);
+}

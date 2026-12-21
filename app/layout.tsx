@@ -22,7 +22,7 @@ const openSansHebrew = localFont({
 const heebo = Heebo({
   variable: "--font-heebo",
   subsets: ["hebrew", "latin"],
-  weight: ["400", "700"],
+  weight: ["300", "400", "700"], // 300 for the ₪ beside the hero's light number
   display: "swap",
   preload: false,
 });
