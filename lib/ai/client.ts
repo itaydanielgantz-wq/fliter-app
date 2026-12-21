@@ -8,6 +8,8 @@ import {
   MOCK_QA_ANSWER,
   MOCK_QA_FAIL_MARKER,
   MOCK_QA_QUOTE,
+  MOCK_TRIAGE_FAIL_MARKER,
+  mockTriage,
 } from "./mock-data";
 
 /**
@@ -66,6 +68,16 @@ function attachedBytes(params: unknown): string {
 }
 
 const mockParse = async (params: unknown) => {
+  // Fault triage (lib/ai/fault-triage.ts): recognised by its system prompt, answered from keywords.
+  const system = (params as { system?: unknown }).system;
+  if (typeof system === "string" && system.startsWith("אתה ממיין תקלות")) {
+    const text = String((params as { messages?: { content?: unknown }[] }).messages?.[0]?.content ?? "");
+    if (text.includes(MOCK_TRIAGE_FAIL_MARKER)) {
+      return { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: null }, content: [], parsed_output: null };
+    }
+    const triage = mockTriage(text);
+    return { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: JSON.stringify(triage) }], parsed_output: triage };
+  }
   const bytes = attachedBytes(params);
   const g = globalThis as { __fliterMockSeen?: Set<string> };
   const seen = (g.__fliterMockSeen ??= new Set<string>());

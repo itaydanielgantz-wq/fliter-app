@@ -2256,3 +2256,20 @@ a {
   background: var(--color-surface-muted);
   border-color: var(--color-border);
 }
+
+/* Fault urgency (AI triage, confirmed by Li): always with its word. */
+.status-urgency-urgent {
+  color: var(--status-new-fg);
+  background: var(--status-new-bg);
+  border-color: var(--status-new-border);
+}
+.status-urgency-normal {
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
+}
+.status-urgency-low {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}

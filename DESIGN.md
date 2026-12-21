@@ -121,6 +121,9 @@ Apartment status: `.status-occupied` (green, "מושכרת") and `.status-vacant
 Lease renewal (`.status-renewal-<status>`): asked (blue, "נשלחה הודעה לשוכר"), renewing (amber, "מחדשים"),
 signed (green, "החידוש נחתם"), not_renewing (gray, "לא מחדשים"). The apartment card's "חידוש חוזה" section
 (`#renewal`) shows from 90 days before the end: the drafted WhatsApp message per tenant, then "מה השוכר ענה?" buttons.
+Fault urgency (`.status-urgency-<urgent|normal|low>`): pink "דחוף", blue "רגיל", gray "יכול לחכות". It is set only
+when Li confirms the ticket's "הצעת מיון" (AI triage: category, urgency, vendor, a line for the vendor message, and why;
+always labelled as a suggestion that can be wrong). After she confirms, the vendor step opens with that vendor and line.
 Lease reminders: `.status-reminder` (amber, coming up) and `.status-reminder-overdue` (pink, the option notice date passed: "עבר").
 Wrap several labels in `.status-row`.
 

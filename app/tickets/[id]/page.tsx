@@ -11,6 +11,8 @@ import { formatArrival, isoToIsraelLocal } from "@/lib/tickets/israel-time";
 import { isTicketStatus, TICKET_STATUS_LABELS, type TicketStatus } from "@/lib/tickets/status";
 import { formatIsraelDate } from "@/lib/tenant/format";
 import { createClient } from "@/lib/supabase/server";
+import { TriageSchema, URGENCY_LABELS, type Urgency } from "@/lib/ai/schemas";
+import { TriagePanel } from "./triage";
 import { ArrivalStep, CloseStep, CostStep, LoggedWhatsApp, ResolveStep, VendorStep, type VendorOption } from "./steps";
 
 export const metadata = { title: "תקלה · פליטר" };
@@ -47,6 +49,9 @@ type Ticket = {
   payer: Payer | null;
   owner_charge: number | string | null;
   opened_by: "tenant" | "staff";
+  urgency: Urgency | null;
+  triage: unknown;
+  triage_confirmed_at: string | null;
   created_at: string;
   closed_at: string | null;
   properties: Property | Property[] | null;
@@ -91,7 +96,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { data: row } = await supabase
     .from("tickets")
     .select(
-      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, opened_by, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, owners(name, phone, approval_limit)), leases(id, lease_tenants(name, phone))",
+      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, owners(name, phone, approval_limit)), leases(id, lease_tenants(name, phone))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -125,6 +130,11 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const description = ticket.description ?? "";
   const vendors = (vendorRows ?? []) as VendorOption[];
   const vendor = vendors.find((v) => v.id === ticket.vendor_id) ?? null;
+  // AI triage: a stored suggestion (only applied once Li confirms it).
+  const parsedTriage = TriageSchema.safeParse(ticket.triage);
+  const triage = parsedTriage.success ? parsedTriage.data : null;
+  const triageConfirmed = Boolean(triage && ticket.triage_confirmed_at);
+  const triageVendor = triage?.vendorId ? (vendors.find((v) => v.id === triage.vendorId) ?? null) : null;
   const names = new Map(((userRows ?? []) as { user_id: string; name: string }[]).map((u) => [u.user_id, u.name]));
   const events = (eventRows ?? []) as Event[];
 
@@ -168,6 +178,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             <StatusLabel status={status} />
             {!closed && <span className="muted">פתוחה {daysOpen(ticket.created_at, now)} ימים</span>}
             {recurring && <span className="status status-reminder">תקלה חוזרת</span>}
+            {ticket.urgency && <span className={`status status-urgency-${ticket.urgency}`}>{URGENCY_LABELS[ticket.urgency]}</span>}
           </p>
         </div>
         <div className="btn-row">
@@ -281,6 +292,12 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           </Section>
         )}
 
+        {!closed && (
+          <Section id="triage" title="הצעת מיון">
+            <TriagePanel ticketId={ticket.id} triage={triage} confirmed={triageConfirmed} vendorName={triageVendor?.name ?? null} />
+          </Section>
+        )}
+
         <Section id="vendor" title="שליחה לספק">
           {closed ? (
             <p style={{ margin: 0 }}>{vendor ? `הספק: ${vendor.name}` : <span className="muted">לא נשלחה לספק.</span>}</p>
@@ -288,12 +305,13 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             <>
               {vendor && <p style={{ margin: 0 }}>הספק עכשיו: {vendor.name}</p>}
               <VendorStep
+                key={triageConfirmed ? `triage-${ticket.triage_confirmed_at}` : "manual"}
                 ticketId={ticket.id}
                 vendors={vendors}
-                currentVendorId={ticket.vendor_id}
+                currentVendorId={ticket.vendor_id ?? (triageConfirmed ? (triageVendor?.id ?? null) : null)}
                 address={`${property.address}, ${property.city}`}
                 unit={property.unit}
-                description={description}
+                description={triageConfirmed && triage ? triage.vendorNote : description}
                 tenantName={tenant?.name ?? "לא ידוע"}
                 tenantPhone={tenant?.phone ?? "לא ידוע"}
               />
