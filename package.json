@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "eval:extract": "tsx --conditions=react-server scripts/eval-extract.ts",
-    "eval:qa": "tsx --conditions=react-server scripts/eval-qa.ts"
+    "eval:qa": "tsx --conditions=react-server scripts/eval-qa.ts",
+    "import:apartments": "tsx scripts/import-apartments.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
