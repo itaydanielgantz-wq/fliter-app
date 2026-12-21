@@ -40,7 +40,7 @@ export const SEED_PROPERTIES = {
     bedekContractorName: "שמעון בנייה",
     bedekContractorPhone: "050-9009001",
   },
-  /** Occupied, its active lease ends in exactly 100 days (the only end120 reminder). */
+  /** Occupied, its active lease ends in exactly 75 days (the only end90 reminder). */
   bialik: { id: "00000000-0000-4000-8000-0000000000c2", address: "ביאליק 15", city: "רמת גן", unit: "3" },
   /** Vacant, no lease. */
   herzl: { id: "00000000-0000-4000-8000-0000000000c3", address: "הרצל 40", city: "תל אביב", unit: "8" },
@@ -53,7 +53,7 @@ export const SEED_LEASES = {
     propertyId: SEED_PROPERTIES.dizengoff.id,
     token: "seedtoken-dizengoff-active-0001",
   },
-  /** Active, on bialik. end = today+100, option notice today+40 (no option reminder). */
+  /** Active, on bialik. end = today+75, option notice today+40 (no option reminder). */
   bialikActive: {
     id: "00000000-0000-4000-8000-0000000000d2",
     propertyId: SEED_PROPERTIES.bialik.id,

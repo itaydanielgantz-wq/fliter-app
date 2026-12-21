@@ -42,7 +42,7 @@ async function openRenewal(page: Page) {
   await expect(page).toHaveURL(/path=continue/);
 }
 
-test("renewal: approving new dates updates the lease, the end120 reminder goes away, the token stays", async ({ page }) => {
+test("renewal: approving new dates updates the lease, the end90 reminder goes away, the token stays", async ({ page }) => {
   test.setTimeout(120_000);
   // It adds a lease_documents row (new-contract.spec counts those): bialik's lock first, then the row-counts lock.
   await withLock(BIALIK_LEASE_LOCK, () => withLock(ROW_COUNTS_LOCK, async () => {
@@ -54,6 +54,8 @@ test("renewal: approving new dates updates the lease, the end120 reminder goes a
     const ticketsBefore = await countRows("tickets", "property_id", bialik.id);
     const newEnd = addDays(todayInIsrael(), 730); // about two years out
     try {
+      // Li had marked the renewal signed; saving the new dates clears it for the next period.
+      await svc.from("leases").update({ renewal_status: "signed" }).eq("id", bialikLease.id);
       await page.goto(`/properties/${bialik.id}`);
       await expect(page.getByRole("region", { name: "תזכורות" })).toContainText("החוזה מסתיים");
 
@@ -99,6 +101,8 @@ test("renewal: approving new dates updates the lease, the end120 reminder goes a
       expect(after!.option_notice_date).toBe(before.option_notice_date);
       expect(after!.token).toBe(before.token);
       expect(after!.status).toBe("active");
+      const { data: renewalAfter } = await svc.from("leases").select("renewal_status").eq("id", bialikLease.id).single();
+      expect(renewalAfter!.renewal_status).toBeNull();
 
       const { data: docsAfter } = await svc.from("lease_documents").select("id, kind, path").eq("lease_id", bialikLease.id);
       const added = (docsAfter ?? []).filter((d) => !docIdsBefore.has(d.id as string));
@@ -118,6 +122,8 @@ test("renewal: approving new dates updates the lease, the end120 reminder goes a
           option_notice_date: before.option_notice_date,
           status: before.status,
           token: before.token,
+          renewal_status: null,
+          renewal_status_at: null,
         })
         .eq("id", bialikLease.id);
       if (restoreError) throw new Error(`restoring bialik's lease failed: ${restoreError.message}`);

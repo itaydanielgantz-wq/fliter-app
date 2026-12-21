@@ -807,6 +807,7 @@ a {
   line-height: var(--leading-tight);
   text-align: center;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -1060,6 +1061,9 @@ a {
     inset: auto 0 0 0;
     z-index: 10;
     display: grid;
+    grid-auto-flow: row;
+    /* home, apartments, faults, "שאלה על חוזה" (longest word, wider), "עוד" */
+    grid-template-columns: 1fr 1fr 1fr 1.4fr 1fr;
     padding-block-end: env(safe-area-inset-bottom);
   }
 
@@ -1231,6 +1235,7 @@ a {
   line-height: var(--leading-tight);
 }
 .kpi-value {
+  white-space: nowrap; /* "13,000 ₪" never breaks before the ₪ */
   font-size: 2.75rem; /* 44px: read from across the desk */
   font-weight: var(--weight-bold);
   line-height: 1;
@@ -1693,8 +1698,9 @@ a {
   margin-inline-start: auto;
 }
 @media (max-width: 767px) {
-  .income-chart li:not(.is-current) .income-value {
-    visibility: hidden; /* too tight on a phone: only this month's number shows */
+  /* 12 month names don't fit on a phone: show the last 6 months, each with its number. */
+  .income-chart li:nth-child(-n + 6) {
+    display: none;
   }
 }
 
@@ -1708,11 +1714,17 @@ a {
     justify-content: flex-end;
     min-width: 0;
   }
+  .topbar-actions {
+    flex-wrap: wrap;
+  }
   .topbar-search {
-    flex: 1 1 auto;
+    flex: 1 1 280px;
+    min-width: 280px; /* never shrinks into an unreadable circle (PC check at 1024 and 800px) */
   }
   .topbar-search .input {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
   }
 }
 
@@ -1766,10 +1778,10 @@ a {
 }
 .topbar-bell .nav-badge {
   position: absolute;
-  inset-block-start: 2px;
-  inset-inline-end: 0;
-  min-width: 20px;
-  height: 20px;
+  inset-block-start: 0;
+  inset-inline-end: -4px; /* sits on the corner, clear of the bell */
+  min-width: 18px;
+  height: 18px;
   font-size: 0.75rem;
 }
 
@@ -2026,7 +2038,7 @@ a {
 /* Faults board: one column per stage, right to left in RTL. */
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(240px, 1fr));
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
   gap: var(--space-4);
   overflow-x: auto;
   padding-block-end: var(--space-2);
@@ -2197,6 +2209,11 @@ a {
   gap: var(--space-4);
 }
 
+@media (min-width: 768px) and (max-width: 1279px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* all 4 stages visible, no sideways scroll */
+  }
+}
 @media (max-width: 767px) {
   .board {
     grid-template-columns: repeat(4, minmax(78vw, 1fr));
@@ -2211,4 +2228,31 @@ a {
   .table th {
     position: static;
   }
+}
+
+/* "דורש טיפול עכשיו": a pink edge when something waits. */
+.dash-urgent {
+  border-color: var(--status-new-border);
+  border-inline-start: 4px solid var(--status-new-fg);
+}
+/* Lease renewal status (DESIGN.md "Status labels"). */
+.status-renewal-asked {
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
+}
+.status-renewal-renewing {
+  color: var(--status-with-vendor-fg);
+  background: var(--status-with-vendor-bg);
+  border-color: var(--status-with-vendor-border);
+}
+.status-renewal-signed {
+  color: var(--status-closed-fg);
+  background: var(--status-closed-bg);
+  border-color: var(--status-closed-border);
+}
+.status-renewal-not_renewing {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
 }

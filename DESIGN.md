@@ -118,6 +118,9 @@ Contract drafts (review queue) reuse the same colors: `.status-draft-failed` (pi
 `.status-draft-ready` (amber, "מוכן לבדיקה"), `.status-draft-waiting` (blue, "ממתין").
 
 Apartment status: `.status-occupied` (green, "מושכרת") and `.status-vacant` (blue, "פנויה").
+Lease renewal (`.status-renewal-<status>`): asked (blue, "נשלחה הודעה לשוכר"), renewing (amber, "מחדשים"),
+signed (green, "החידוש נחתם"), not_renewing (gray, "לא מחדשים"). The apartment card's "חידוש חוזה" section
+(`#renewal`) shows from 90 days before the end: the drafted WhatsApp message per tenant, then "מה השוכר ענה?" buttons.
 Lease reminders: `.status-reminder` (amber, coming up) and `.status-reminder-overdue` (pink, the option notice date passed: "עבר").
 Wrap several labels in `.status-row`.
 
@@ -217,13 +220,16 @@ Only figures derived from existing data (no collection or invoices). Order, top 
 2. **KPI row** (`nav.kpi-row.dash-kpis`, aria-label "מספרים על התיק"), 4 link cards with an icon: תפוסה (percent, a
    progress bar, "X מתוך Y דירות מושכרות"), שכר דירה צפוי החודש (with the change from last month), לקראת סיום חוזה,
    תקלות פתוחות (`.kpi-alert` when a new fault waits). 4 across, 2 across under 1100px, 1 under 360px.
-3. **Row 2** (`.dash-row-2-1`, 2fr / 1fr): "הכנסה צפויה לפי חודש" (12 light-blue bars, this month bright blue, labels in
+3. **דורש טיפול עכשיו** (`#home-urgent`, full width, a pink inline-start edge `.dash-urgent` while it has rows): a new
+   fault untouched for 24 hours, a fault waiting for the owner's approval, a lease at 90/60 days whose renewal isn't
+   settled (`lib/dashboard/attention.ts`). "לטפל היום" then skips the faults listed here.
+4. **Row 2** (`.dash-row-2-1`, 2fr / 1fr): "הכנסה צפויה לפי חודש" (12 light-blue bars, the last 6 on a phone, this month bright blue, labels in
    thousands with the caption "באלפי ₪") and "התיק שלך: N דירות" (a donut, `role="img"`, with a legend in words:
    מושכרות / לקראת סיום חוזה / פנויות).
-4. **Row 3** (`.dash-row-3`, 3 columns; 2 under 1280px with the last one full width; 1 under 1024px): "לקראת סיום חוזה",
+5. **Row 3** (`.dash-row-3`, 3 columns; 2 under 1280px with the last one full width; 1 under 1024px): "לקראת סיום חוזה",
    "בחיפוש שוכרים", "לטפל היום" (new faults, waiting for the owner, visits today, then the longest open, at most 8).
    Each row (`.dash-list`): what (bold address + muted detail), a status pill with words, one small button.
-5. **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
+6. **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
 
-The dashboard is built from separate cards so more can be added later (for example "דורש טיפול עכשיו", tenant leads
+The dashboard is built from separate cards so more can be added later (for example tenant leads
 from the posting module, or management fees once a lease has that field).

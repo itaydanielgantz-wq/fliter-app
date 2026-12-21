@@ -19,21 +19,27 @@ describe("date helpers", () => {
   });
 });
 
-describe("leaseReminders: end120", () => {
-  it("120 days to the end date → one end120 reminder", () => {
-    const end = addDays(TODAY, 120);
-    expect(leaseReminders(lease({ end_date: end }), TODAY)).toEqual([{ kind: "end120", dueDate: end, daysLeft: 120 }]);
+describe("leaseReminders: end90 / end60", () => {
+  it("90 days to the end date → one end90 reminder", () => {
+    const end = addDays(TODAY, 90);
+    expect(leaseReminders(lease({ end_date: end }), TODAY)).toEqual([{ kind: "end90", dueDate: end, daysLeft: 90 }]);
   });
 
-  it("121 days to the end date → nothing", () => {
-    expect(leaseReminders(lease({ end_date: addDays(TODAY, 121) }), TODAY)).toEqual([]);
+  it("91 days to the end date → nothing (the old 120-day reminder is gone)", () => {
+    expect(leaseReminders(lease({ end_date: addDays(TODAY, 91) }), TODAY)).toEqual([]);
+    expect(leaseReminders(lease({ end_date: addDays(TODAY, 120) }), TODAY)).toEqual([]);
   });
 
-  it("ends today (0 days) → end120 with 0 days left", () => {
-    expect(leaseReminders(lease({ end_date: TODAY }), TODAY)).toEqual([{ kind: "end120", dueDate: TODAY, daysLeft: 0 }]);
+  it("61 days → end90; 60 days → end60", () => {
+    expect(leaseReminders(lease({ end_date: addDays(TODAY, 61) }), TODAY)[0].kind).toBe("end90");
+    expect(leaseReminders(lease({ end_date: addDays(TODAY, 60) }), TODAY)[0].kind).toBe("end60");
   });
 
-  it("end date already passed → no end120", () => {
+  it("ends today (0 days) → end60 with 0 days left", () => {
+    expect(leaseReminders(lease({ end_date: TODAY }), TODAY)).toEqual([{ kind: "end60", dueDate: TODAY, daysLeft: 0 }]);
+  });
+
+  it("end date already passed → no end reminder", () => {
     expect(leaseReminders(lease({ end_date: addDays(TODAY, -1) }), TODAY)).toEqual([]);
   });
 
@@ -48,9 +54,9 @@ describe("leaseReminders: end120", () => {
   });
 
   it("a renewal that replaces the dates removes the reminder (shown exactly once before)", () => {
-    const before = leaseReminders(lease({ end_date: addDays(TODAY, 100), option_notice_date: addDays(TODAY, 40) }), TODAY);
+    const before = leaseReminders(lease({ end_date: addDays(TODAY, 75), option_notice_date: addDays(TODAY, 40) }), TODAY);
     expect(before).toHaveLength(1);
-    expect(before[0].kind).toBe("end120");
+    expect(before[0].kind).toBe("end90");
     const renewed = leaseReminders(lease({ end_date: addDays(TODAY, 465), option_notice_date: addDays(TODAY, 405) }), TODAY);
     expect(renewed).toEqual([]);
   });
@@ -83,17 +89,17 @@ describe("leaseReminders: option", () => {
     expect(leaseReminders(lease({ option_notice_date: addDays(TODAY, -8) }), TODAY)).toEqual([]);
   });
 
-  it("both reminders at once: end120 first, then option", () => {
+  it("both reminders at once: end reminder first, then option", () => {
     const r = leaseReminders(lease({ end_date: addDays(TODAY, 90), option_notice_date: addDays(TODAY, 20) }), TODAY);
-    expect(r.map((x) => x.kind)).toEqual(["end120", "option"]);
+    expect(r.map((x) => x.kind)).toEqual(["end90", "option"]);
   });
 });
 
 describe("reminderLabel", () => {
   it("Hebrew labels", () => {
-    expect(reminderLabel({ kind: "end120", dueDate: TODAY, daysLeft: 100 })).toBe("החוזה מסתיים בעוד 100 ימים");
-    expect(reminderLabel({ kind: "end120", dueDate: TODAY, daysLeft: 1 })).toBe("החוזה מסתיים מחר");
-    expect(reminderLabel({ kind: "end120", dueDate: TODAY, daysLeft: 0 })).toBe("החוזה מסתיים היום");
+    expect(reminderLabel({ kind: "end90", dueDate: TODAY, daysLeft: 75 })).toBe("החוזה מסתיים בעוד 75 ימים");
+    expect(reminderLabel({ kind: "end60", dueDate: TODAY, daysLeft: 1 })).toBe("החוזה מסתיים מחר");
+    expect(reminderLabel({ kind: "end60", dueDate: TODAY, daysLeft: 0 })).toBe("החוזה מסתיים היום");
     expect(reminderLabel({ kind: "option", dueDate: TODAY, daysLeft: 12 })).toBe("מועד הודעה על אופציה בעוד 12 ימים");
     expect(reminderLabel({ kind: "option", dueDate: TODAY, daysLeft: 0 })).toBe("מועד הודעה על אופציה היום");
     expect(reminderLabel({ kind: "option", dueDate: TODAY, daysLeft: -3, overdue: true })).toBe(

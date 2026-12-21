@@ -3,8 +3,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
+import { attentionItems, type Attention } from "@/lib/dashboard/attention";
 import { incomeByMonth, monthlyIncome, portfolio, shortMonth, type LeaseForIncome } from "@/lib/dashboard/portfolio";
-import { leaseReminders, reminderLabel, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
+import { END_REMINDER_DAYS, leaseReminders, reminderLabel, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
+import { isRenewalStatus, RENEWAL_LABELS, type RenewalStatus } from "@/lib/leases/renewal";
 import type { IconName } from "@/lib/nav/menu";
 import { createClient } from "@/lib/supabase/server";
 import { daysOpen, needsOwnerApproval } from "@/lib/tickets/flags";
@@ -35,6 +37,7 @@ type TicketRow = {
 type LeaseRow = LeaseForIncome & {
   id: string;
   option_notice_date: string | null;
+  renewal_status: RenewalStatus | null;
   properties: PropertyRef | PropertyRef[] | null;
 };
 type PropertyRow = PropertyRef & { status: string };
@@ -135,7 +138,9 @@ export default async function HomePage() {
       )
       .neq("status", "closed")
       .order("created_at", { ascending: false }),
-    supabase.from("leases").select("id, property_id, start_date, end_date, rent, option_notice_date, status, properties(id, address, city, unit)"),
+    supabase
+      .from("leases")
+      .select("id, property_id, start_date, end_date, rent, option_notice_date, status, renewal_status, properties(id, address, city, unit)"),
     supabase.from("properties").select("id, address, city, unit, status").order("address"),
   ]);
   const { data: eventRows } = await supabase
@@ -147,7 +152,10 @@ export default async function HomePage() {
   const today = todayInIsrael();
   const now = new Date().toISOString();
   const open = (ticketRows ?? []) as TicketRow[];
-  const leases = (leaseRows ?? []) as LeaseRow[];
+  const leases = ((leaseRows ?? []) as LeaseRow[]).map((l) => ({
+    ...l,
+    renewal_status: isRenewalStatus(l.renewal_status) ? l.renewal_status : null,
+  }));
   const properties = (propertyRows ?? []) as PropertyRow[];
 
   // Portfolio
@@ -170,7 +178,9 @@ export default async function HomePage() {
     .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!));
   const longest = [...open].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
-  const seen = new Set<string>();
+  // "דורש טיפול עכשיו" first; "לטפל היום" then skips the faults already listed there.
+  const urgent: Attention<TicketRow, LeaseRow>[] = attentionItems(open, awaitingOwner, leases, today, new Date());
+  const seen = new Set<string>(urgent.flatMap((u) => (u.kind === "renewal" ? [] : [u.fault.id])));
   const todos: Todo[] = [];
   const add = (t: TicketRow, why: ReactNode, tone: Todo["tone"]) => {
     if (seen.has(t.id) || todos.length >= TODO_MAX) return;
@@ -236,7 +246,7 @@ export default async function HomePage() {
     {
       label: "לקראת סיום חוזה",
       value: stats.ending,
-      detail: "ב-120 הימים הקרובים",
+      detail: `ב-${END_REMINDER_DAYS} הימים הקרובים`,
       href: "#home-ending",
       icon: "file-plus",
       tone: "amber",
@@ -252,8 +262,8 @@ export default async function HomePage() {
     },
   ];
   const donut = [
-    { label: "מושכרות", count: rentedOnly, cls: "tone-rented" },
-    { label: "לקראת סיום חוזה", count: stats.ending, cls: "tone-ending" },
+    { label: "מושכרות, חוזה בתוקף", count: rentedOnly, cls: "tone-rented" },
+    { label: "מושכרות, לקראת סיום חוזה", count: stats.ending, cls: "tone-ending" },
     { label: "פנויות", count: stats.vacant, cls: "tone-vacant" },
   ];
   let acc = 0;
@@ -307,12 +317,64 @@ export default async function HomePage() {
           ))}
         </nav>
 
+        <Panel id="home-urgent" title="דורש טיפול עכשיו" index={4} className={urgent.length ? "dash-urgent" : undefined}>
+          {urgent.length === 0 ? (
+            <Empty>אין כרגע דברים דחופים</Empty>
+          ) : (
+            <ul className="dash-list">
+              {urgent.map((u) => {
+                if (u.kind === "renewal") {
+                  const p = one(u.lease.properties);
+                  return (
+                    <li key={`lease-${u.lease.id}`}>
+                      <div className="dash-item-main">
+                        <b>{apartment(p)}</b>
+                        <span className="muted">
+                          {p?.city} · החוזה מסתיים בעוד {u.daysLeft} ימים
+                        </span>
+                      </div>
+                      <span className={`status ${u.daysLeft <= 60 ? "status-todo-new" : "status-reminder"}`}>{u.reason}</span>
+                      {p ? (
+                        <Link className="btn btn-primary btn-sm" href={`/properties/${p.id}#renewal`}>
+                          לחידוש החוזה
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
+                }
+                const t = u.fault;
+                return (
+                  <li key={`fault-${t.id}`}>
+                    <div className="dash-item-main">
+                      <b>{apartment(one(t.properties))}</b>
+                      <span className="muted">
+                        {t.category}
+                        {t.description ? `: ${t.description}` : ""}
+                      </span>
+                    </div>
+                    {u.kind === "stale" ? (
+                      <span className="status status-todo-new">תקלה חדשה בלי טיפול כבר {u.hours} שעות</span>
+                    ) : (
+                      <span className="status status-todo-owner">
+                        מחכה לאישור בעל הדירה, <span className="ltr">{formatShekels(toMoney(t.estimated_cost)!)}</span>
+                      </span>
+                    )}
+                    <Link className="btn btn-primary btn-sm" href={`/tickets/${t.id}`}>
+                      לתקלה
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
         <div className="dash-row dash-row-2-1">
-          <Panel id="home-chart" title="הכנסה צפויה לפי חודש" index={4}>
+          <Panel id="home-chart" title="הכנסה צפויה לפי חודש" index={5}>
             <p className="muted" style={{ margin: 0 }}>
               שכר דירה מכל החוזים, באלפי ₪
             </p>
-            <ol className="income-chart" aria-label="הכנסה צפויה ב-12 החודשים האחרונים">
+            <ol className="income-chart" aria-label="הכנסה צפויה לפי חודש">
               {months.map((m) => (
                 <li key={m.month} className={m.current ? "is-current" : undefined}>
                   <span className="income-value ltr" aria-hidden="true">
@@ -326,8 +388,8 @@ export default async function HomePage() {
             </ol>
           </Panel>
 
-          <Panel id="home-portfolio" title={stats.total === 1 ? "התיק שלך: דירה אחת" : `התיק שלך: ${stats.total} דירות`} index={5} more={{ href: "/properties", label: "לכל הדירות" }}>
-            <div className="donut" role="img" aria-label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות, ${stats.ending} לקראת סיום חוזה, ${stats.vacant} פנויות`} style={{ background: stats.total ? `conic-gradient(${stops})` : undefined }}>
+          <Panel id="home-portfolio" title={stats.total === 1 ? "התיק שלך: דירה אחת" : `התיק שלך: ${stats.total} דירות`} index={6} more={{ href: "/properties", label: "לכל הדירות" }}>
+            <div className="donut" role="img" aria-label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות עם חוזה בתוקף, ${stats.ending} מושכרות לקראת סיום חוזה, ${stats.vacant} פנויות`} style={{ background: stats.total ? `conic-gradient(${stops})` : undefined }}>
               <span className="donut-hole">
                 <b className="ltr">{occupancy}%</b>
                 <span>תפוסה</span>
@@ -346,7 +408,7 @@ export default async function HomePage() {
         </div>
 
         <div className="dash-row dash-row-3">
-          <Panel id="home-ending" title="לקראת סיום חוזה" index={6} more={{ href: "/properties?reminders=1", label: "לכל התזכורות" }}>
+          <Panel id="home-ending" title="לקראת סיום חוזה" index={7} more={{ href: "/properties?reminders=1", label: "לכל התזכורות" }}>
             {reminders.length === 0 ? (
               <Empty>אין חוזים שמסתיימים בקרוב</Empty>
             ) : (
@@ -368,8 +430,13 @@ export default async function HomePage() {
                           ) : null}
                         </span>
                       </div>
-                      <span className={`status ${reminder.overdue ? "status-reminder-overdue" : "status-reminder"}`}>
-                        {reminderLabel(reminder)}
+                      <span className="status-row">
+                        <span className={`status ${reminder.overdue ? "status-reminder-overdue" : "status-reminder"}`}>
+                          {reminderLabel(reminder)}
+                        </span>
+                        {reminder.kind !== "option" && lease.renewal_status ? (
+                          <span className={`status status-renewal-${lease.renewal_status}`}>{RENEWAL_LABELS[lease.renewal_status]}</span>
+                        ) : null}
                       </span>
                       {p ? (
                         <Link className="btn btn-primary btn-sm" href={`/properties/${p.id}`}>
@@ -383,7 +450,7 @@ export default async function HomePage() {
             )}
           </Panel>
 
-          <Panel id="home-vacant" title="בחיפוש שוכרים" index={7} more={{ href: "/properties?status=vacant", label: "לכל הדירות הפנויות" }}>
+          <Panel id="home-vacant" title="בחיפוש שוכרים" index={8} more={{ href: "/properties?status=vacant", label: "לכל הדירות הפנויות" }}>
             {vacant.length === 0 ? (
               <Empty>כל הדירות מושכרות</Empty>
             ) : (
@@ -412,7 +479,7 @@ export default async function HomePage() {
             )}
           </Panel>
 
-          <Panel id="home-todo" title="לטפל היום" index={8} more={{ href: "/tickets", label: "לכל התקלות" }}>
+          <Panel id="home-todo" title="לטפל היום" index={9} more={{ href: "/tickets", label: "לכל התקלות" }}>
             {todos.length === 0 ? (
               <Empty>אין תקלות פתוחות</Empty>
             ) : (
@@ -437,7 +504,7 @@ export default async function HomePage() {
           </Panel>
         </div>
 
-        <Panel id="home-activity" title="פעילות אחרונה" index={9}>
+        <Panel id="home-activity" title="פעילות אחרונה" index={10}>
           {events.length === 0 ? (
             <Empty>עוד אין פעילות</Empty>
           ) : (

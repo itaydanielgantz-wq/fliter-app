@@ -27,7 +27,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
   test.setTimeout(90_000);
   await withLock(BIALIK_LEASE_LOCK, async () => {
     const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
-    const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
+    const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 75 in the seed
 
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "לוח בקרה", level: 1 })).toBeVisible();
@@ -58,12 +58,23 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(portfolio.getByRole("img", { name: /תפוסה/ })).toBeVisible();
     await expect(portfolio.getByRole("listitem").filter({ hasText: "פנויות" })).toBeVisible();
 
-    // Income by month: 12 bars, this month last.
+    // Income by month: 12 bars (the last 6 on a phone), this month last.
     const chart = section(page, "הכנסה צפויה לפי חודש").getByRole("list");
-    await expect(chart.getByRole("listitem")).toHaveCount(12);
+    await expect(chart.getByRole("listitem")).toHaveCount(isMobile ? 6 : 12);
     await expect(chart.getByRole("listitem").last()).toHaveClass(/is-current/);
 
-    // Leases ending: bialik's end120, linking to its card; dizengoff (355 days) is not there.
+    // Needs attention now: bialik is 75 days from its end and nobody asked the tenant yet.
+    const urgent = section(page, "דורש טיפול עכשיו");
+    const urgentBialik = urgent.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address });
+    await expect(urgentBialik).toContainText("90 יום לסיום, עוד לא פנו לשוכר");
+    await expect(urgentBialik.getByRole("link", { name: "לחידוש החוזה" })).toHaveAttribute(
+      "href",
+      `/properties/${SEED_PROPERTIES.bialik.id}#renewal`,
+    );
+    // The new leak is only 3 hours old: not yet "untouched for 24 hours".
+    await expect(urgent.locator(`a[href="/tickets/${SEED_TICKETS.newLeak.id}"]`)).toHaveCount(0);
+
+    // Leases ending: bialik's end90, linking to its card; dizengoff (355 days) is not there.
     const ending = section(page, "לקראת סיום חוזה");
     const bialik = ending.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address });
     await expect(bialik).toHaveCount(1);
