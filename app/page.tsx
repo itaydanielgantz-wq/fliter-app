@@ -77,6 +77,11 @@ function Panel({
   );
 }
 
+/** 12,700 → "12.7", 13,000 → "13" (the chart's caption says "באלפי ₪"). */
+function thousands(n: number): string {
+  return (n / 1000).toLocaleString("he-IL", { maximumFractionDigits: 1 });
+}
+
 function Empty({ children }: { children: ReactNode }) {
   return (
     <p className="muted" style={{ margin: 0 }}>
@@ -249,12 +254,12 @@ export default async function HomePage() {
         <div className="dash-grid">
           <Panel id="home-chart" title="הכנסה צפויה לפי חודש" index={2}>
             <p className="muted" style={{ margin: 0 }}>
-              שכר דירה מכל החוזים, לפי חודש
+              שכר דירה מכל החוזים, באלפי ₪
             </p>
             <ol className="income-chart" aria-label="הכנסה צפויה ב-12 החודשים האחרונים">
               {months.map((m) => (
                 <li key={m.month} className={m.current ? "is-current" : undefined}>
-                  <span className="income-value ltr">{m.total >= 1000 ? `${Math.round(m.total / 1000)}K` : m.total}</span>
+                  <span className="income-value ltr" aria-hidden="true">{thousands(m.total)}</span>
                   <span className="income-bar" style={{ blockSize: `${Math.max(4, (m.total / peak) * 160)}px` }} />
                   <span className="income-month">{shortMonth(m.month)}</span>
                   <span className="visually-hidden">{formatShekels(m.total)}</span>

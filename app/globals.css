@@ -620,6 +620,7 @@ a {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 .topbar-actions {
   display: flex;
@@ -631,8 +632,12 @@ a {
   align-items: center;
   gap: var(--space-2);
 }
+.topbar-search {
+  min-width: 0;
+}
 .topbar-search .input {
   width: 320px;
+  min-width: 0;
   border-radius: var(--radius-pill);
   padding-inline: var(--space-5);
 }
@@ -1597,5 +1602,23 @@ a {
 @media (max-width: 767px) {
   .income-chart li:not(.is-current) .income-value {
     visibility: hidden; /* too tight on a phone: only this month's number shows */
+  }
+}
+
+/* Narrow desktop windows (Li's laptop, a split screen): the search box shrinks first, then the bar wraps. */
+@media (min-width: 768px) and (max-width: 1180px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-actions {
+    flex: 1 1 420px;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  .topbar-search {
+    flex: 1 1 auto;
+  }
+  .topbar-search .input {
+    width: 100%;
   }
 }
