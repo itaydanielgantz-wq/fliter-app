@@ -60,7 +60,7 @@
   --status-closed-border: #8fdcb7;
 
   /* Type */
-  --font-sans: var(--font-heebo), "Heebo", system-ui, "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
+  --font-sans: var(--font-open-sans-hebrew), "Open Sans Hebrew", var(--font-heebo), "Heebo", system-ui, "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
   --text-xs: 0.875rem; /* 14px: captions, table meta */
   --text-sm: 1rem; /* 16px: secondary text, labels */
   --text-base: 1.125rem; /* 18px: body, table cells, buttons */
@@ -1442,7 +1442,6 @@ a {
 }
 @media (max-width: 767px) {
   .dash-kpis .kpi { padding: var(--space-4); }
-  .dash-kpis .kpi-value { font-size: 1.5rem; }
   .dash-kpis .kpi-icon { inline-size: 36px; block-size: 36px; }
 }
 @media (max-width: 359px) {
@@ -1451,6 +1450,7 @@ a {
   }
 }
 .dash-kpis .kpi {
+  container-type: inline-size; /* the number below shrinks with its card */
   min-height: 0;
   gap: var(--space-2);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -1467,6 +1467,10 @@ a {
 .dash-kpis .kpi-value {
   font-size: 2rem;
   color: var(--color-heading);
+}
+@media (max-width: 767px) {
+  /* Phone: the number shrinks with its card, so "235,610 ₪" fits two cards a row at 375px. */
+  .dash-kpis .kpi-value { font-size: clamp(1.125rem, 18cqi, 1.5rem); }
 }
 .kpi-icon {
   display: inline-grid;

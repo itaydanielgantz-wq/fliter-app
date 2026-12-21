@@ -35,6 +35,7 @@ export function renewalAttention(daysLeft: number, status: RenewalStatus | null)
   if (daysLeft < 0 || daysLeft > END_REMINDER_DAYS) return null;
   if (status === "signed" || status === "not_renewing") return null;
   if (daysLeft <= END_URGENT_DAYS) {
+    if (status === null) return "עוד לא פנו לשוכר";
     return status === "renewing" ? "החידוש עוד לא נחתם" : "אין תשובה מהשוכר";
   }
   return status === null ? "עוד לא פנו לשוכר" : null;

@@ -1,6 +1,6 @@
 # Fliter design rules
 
-> 21.12.2026 (afternoon): Itay chose a **DoorLoop-style navy and blue** look with **Heebo**, replacing the green Behance
+> 21.12.2026 (afternoon): Itay chose a **DoorLoop-style navy and blue** look (Heebo at first, Open Sans Hebrew since the evening), replacing the green Behance
 > look of the morning. The **workflow** stays DoorLoop's (one dashboard for the whole portfolio, each list with one next
 > step). The **brand** is Fliter's own house logo (fliter.co.il), white on the navy menu and recolored navy on light
 > backgrounds (`public/brand/`). Nothing from DoorLoop's brand, name or assets is used. The Stage A scope is unchanged:
@@ -48,8 +48,10 @@ Focus ring: 2px white then 2px `#3185FC`. All text/background pairs meet WCAG AA
 
 ## Type
 
-Font: **Heebo** for everything (`--font-sans` from `--font-heebo`; `--font-heading` is the same), loaded with
-`next/font/google`, weights 400/500/600/700, subsets `hebrew` + `latin`.
+Font: **Open Sans Hebrew** for everything (fliter.co.il's font; 21.12.2026 evening, from the files Itay sent),
+self-hosted with `next/font/local` from `app/fonts/open-sans-hebrew/` (WOFF, weights 300/400/700/800, Apache 2.0).
+`--font-sans` is `--font-open-sans-hebrew`, then Heebo as a fallback for characters these files lack (the ₪ sign);
+`--font-heading` is the same. There is no 500/600 file: medium text renders at 400 and semibold at 700.
 
 | Token | Size | Use |
 |---|---|---|
