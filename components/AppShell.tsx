@@ -1,23 +1,47 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import type { AppUser } from "@/lib/auth";
 import { signOut } from "@/lib/auth-actions";
 import { greetingFor } from "@/lib/greeting";
+import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, type MenuHref } from "@/lib/nav/menu";
+import { createClient } from "@/lib/supabase/server";
+import { Icon } from "./Icon";
+import { NavigatedFlag } from "./NavigatedFlag";
+import { NavLink } from "./NavLink";
 
-/** The screens in the right-side menu. Later tasks build the pages behind them. */
-export const MENU_ITEMS = [
-  { href: "/", label: "בוקר" },
-  { href: "/properties", label: "דירות" },
-  { href: "/tickets", label: "תקלות" },
-  { href: "/vendors", label: "ספקים" },
-  { href: "/contracts/new", label: "חוזה חדש" },
-  { href: "/ask", label: "שאלה על חוזה" },
-] as const;
+export { MENU_ITEMS, type MenuHref };
 
-export type MenuHref = (typeof MENU_ITEMS)[number]["href"];
+/** New faults waiting for Li: the number on the "תקלות" tab. Null when it can't be read (the tab shows no number). */
+async function newFaultCount(): Promise<number | null> {
+  try {
+    const supabase = await createClient();
+    const { count, error } = await supabase.from("tickets").select("id", { count: "exact", head: true }).eq("status", "new");
+    return error ? null : (count ?? 0);
+  } catch {
+    return null;
+  }
+}
 
-/** Desktop shell (menu on the right in RTL), stacked under 768px. See DESIGN.md "Layout" and "Top bar". */
-export function AppShell({
+function FaultBadge({ count, id }: { count: number | null; id: string }) {
+  if (!count) return null;
+  return (
+    <>
+      <span className="nav-badge" aria-hidden="true">
+        {count}
+      </span>
+      <span id={id} className="visually-hidden">
+        {count === 1 ? "תקלה חדשה אחת" : `${count} תקלות חדשות`}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The staff shell. Desktop (Li, 1280px): a floating menu panel on the right with an icon and a word per screen.
+ * Phone (Tal, 375px): a slim header and a tab bar at the bottom, in thumb reach, with the same icons and words;
+ * "עוד" opens a sheet with the rest. The gold "you are here" fill glides between tabs, and the page content
+ * crossfades. See DESIGN.md "Layout" and "Navigation".
+ */
+export async function AppShell({
   current,
   user,
   query,
@@ -29,19 +53,27 @@ export function AppShell({
   query?: string;
   children: ReactNode;
 }) {
+  const faults = await newFaultCount();
+  const moreIsCurrent = MOBILE_MORE.some((i) => i.href === current);
+
   return (
     <div className="app-shell">
+      <NavigatedFlag />
       <nav className="app-menu" aria-label="תפריט ראשי">
         <p className="brand-mark">פליטר</p>
         {MENU_ITEMS.map((item) => (
-          <Link
+          <NavLink
             key={item.href}
-            className="menu-link"
             href={item.href}
-            aria-current={item.href === current ? "page" : undefined}
+            current={item.href === current}
+            indicator="menu-active"
+            className="menu-link"
+            describedBy={item.href === "/tickets" && faults ? "menu-faults-count" : undefined}
           >
-            {item.label}
-          </Link>
+            <Icon name={item.icon} />
+            <span className="nav-label">{item.label}</span>
+            {item.href === "/tickets" ? <FaultBadge count={faults} id="menu-faults-count" /> : null}
+          </NavLink>
         ))}
         <form action={signOut} className="menu-footer">
           <span className="muted">{user.name}</span>
@@ -50,11 +82,15 @@ export function AppShell({
           </button>
         </form>
       </nav>
+
       <div className="app-body">
         <header className="topbar">
-          <p className="topbar-greeting">
-            {greetingFor()}, {user.name}
-          </p>
+          <div className="topbar-start">
+            <p className="brand-mark topbar-brand">פליטר</p>
+            <p className="topbar-greeting">
+              {greetingFor()}, {user.name}
+            </p>
+          </div>
           <div className="topbar-actions">
             <form role="search" action="/search" method="get" className="topbar-search">
               <label htmlFor="topbar-q" className="visually-hidden">
@@ -73,13 +109,85 @@ export function AppShell({
                 חיפוש
               </button>
             </form>
-            <a className="btn btn-secondary" href="/api/export" download>
+            <a className="btn btn-secondary topbar-export" href="/api/export" download>
               ייצוא כל הנתונים
             </a>
           </div>
         </header>
-        <main className="app-main">{children}</main>
+        <main className="app-main">
+          <ViewTransition enter="page-in" exit="page-out" default="none">
+            <div className="page-content">{children}</div>
+          </ViewTransition>
+        </main>
       </div>
+
+      <nav className="tabbar" aria-label="תפריט ראשי">
+        {MOBILE_TABS.map((item) => (
+          <NavLink
+            key={item.href}
+            href={item.href}
+            current={item.href === current}
+            indicator="tab-active"
+            className="tab"
+            describedBy={item.href === "/tickets" && faults ? "tab-faults-count" : undefined}
+          >
+            <span className="tab-icon">
+              <Icon name={item.icon} />
+              {item.href === "/tickets" ? <FaultBadge count={faults} id="tab-faults-count" /> : null}
+            </span>
+            <span className="nav-label">{item.label}</span>
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          className="tab"
+          popoverTarget="more-sheet"
+          aria-haspopup="dialog"
+          data-current={moreIsCurrent ? "" : undefined}
+        >
+          {moreIsCurrent ? (
+            <ViewTransition name="tab-active" share="nav-glide" default="none">
+              <span className="nav-indicator" aria-hidden="true" />
+            </ViewTransition>
+          ) : null}
+          <span className="tab-icon">
+            <Icon name="more" />
+          </span>
+          <span className="nav-label">עוד</span>
+        </button>
+
+        <div id="more-sheet" popover="auto" className="sheet" role="dialog" aria-labelledby="more-sheet-title">
+          <div className="sheet-handle" aria-hidden="true" />
+          <h2 id="more-sheet-title" className="sheet-title">
+            עוד
+          </h2>
+          <ul className="sheet-list">
+            {MOBILE_MORE.map((item) => (
+              <li key={item.href}>
+                <NavLink href={item.href} current={item.href === current} indicator="sheet-active" className="sheet-link">
+                  <Icon name={item.icon} />
+                  <span className="nav-label">{item.label}</span>
+                </NavLink>
+              </li>
+            ))}
+            <li>
+              <a className="sheet-link" href="/api/export" download>
+                <Icon name="download" />
+                <span className="nav-label">ייצוא כל הנתונים</span>
+              </a>
+            </li>
+          </ul>
+          <form action={signOut} className="sheet-footer">
+            <span className="muted">{user.name}</span>
+            <button type="submit" className="btn btn-secondary">
+              יציאה
+            </button>
+          </form>
+          <button type="button" className="btn btn-secondary sheet-close" popoverTarget="more-sheet" popoverTargetAction="hide">
+            סגירה
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

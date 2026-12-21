@@ -1,0 +1,40 @@
+import type { IconName } from "@/lib/nav/menu";
+
+// Simple line icons (24×24, 1.8px stroke, currentColor). Always next to a Hebrew word, never alone.
+const PATHS: Record<IconName, string> = {
+  home: "M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z",
+  building: "M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h3a1 1 0 0 1 1 1v10M3 21h18M8.5 8h3M8.5 12h3M8.5 16h3",
+  wrench:
+    "M14.7 6.3a4 4 0 0 0 5 5L21 12.6a6 6 0 0 1-6.8 1.2L7 21a2.1 2.1 0 0 1-3-3l7.2-7.2A6 6 0 0 1 12.4 4l1.3 1.3z",
+  people:
+    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.5a6.5 6.5 0 0 1 3.5 5.5",
+  "file-plus": "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11.5v6M9 14.5h6",
+  question:
+    "M21 12a8.5 8.5 0 0 1-12.4 7.6L3.5 21l1.4-4.6A8.5 8.5 0 1 1 21 12zM10 9.6a2.2 2.2 0 1 1 3 2.1c-.6.3-1 .8-1 1.5v.3M12 16.4v.1",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  alert: "M12 3 2.5 20h19zM12 10v4.5M12 17.4v.1",
+  list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  download: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14",
+  logout: "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 16l4-4-4-4M18 12H9",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+};
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      className={className ? `icon ${className}` : "icon"}
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={name === "more" ? 3 : 1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
