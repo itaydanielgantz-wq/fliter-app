@@ -8,6 +8,7 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { findLeaseByToken } from "./lease";
 import { LINK_ENDED, LINK_INVALID } from "./messages";
 import { TenantTicketForm } from "./ticket-form";
+import { BrandMark } from "@/components/BrandMark";
 
 // Every visit reads the lease fresh (a regenerated or ended link stops working at once).
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ function Message({ text }: { text: string }) {
   return (
     <main className="auth-page">
       <section className="card auth-card stack">
-        <p className="brand-mark">פליטר</p>
+        <BrandMark />
         <p className="notice notice-error" role="alert">
           {text}
         </p>
@@ -54,7 +55,7 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
   return (
     <div className="phone-page">
       <header className="phone-header">
-        <p className="brand-mark">פליטר</p>
+        <BrandMark />
       </header>
       <main className="phone-main">
         <div className="stack">

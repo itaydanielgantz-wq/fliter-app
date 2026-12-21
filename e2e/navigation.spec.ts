@@ -30,7 +30,7 @@ test.describe("staff", () => {
     test.skip(!count, "needs at least one new fault (the seed has one)");
     await page.goto("/vendors");
     const faults = menu(page).getByRole("link", { name: "תקלות", exact: true });
-    await expect(faults).toHaveAccessibleDescription(/תקלות? חדש/);
+    await expect(faults).toHaveAccessibleDescription(/תקל(ה|ות) חדש/);
   });
 
   test("desktop: the side menu shows every screen, with an icon and its word", async ({ page, isMobile }) => {

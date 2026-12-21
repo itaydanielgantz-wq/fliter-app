@@ -1,9 +1,11 @@
 # Fliter design rules
 
-> Based on the reel reference in `docs/design-reference/` (light adaptation). The reel is dark frosted glass;
-> Fliter takes its structure and feel (floating menu panel with a filled active item, a top bar with greeting,
-> search and an action, a row of KPI cards, soft-bordered rounded cards, a staggered rise-in) and keeps its own
-> brand: light, high contrast, gold `#C9A25E`, Heebo. Nothing from the reel's brand, name or assets is used.
+> 21.12.2026: the look follows Itay's references. The **workflow** is DoorLoop's (one dashboard for the whole portfolio:
+> money, leases, vacancies and maintenance in one place, each list with one next step). The **colors and UI** come from the
+> Behance "AI Finance Management SaaS" dashboard: cool light-gray page, white rounded cards, one lime hero card, deep green
+> buttons and chart bars, pill status labels. The **brand** is Fliter's own (fliter.co.il): the house logo, recolored deep
+> green for light backgrounds (`public/brand/`), and its fonts Assistant (text) and Open Sans Hebrew (headings).
+> Nothing from DoorLoop's or the Behance author's brand, name or assets is used. Replaces the earlier reel-based lime look.
 
 The tokens live as CSS custom properties in `:root` of `app/globals.css`. Use the token, never a raw value.
 **Theme rule:** every color, border and shadow is a token, so a dark theme can be added later by overriding the
@@ -21,30 +23,35 @@ tokens only (for example under `[data-theme="dark"]`), without touching a compon
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-accent` | `#C9A25E` | Fliter gold: primary button fill, focus ring, selected-menu bar, brand underline. Never body text. |
-| `--color-accent-strong` | `#7A5C26` | Gold for text and links (5.6:1 on bg). |
-| `--color-accent-soft` | `#F4EAD8` | Selected chip background, highlights. |
-| `--color-accent-hover` | `#B98F48` | Gold fill on hover (dark text on it 5.8:1). |
-| `--color-on-accent` | `#1F1A12` | Text on a gold fill (7.3:1): primary buttons and the **active menu item**. |
-| `--color-bg` | `#F3F0E9` | Page background (soft warm neutral). |
+| `--color-primary` | `#0E3B2C` | Deep green: primary buttons (white text, 12:1), chart bars, "rented" in the portfolio bar. |
+| `--color-primary-hover` | `#17543F` | Primary button hover. |
+| `--color-on-primary` | `#FFFFFF` | Text on deep green. |
+| `--color-accent` | `#9BE15D` | Lime: the hero card, the **active menu item**, this month's bar, "vacant" in the portfolio bar. Never text. |
+| `--color-on-accent` | `#0E3B2C` | Text on lime (7.6:1). |
+| `--color-accent-strong` | `#2F6B12` | Green for links and text accents (6.6:1 on white). |
+| `--color-accent-soft` | `#EAF8DD` | Selected chip, highlights. |
+| `--color-accent-hover` | `#8AD24C` | Lime fill on hover. |
+| `--color-ending` | `#F2B544` | Amber: "lease ending" in the portfolio bar and its tile dot (decorative; always next to words). |
+| `--color-bg` | `#EEF0EC` | Page background (cool light gray-green). |
 | `--color-surface` | `#FFFFFF` | Cards, tables, menu panel, search field. |
-| `--color-surface-muted` | `#EFECE5` | Table header, hover, disabled fills. |
-| `--color-row-hover` | `#FAF8F3` | Table row hover. |
-| `--color-border-soft` | `#E6E1D6` | The subtle 1px line around cards, KPI cards, tables and the menu panel (decorative). |
-| `--color-border` | `#D9D4C9` | Dividers inside cards and tables. |
-| `--color-border-strong` | `#8A8377` | Input and secondary-button borders (3.7:1 on white). |
-| `--color-text` | `#1C1B19` | Main text (17.2:1 on white, 15.1:1 on bg). |
-| `--color-text-muted` | `#55514A` | Secondary text (7.9:1 on white, 6.9:1 on bg). |
+| `--color-surface-muted` | `#F1F4EF` | Table header, hover, disabled fills. |
+| `--color-row-hover` | `#F6F8F4` | Table row hover. |
+| `--color-border-soft` | `#E4E8E3` | The subtle 1px line around cards, tiles, tables and the menu panel. |
+| `--color-border` | `#D5DBD4` | Dividers inside cards and tables. |
+| `--color-border-strong` | `#7E8A83` | Input and secondary-button borders (3.6:1 on white). |
+| `--color-text` | `#15201B` | Main text (16.9:1 on white). |
+| `--color-text-muted` | `#525D57` | Secondary text (6.7:1 on white, 5.8:1 on bg). |
 | `--color-danger` | `#B3261E` | Errors, destructive buttons. |
 | `--color-success` | `#1E6B33` | Success text. |
 | `--color-whatsapp` / `--color-on-whatsapp` | `#1F7A45` / `#FFFFFF` | The WhatsApp button (5.4:1). |
+
+Focus ring: 2px white then 3px `#2F6B12`, so it shows on white, gray and lime alike.
 
 All text/background pairs meet WCAG AA (4.5:1) and most meet AAA (7:1).
 
 ## Type
 
-Font: **Heebo** (loaded with `next/font/google`, subsets `hebrew` + `latin`, exposed as `--font-heebo`),
-falling back to `"Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif`. Token: `--font-sans`.
+Fonts: **Assistant** for text (`--font-sans`, from `--font-assistant`) and **Open Sans** (Hebrew subset) for headings and big numbers (`--font-heading`), both loaded with `next/font/google`, subsets `hebrew` + `latin`. These are the fonts of fliter.co.il.
 
 | Token | Size | Use |
 |---|---|---|
@@ -64,11 +71,11 @@ Radii: `--radius-sm` 6, `--radius-md` 10 (buttons, inputs, menu items), `--radiu
 `--radius-xl` 20 (the menu panel), `--radius-pill` (chips, status labels, the search field).
 Controls: `--control-height` 48px for buttons and inputs. Cards: white, `1px solid var(--color-border-soft)`,
 soft shadow `--shadow-card` (hover on a link card: `--shadow-raised`), 24px padding, 16px gaps between cards.
-Focus: `--focus-ring` (gold, 3px).
+Focus: `--focus-ring` (lime, 3px).
 
 ## Components (classes in `app/globals.css`)
 
-- **Buttons:** `.btn` plus one of `.btn-primary` (gold fill, the one main action per screen), `.btn-secondary` (white, outlined),
+- **Buttons:** `.btn` plus one of `.btn-primary` (lime fill, the one main action per screen), `.btn-secondary` (white, outlined),
   `.btn-danger` (red outline), `.btn-whatsapp` (green, for "שלח בוואטסאפ"; show "נפתח בוואטסאפ" next to it).
   Disabled: the `disabled` attribute or `aria-disabled="true"`, with the reason in text next to it (for example "חסר טלפון").
   Group with `.btn-row`.
@@ -77,15 +84,15 @@ Focus: `--focus-ring` (gold, 3px).
   each `<td>` then needs `data-label="<column name>"`.
 - **Form field:** `<div class="field"><label>…</label><input class="input">` (also `.select`, `.textarea`),
   hint `.field-hint`, error `.field-error`. A field the AI did not find gets `.field-missing` on `.field` and the hint "לא נמצא".
-- **Notice:** `.notice`, `.notice-warning`, `.notice-error` (gold/orange/red bar on the inline-start side).
+- **Notice:** `.notice`, `.notice-warning`, `.notice-error` (lime/orange/red bar on the inline-start side).
 - **Filter chips:** `<nav class="chip-row" aria-label="…">` with `<a class="chip">` links; the selected one has
-  `aria-current="true"` (gold-tint fill, gold border). Used for the vendor book's trade filter.
+  `aria-current="true"` (lime-tint fill, lime border). Used for the vendor book's trade filter.
   For a choice in a form, use `<label class="chip chip-choice"><input type="radio">…</label>` (the checked one gets the same
-  gold tint). Used for the tenant link's fault category. A file picker hides the native input (`.visually-hidden`) and shows
+  lime tint). Used for the tenant link's fault category. A file picker hides the native input (`.visually-hidden`) and shows
   a `<label class="btn btn-secondary file-pick">` with Hebrew words instead.
 - **KPI card:** `<nav class="kpi-row" aria-label="…">` with `<a class="kpi reveal" style="--i:N">` cards, each holding
   `.kpi-label` (Hebrew, bold, two lines reserved), `.kpi-value` (44px bold number, `--color-text`, 17.2:1 on white) and
-  `.kpi-link` (gold text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
+  `.kpi-link` (lime text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
   the number in the "new" red (7.5:1 on white) with a red top bar and border. The row fits 5 cards at 1280px and is
   2 per row under 768px.
 - **Search results:** `.card` groups with a `<ul class="result-list">`; trade links use `.chip.chip-sm`.
@@ -106,11 +113,11 @@ is the fault status value from the database.
 Contract drafts (review queue) reuse the same colors: `.status-draft-failed` (red, "נכשל"),
 `.status-draft-ready` (orange, "מוכן לבדיקה"), `.status-draft-waiting` (blue, "ממתין").
 
-Apartment status: `.status-occupied` (neutral, "מושכרת") and `.status-vacant` (gold tint, "פנויה").
+Apartment status: `.status-occupied` (neutral, "מושכרת") and `.status-vacant` (lime tint, "פנויה").
 Lease reminders: `.status-reminder` (orange, coming up) and `.status-reminder-overdue` (red, the option notice date passed: "עבר").
 Wrap several labels in `.status-row`.
 
-Contract Q&A citations: `<blockquote class="quote">` (gold bar on the inline-start side, muted fill) followed by "עמוד N".
+Contract Q&A citations: `<blockquote class="quote">` (lime bar on the inline-start side, muted fill) followed by "עמוד N".
 
 Card facts (label / value pairs): `<dl class="facts"><dt>…</dt><dd>…</dd></dl>`.
 Photo thumbnails: `<ul class="photo-grid"><li><a><img></a></li></ul>` (square tiles, wraps at 375px).
@@ -141,7 +148,7 @@ Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legen
 
 The menu is a 248px floating white panel on the right (16px from the window edges, `--radius-xl`, soft border and
 shadow), sticky, full height. Links are plain with a muted hover; the current page's link has `aria-current="page"`
-and is **filled gold** (`--color-accent`) with dark bold text (`--color-on-accent`, 7.3:1). The user's name and
+and is **filled lime** (`--color-accent`) with dark bold text (`--color-on-accent`, 7.3:1). The user's name and
 "יציאה" sit at the bottom. Content is capped at 1200px with 32px side padding. Li's screens use tables and lists;
 the morning screen adds one row of KPI cards on top.
 
@@ -149,7 +156,7 @@ the morning screen adds one row of KPI cards on top.
 `.topbar-greeting` "בוקר טוב, <name>" (05:00-11:59 Israel time), "צהריים טובים" (12:00-16:59) or "ערב טוב" (otherwise);
 on the end (left) side `.topbar-actions`: the search form (`role="search"`, a pill `.input` "חיפוש דירה, דייר או ספק"
 and a "חיפוש" button, GET to `/search?q=`) and the shell's action, "ייצוא כל הנתונים" (secondary, so each page's own
-gold primary button stays the one main action). The page title is below it, in the page header.
+lime primary button stays the one main action). The page title is below it, in the page header.
 
 **Mobile (Tal, under 768px; must work at 375px):** the side menu gives way to a **tab bar fixed at the bottom**
 (`.tabbar`, in thumb reach, above the iPhone home bar via `env(safe-area-inset-bottom)`). The top bar keeps the brand
@@ -171,12 +178,12 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
 | ספקים | people | yes | in "עוד" |
 | חוזה חדש | file-plus | yes | in "עוד" |
 
-- **You are here:** the current screen's link has `aria-current="page"` and a gold `.nav-indicator` behind it (full
+- **You are here:** the current screen's link has `aria-current="page"` and a lime `.nav-indicator` behind it (full
   fill in the desktop menu; a pill behind the icon on a tab, with the word in bold dark text). The indicator has one
   shared view-transition name, so it **glides** from the old tab to the new one (0.32s, `cubic-bezier(0.32, 0.72, 0, 1)`).
   A sub-page lights its screen's tab (`/tickets/new` → תקלות). A screen inside "עוד" lights the "עוד" tab.
 - **The tap registered:** every link and button gives a little when pressed (`scale(0.97)`, 0.16s). While a dynamic
-  screen loads, the pressed link shows a soft gold tint (`.nav-pending`, after 80ms so fast loads don't flash).
+  screen loads, the pressed link shows a soft lime tint (`.nav-pending`, after 80ms so fast loads don't flash).
 - **New faults:** the תקלות link carries `.nav-badge`, the number of new faults in the "new" red, with the same number
   in words for screen readers (`aria-describedby`, "3 תקלות חדשות").
 - **Tab bar** (`.tabbar`, `.tab`): 5 equal columns, 60px+ tall, icon above its word (14px). The 5th tab "עוד" opens a
@@ -184,7 +191,7 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
   "ייצוא כל הנתונים", the user's name with "יציאה", and "סגירה". The sheet slides up (0.32s) over a soft dim.
 - **Tenant link** (`.phone-page`): the same phone language on a page of its own: a slim sticky white header with the
   brand, the cards, and the same tab bar (`.tabbar-always`, `SectionTabs`) for its two sections "פתיחת תקלה" and
-  "התקלות שלי". A tap scrolls to the section; the gold pill follows the section on screen (`aria-current="location"`).
+  "התקלות שלי". A tap scrolls to the section; the lime pill follows the section on screen (`aria-current="location"`).
 
 ## Motion
 
@@ -194,9 +201,29 @@ each card delayed `--i × 60ms` (`--reveal-stagger`). CSS only, no animation lib
 is set (`NavigatedFlag`) and cards no longer rise in, so switching tabs never feels slow. Nothing moves while Li works.
 
 **Between screens** (React `<ViewTransition>` in `AppShell`): the old page fades out in 0.12s, the new one fades in and
-settles 8px in 0.24s (expo-out). The menu stays put; only the gold indicator glides. Browsers without view transitions
+settles 8px in 0.24s (expo-out). The menu stays put; only the lime indicator glides. Browsers without view transitions
 just switch. Under `prefers-reduced-motion: reduce` there is no animation at all (no rise, no glide, no crossfade, no press,
 no sheet slide) and everything shows at once. Use it on the
 main cards of a page (KPI cards, section cards, result groups), not on rows, buttons or form fields.
 
 **Standalone pages** (login, tenant link): `.auth-page` centers one `.auth-card` (max 420px).
+
+
+## Dashboard (the morning screen)
+
+The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartments that bring in money.
+Order, top to bottom (DoorLoop's "everything in one place", one next step per row):
+
+1. **Hero** (`.dash-hero`, lime, `--radius-xl`): "הכנסה חודשית מהתיק", this month's expected rent from the active leases
+   (only figures derived from existing data: no collection or invoices), and two actions: "פתיחת תקלה" (white pill) and
+   "חוזה חדש" (deep green).
+2. **Portfolio** (`.dash-portfolio`): "התיק שלך: N דירות", one segmented bar (rented / lease ending / vacant) and four tile
+   links (`nav.kpi-row`, aria-label "מספרים על התיק"): מושכרות ומכניסות, לקראת סיום חוזה (120 days), בחיפוש שוכרים,
+   תקלות פתוחות (`.kpi-alert` when a new fault waits). The tiles are always **4 across, or 2×2** when the card is narrower
+   than 560px (a container query), so the row never breaks unevenly.
+3. **Cards** (`.dash-grid`, 2 columns; 1 under 1100px): "הכנסה צפויה לפי חודש" (12 bars, this month in lime),
+   "לקראת סיום חוזה", "בחיפוש שוכרים", "לטפל היום" (new faults, waiting for the owner, visits today, then the longest open,
+   at most 8). Each row in a card (`.dash-list`): what (bold address + muted detail), a status pill with words, one button.
+
+The dashboard is built from separate cards so more can be added later (for example tenant leads from the posting module,
+or management fees once a lease has that field).

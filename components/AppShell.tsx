@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Icon } from "./Icon";
 import { NavigatedFlag } from "./NavigatedFlag";
 import { NavLink } from "./NavLink";
+import { BrandMark } from "./BrandMark";
 
 export { MENU_ITEMS, type MenuHref };
 
@@ -21,17 +22,17 @@ async function newFaultCount(): Promise<number | null> {
   }
 }
 
-function FaultBadge({ count, id }: { count: number | null; id: string }) {
+function faultWords(count: number): string {
+  return count === 1 ? "תקלה חדשה אחת" : `${count} תקלות חדשות`;
+}
+
+/** The number on the תקלות link (visual only; the words are its aria-describedby, outside the link so its name stays "תקלות"). */
+function FaultBadge({ count }: { count: number | null }) {
   if (!count) return null;
   return (
-    <>
-      <span className="nav-badge" aria-hidden="true">
-        {count}
-      </span>
-      <span id={id} className="visually-hidden">
-        {count === 1 ? "תקלה חדשה אחת" : `${count} תקלות חדשות`}
-      </span>
-    </>
+    <span className="nav-badge" aria-hidden="true">
+      {count}
+    </span>
   );
 }
 
@@ -59,8 +60,18 @@ export async function AppShell({
   return (
     <div className="app-shell">
       <NavigatedFlag />
+      {faults ? (
+        <>
+          <span id="menu-faults-count" className="visually-hidden">
+            {faultWords(faults)}
+          </span>
+          <span id="tab-faults-count" className="visually-hidden">
+            {faultWords(faults)}
+          </span>
+        </>
+      ) : null}
       <nav className="app-menu" aria-label="תפריט ראשי">
-        <p className="brand-mark">פליטר</p>
+        <BrandMark />
         {MENU_ITEMS.map((item) => (
           <NavLink
             key={item.href}
@@ -72,7 +83,7 @@ export async function AppShell({
           >
             <Icon name={item.icon} />
             <span className="nav-label">{item.label}</span>
-            {item.href === "/tickets" ? <FaultBadge count={faults} id="menu-faults-count" /> : null}
+            {item.href === "/tickets" ? <FaultBadge count={faults} /> : null}
           </NavLink>
         ))}
         <form action={signOut} className="menu-footer">
@@ -86,7 +97,7 @@ export async function AppShell({
       <div className="app-body">
         <header className="topbar">
           <div className="topbar-start">
-            <p className="brand-mark topbar-brand">פליטר</p>
+            <BrandMark className="topbar-brand" />
             <p className="topbar-greeting">
               {greetingFor()}, {user.name}
             </p>
@@ -133,7 +144,7 @@ export async function AppShell({
           >
             <span className="tab-icon">
               <Icon name={item.icon} />
-              {item.href === "/tickets" ? <FaultBadge count={faults} id="tab-faults-count" /> : null}
+              {item.href === "/tickets" ? <FaultBadge count={faults} /> : null}
             </span>
             <span className="nav-label">{item.label}</span>
           </NavLink>

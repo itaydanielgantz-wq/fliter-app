@@ -1,9 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Heebo } from "next/font/google";
+import { Assistant, Open_Sans } from "next/font/google";
 import "./globals.css";
 
-const heebo = Heebo({
-  variable: "--font-heebo",
+// Fliter's own fonts (fliter.co.il): Assistant for text, Open Sans (Hebrew) for headings.
+const assistant = Assistant({
+  variable: "--font-assistant",
+  subsets: ["hebrew", "latin"],
+  display: "swap",
+});
+const openSans = Open_Sans({
+  variable: "--font-open-sans",
   subsets: ["hebrew", "latin"],
   display: "swap",
 });
@@ -16,12 +22,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#C9A25E",
+  themeColor: "#0E3B2C",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="he" dir="rtl" className={heebo.variable}>
+    <html lang="he" dir="rtl" className={`${assistant.variable} ${openSans.variable}`}>
       <body>{children}</body>
     </html>
   );
