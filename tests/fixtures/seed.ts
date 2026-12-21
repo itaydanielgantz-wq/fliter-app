@@ -30,6 +30,9 @@ export const SEED_OWNERS = {
   levi: { id: "00000000-0000-4000-8000-0000000000b2", name: "רחל לוי", phone: "054-7002002", approvalLimit: 500 },
 } as const;
 
+/** Details from the apartments sheet (migration 0006) on the vacant herzl apartment. */
+export const SEED_HERZL_DETAILS = { floor: "4", size_sqm: 65, rooms: 3, asking_price: 7200, notes: "מרפסת שמש" } as const;
+
 export const SEED_PROPERTIES = {
   /** Occupied, inside its bedek period (bedek_start = today-400, bedek_end = today+330). */
   dizengoff: {

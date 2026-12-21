@@ -137,3 +137,8 @@ insert into public.ticket_events (ticket_id, kind, text, at, by_user) values
   ('00000000-0000-4000-8000-000000000103', 'scheduled', 'הגעה היום ב-14:00', now() - interval '1 day', '00000000-0000-4000-8000-0000000000a2'),
   ('00000000-0000-4000-8000-000000000104', 'opened', 'נפתחה על ידי הדייר', now() - interval '200 days', null),
   ('00000000-0000-4000-8000-000000000104', 'closed', 'נסגרה', now() - interval '195 days', '00000000-0000-4000-8000-0000000000a1');
+
+-- Apartment details from the sheet (migration 0006) on the vacant herzl apartment. Mirrored in tests/fixtures/seed.ts.
+update public.properties
+set floor = '4', size_sqm = 65, rooms = 3, asking_price = 7200, notes = 'מרפסת שמש'
+where id = '00000000-0000-4000-8000-0000000000c3';

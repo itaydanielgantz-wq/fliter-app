@@ -10,6 +10,7 @@ import { inBedek, leaseReminders, todayInIsrael } from "@/lib/leases/reminders";
 import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, type RenewalStatus } from "@/lib/leases/renewal";
 import { renewalMessage } from "@/lib/messages/templates";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
+import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
@@ -22,7 +23,7 @@ export const metadata = { title: "כרטיס דירה · פליטר" };
 const SIGNED_URL_SECONDS = 10 * 60;
 const DOC_KIND_LABELS = { contract: "חוזה", addendum: "נספח" } as const;
 
-type Owner = { name: string; phone: string | null; approval_limit: number | string };
+type Owner = { name: string; phone: string | null; approval_limit: number | string; notes: string | null };
 type Lease = {
   id: string;
   start_date: string | null;
@@ -30,6 +31,7 @@ type Lease = {
   rent: number | string | null;
   option_months: number | null;
   option_notice_date: string | null;
+  option_terms: string | null;
   status: string;
   renewal_status: string | null;
   token: string;
@@ -93,13 +95,13 @@ export default async function PropertyCardPage({
   const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
     supabase
       .from("properties")
-      .select("id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, owners(name, phone, approval_limit)")
+      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, ${PROPERTY_DETAILS_COLUMNS}, owners(name, phone, approval_limit, notes)`)
       .eq("id", id)
       .maybeSingle(),
     supabase
       .from("leases")
       .select(
-        "id, start_date, end_date, rent, option_months, option_notice_date, status, renewal_status, token, lease_tenants(id, name, phone), guarantees(id, kind, amount, notes, returned), lease_documents(id, kind, uploaded_at)",
+        "id, start_date, end_date, rent, option_months, option_notice_date, option_terms, status, renewal_status, token, lease_tenants(id, name, phone), guarantees(id, kind, amount, notes, returned), lease_documents(id, kind, uploaded_at)",
       )
       .eq("property_id", id)
       .eq("status", "active")
@@ -123,6 +125,7 @@ export default async function PropertyCardPage({
     today,
   );
   const status = property.status as PropertyStatus;
+  const facts = propertyFacts(property as unknown as PropertyDetails);
   // Lease renewal (90/60 days before the end): shown while the end is near or a status was recorded.
   const endReminder = reminders.find((r) => r.kind === "end90" || r.kind === "end60") ?? null;
   const renewal: RenewalStatus | null = lease && isRenewalStatus(lease.renewal_status) ? lease.renewal_status : null;
@@ -197,6 +200,19 @@ export default async function PropertyCardPage({
             ) : null}
             .
           </aside>
+        )}
+
+        {facts.length > 0 && (
+          <Section id="details" title="פרטי הדירה">
+            <dl className="facts">
+              {facts.map((f) => (
+                <div key={f.label} style={{ display: "contents" }}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.ltr ? <span className="ltr">{f.value}</span> : f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
         )}
 
         <Section id="reminders" title="תזכורות">
@@ -297,6 +313,12 @@ export default async function PropertyCardPage({
                 <dd>
                   <span className="ltr">{formatMoney(owner.approval_limit)}</span>
                 </dd>
+                {owner.notes ? (
+                  <>
+                    <dt>הערות</dt>
+                    <dd>{owner.notes}</dd>
+                  </>
+                ) : null}
               </dl>
             ) : (
               <p className="muted">לא ידוע.</p>
@@ -338,7 +360,10 @@ export default async function PropertyCardPage({
               <dt>שכר דירה</dt>
               <dd>{formatMoney(lease.rent) ? <span className="ltr">{formatMoney(lease.rent)}</span> : "לא ידוע"}</dd>
               <dt>אופציה</dt>
-              <dd>{lease.option_months ? `${lease.option_months} חודשים` : "אין"}</dd>
+              <dd>
+                {lease.option_months ? `${lease.option_months} חודשים` : lease.option_terms ? "" : "אין"}
+                {lease.option_terms ? `${lease.option_months ? " · " : ""}${lease.option_terms}` : null}
+              </dd>
               {lease.option_notice_date && (
                 <>
                   <dt>מועד הודעה על אופציה</dt>

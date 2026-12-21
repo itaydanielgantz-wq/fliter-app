@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { SEED_LEASES, SEED_OWNERS, SEED_PROPERTIES, SEED_TENANTS, PRIVATE_BUCKET } from "../tests/fixtures/seed";
+import { SEED_HERZL_DETAILS, SEED_LEASES, SEED_OWNERS, SEED_PROPERTIES, SEED_TENANTS, PRIVATE_BUCKET } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { daysBetween, todayInIsrael } from "../lib/leases/reminders";
 import { signInAs } from "./helpers/auth";
@@ -91,6 +91,16 @@ test.describe("desktop (Li)", () => {
     // The ended lease's tenant is not a current tenant, but its closed fault is in the history.
     await expect(page.getByRole("region", { name: "דיירים" })).not.toContainText(SEED_TENANTS.gil.name);
     await expect(page.getByRole("region", { name: "היסטוריית תקלות" })).toContainText("תריס בחדר השינה תקוע");
+  });
+
+  test("the herzl card shows the apartment details from the sheet", async ({ page }) => {
+    await page.goto(`/properties/${SEED_PROPERTIES.herzl.id}`);
+    const details = page.getByRole("region", { name: "פרטי הדירה" });
+    await expect(details).toContainText(`קומה${SEED_HERZL_DETAILS.floor}`);
+    await expect(details).toContainText(`${SEED_HERZL_DETAILS.size_sqm} מ״ר`);
+    await expect(details).toContainText(`חדרים${SEED_HERZL_DETAILS.rooms}`);
+    await expect(details).toContainText("7,200 ₪");
+    await expect(details).toContainText(SEED_HERZL_DETAILS.notes);
   });
 
   test("the vacant herzl card says there is no active lease", async ({ page }) => {
