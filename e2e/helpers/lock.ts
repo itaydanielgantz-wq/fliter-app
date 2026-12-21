@@ -37,7 +37,7 @@ export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T
 }
 
 /**
- * Tests that read or change bialik's active lease (its end date and end120 reminder, its token, its documents)
+ * Tests that read or change bialik's active lease (its end date and end90 reminder, its token, its documents)
  * take this lock: lease-end.spec renews that lease for a moment, and the others must not see it mid-change.
  */
 export const BIALIK_LEASE_LOCK = "bialik-lease";

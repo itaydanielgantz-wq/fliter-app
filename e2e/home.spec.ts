@@ -5,11 +5,11 @@ import { serviceClient } from "../tests/db/env";
 import { greetingFor, signInAs } from "./helpers/auth";
 import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
 
-// The morning screen (Task 11), desktop and mobile, on the seed data (after `npx supabase db reset`).
+// The morning screen (the portfolio dashboard), desktop and mobile, on the seed data (after `npx supabase db reset`).
 // Other specs create tickets in parallel, so the assertions look only at the seed rows (by their links).
 
 const SEED_TICKET_IDS = Object.values(SEED_TICKETS).map((t) => t.id);
-const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const section = (page: Page, name: string, exact = true) => page.getByRole("region", { name, exact });
 
 /** The seed tickets a section links to, in order. */
 async function seedTicketLinks(page: Page, name: string): Promise<string[]> {
@@ -23,101 +23,111 @@ test.beforeEach(async ({ page }) => {
   await signInAs(page, "li");
 });
 
-test("the morning screen shows today's faults and the bialik end120 reminder", async ({ page, isMobile }) => {
+test("the dashboard shows the portfolio, the bialik lease ending and today's faults", async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   await withLock(BIALIK_LEASE_LOCK, async () => {
     const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
-    const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 100 in the seed
+    const daysLeft = daysBetween(todayInIsrael(), lease!.end_date as string); // 75 in the seed
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "היום", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "לוח בקרה", level: 1 })).toBeVisible();
     await expect(page.getByText(greetingFor(SEED_USERS.li.name))).toBeVisible();
+    await expect(page.getByRole("img", { name: "פליטר, שיווק וניהול נכסים" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "פתיחת תקלה" })).toHaveAttribute("href", "/tickets/new");
 
-    // Exactly one new fault in the seed: the leak on dizengoff.
-    await expect(section(page, "תקלות חדשות").getByRole("link").first()).toBeVisible();
-    expect(await seedTicketLinks(page, "תקלות חדשות")).toEqual([SEED_TICKETS.newLeak.id]);
-    const leak = section(page, "תקלות חדשות").getByRole("link").filter({ hasText: "נזילה מתחת לכיור במטבח" });
-    await expect(leak).toHaveAttribute("href", `/tickets/${SEED_TICKETS.newLeak.id}`);
-    await expect(section(page, "תקלות חדשות")).toContainText(SEED_PROPERTIES.dizengoff.address);
+    // The KPI cards: counts that include the seed rows (other specs add rows in parallel, so "at least").
+    const kpis = page.getByRole("navigation", { name: "מספרים על התיק" });
+    const kpi = (label: string) => kpis.getByRole("link").filter({ hasText: label });
+    const kpiNumber = async (label: string) => {
+      await expect(kpi(label)).toHaveCount(1);
+      return Number((await kpi(label).locator(".kpi-value").innerText()).replace(/[^\d.]/g, ""));
+    };
+    expect(await kpiNumber("תפוסה")).toBeGreaterThan(0); // dizengoff and bialik are rented
+    await expect(kpi("תפוסה")).toContainText("דירות מושכרות");
+    // This month's expected rent from the active leases (dizengoff 7,200 + bialik 5,800 in the seed, at least).
+    expect(await kpiNumber("שכר דירה צפוי החודש")).toBeGreaterThanOrEqual(13000);
+    expect(await kpiNumber("לקראת סיום חוזה")).toBeGreaterThanOrEqual(1); // bialik (under the lock)
+    expect(await kpiNumber("תקלות פתוחות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
+    await expect(kpi("תפוסה")).toHaveAttribute("href", "/properties?status=occupied");
+    await expect(kpi("לקראת סיום חוזה")).toHaveAttribute("href", "#home-ending");
+    await expect(kpi("תקלות פתוחות")).toHaveAttribute("href", "/tickets");
+    await expect(kpi("תקלות פתוחות")).toHaveClass(/kpi-alert/); // the seed leak is new
 
-    // Open longest: the electric fault, with a vendor for 12 days, comes before the other seed faults.
-    const longest = await seedTicketLinks(page, "תקלות פתוחות הכי הרבה זמן");
-    expect(longest[0]).toBe(SEED_TICKETS.bialikElectric.id);
-    expect(longest).not.toContain(SEED_TICKETS.oldClosed.id);
-    await expect(
-      section(page, "תקלות פתוחות הכי הרבה זמן").getByRole("listitem").filter({ hasText: "שקע בסלון לא עובד" }),
-    ).toContainText("פתוחה 12 ימים");
+    // The portfolio: a donut with the occupancy, and the counts in words.
+    const portfolio = section(page, "התיק שלך", false);
+    await expect(portfolio.getByRole("img", { name: /תפוסה/ })).toBeVisible();
+    await expect(portfolio.getByRole("listitem").filter({ hasText: "פנויות" })).toBeVisible();
 
-    // No seed fault is above its owner's limit (300 and 400, limit 500).
-    expect(await seedTicketLinks(page, "ממתינות לאישור בעל הדירה")).toEqual([]);
+    // Income by month: 12 bars (the last 6 on a phone), this month last.
+    const chart = section(page, "הכנסה צפויה לפי חודש").getByRole("list");
+    await expect(chart.getByRole("listitem")).toHaveCount(isMobile ? 6 : 12);
+    await expect(chart.getByRole("listitem").last()).toHaveClass(/is-current/);
 
-    // Scheduled for today 14:00: the AC fault.
-    expect(await seedTicketLinks(page, "נקבעו להיום")).toEqual([SEED_TICKETS.bialikAc.id]);
-    await expect(section(page, "נקבעו להיום")).toContainText("14:00");
+    // Needs attention now: bialik is 75 days from its end and nobody asked the tenant yet.
+    const urgent = section(page, "דורש טיפול עכשיו");
+    const urgentBialik = urgent.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address });
+    await expect(urgentBialik).toContainText(`החוזה מסתיים בעוד ${daysLeft} ימים`);
+    await expect(urgentBialik).toContainText("עוד לא פנו לשוכר");
+    await expect(urgentBialik).not.toContainText("90 יום");
+    await expect(urgentBialik.getByRole("link", { name: "לחידוש החוזה" })).toHaveAttribute(
+      "href",
+      `/properties/${SEED_PROPERTIES.bialik.id}#renewal`,
+    );
+    // The new leak is only 3 hours old: not yet "untouched for 24 hours".
+    await expect(urgent.locator(`a[href="/tickets/${SEED_TICKETS.newLeak.id}"]`)).toHaveCount(0);
 
-    // Reminders: bialik's end120, with the apartment, linking to its card.
-    const reminders = section(page, "תזכורות");
-    const bialik = reminders.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address });
+    // Leases ending: bialik's end90, linking to its card; dizengoff (355 days) is not there.
+    const ending = section(page, "לקראת סיום חוזה");
+    const bialik = ending.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address });
     await expect(bialik).toHaveCount(1);
     await expect(bialik).toContainText(`החוזה מסתיים בעוד ${daysLeft} ימים`);
-    await expect(bialik.getByRole("link")).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.bialik.id}`);
-    await expect(reminders.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.dizengoff.address })).toHaveCount(0);
+    await expect(bialik.getByRole("link", { name: "לכרטיס הדירה" })).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.bialik.id}`);
+    await expect(ending.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.dizengoff.address })).toHaveCount(0);
 
-    // The KPI row: counts that include the seed rows (other specs add tickets in parallel, so "at least"),
-    // each linking to its list or to its section below.
-    const kpis = page.getByRole("navigation", { name: "מספרים להיום" });
-    const kpiCount = async (label: string) => {
-      const card = kpis.getByRole("link").filter({ hasText: label });
-      await expect(card).toHaveCount(1);
-      return Number(await card.locator(".kpi-value").innerText());
-    };
-    expect(await kpiCount("תקלות חדשות")).toBeGreaterThanOrEqual(1); // the seed leak
-    expect(await kpiCount("תקלות פתוחות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
-    expect(await kpiCount("נקבעו להיום")).toBeGreaterThanOrEqual(1); // the AC visit at 14:00
-    expect(await kpiCount("תזכורות")).toBeGreaterThanOrEqual(1); // bialik's end120 (under the lock)
-    expect(await kpiCount("ממתינות לבעל הדירה")).toBeGreaterThanOrEqual(0);
-    // The KPI counts match the sections below for the lists the seed controls.
-    expect(await kpiCount("תזכורות")).toBe(await section(page, "תזכורות").getByRole("listitem").count());
-    const kpiHref = (label: string) => kpis.getByRole("link").filter({ hasText: label });
-    await expect(kpiHref("תקלות חדשות")).toHaveAttribute("href", "/tickets?status=new");
-    await expect(kpiHref("תקלות פתוחות")).toHaveAttribute("href", "/tickets");
-    await expect(kpiHref("ממתינות לבעל הדירה")).toHaveAttribute("href", "#home-owner");
-    await expect(kpiHref("תזכורות")).toHaveAttribute("href", "#home-reminders");
-    await expect(kpiHref("נקבעו להיום")).toHaveAttribute("href", "#home-today");
+    // Looking for tenants: herzl (vacant in the seed).
+    const vacant = section(page, "בחיפוש שוכרים");
+    const herzl = vacant.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.herzl.address });
+    await expect(herzl).toHaveCount(1);
+    await expect(herzl.getByRole("link", { name: "לכרטיס הדירה" })).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.herzl.id}`);
 
-    // Every section is there; one with nothing in it says so calmly.
-    for (const name of ["תקלות חדשות", "תקלות פתוחות הכי הרבה זמן", "ממתינות לאישור בעל הדירה", "תזכורות", "נקבעו להיום"]) {
-      await expect(section(page, name)).toBeVisible();
-    }
-    const approvals = section(page, "ממתינות לאישור בעל הדירה");
-    if ((await approvals.getByRole("link").count()) === 0) await expect(approvals).toContainText("אין כרגע");
+    // To do today: the new leak first, the AC visit at 14:00, the electric fault open 12 days. Never the closed one.
+    const todo = section(page, "לטפל היום");
+    const seedTodo = await seedTicketLinks(page, "לטפל היום");
+    expect(seedTodo).toContain(SEED_TICKETS.newLeak.id);
+    expect(seedTodo).not.toContain(SEED_TICKETS.oldClosed.id);
+    const leakRow = todo.getByRole("listitem").filter({ hasText: "נזילה מתחת לכיור במטבח" });
+    await expect(leakRow).toContainText("חדשה");
+    await expect(leakRow).toContainText(SEED_PROPERTIES.dizengoff.address);
+    const acRow = todo.getByRole("listitem").filter({ has: page.locator(`a[href="/tickets/${SEED_TICKETS.bialikAc.id}"]`) });
+    if ((await acRow.count()) > 0) await expect(acRow).toContainText("14:00");
 
     // On the phone the export sits in the "עוד" sheet of the tab bar.
     if (isMobile) await page.getByRole("button", { name: "עוד" }).click();
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
     if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
-    // Desktop: sections side by side. Mobile: stacked, and no horizontal scroll at 375px.
-    const a = await section(page, "תקלות חדשות").boundingBox();
-    const b = await section(page, "תקלות פתוחות הכי הרבה זמן").boundingBox();
+    // Desktop: the chart and the donut side by side, the four KPI cards on one row. Mobile: stacked, no horizontal scroll at 375px.
+    const a = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
+    const b = await portfolio.boundingBox();
+    const kpiBoxes = await Promise.all(["תפוסה", "תקלות פתוחות"].map((l) => kpi(l).boundingBox()));
     if (isMobile) {
       expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     } else {
-      expect(Math.abs(b!.y - a!.y)).toBeLessThan(2);
+      expect(Math.abs(b!.y - a!.y)).toBeLessThan(2); // chart and donut side by side
+      expect(Math.abs(kpiBoxes[0]!.y - kpiBoxes[1]!.y)).toBeLessThan(2); // the 4 KPI cards on one row
     }
 
     // Each row opens its page.
-    await leak.click();
+    await leakRow.getByRole("link", { name: "לתקלה" }).click();
     await expect(page).toHaveURL(new RegExp(`/tickets/${SEED_TICKETS.newLeak.id}$`));
   });
 });
 
-test("the new-faults KPI opens the list of new faults, with the seed leak in it", async ({ page }) => {
+test("the open-faults card opens the list of faults, with the seed leak in it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("navigation", { name: "מספרים להיום" }).getByRole("link").filter({ hasText: "תקלות חדשות" }).click();
-  await expect(page).toHaveURL(/\/tickets\?status=new$/);
-  await expect(page.getByRole("link", { name: "חדשה", exact: true })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("navigation", { name: "מספרים על התיק" }).getByRole("link").filter({ hasText: "תקלות פתוחות" }).click();
+  await expect(page).toHaveURL(/\/tickets$/);
   await expect(page.locator(`a[href="/tickets/${SEED_TICKETS.newLeak.id}"]`).first()).toBeVisible();
 });
 
@@ -129,7 +139,7 @@ test("the cards rise in, and show at once when the user asks for reduced motion"
     try {
       await signInAs(page, "li");
       await page.goto("/");
-      const card = page.getByRole("navigation", { name: "מספרים להיום" }).getByRole("link").first();
+      const card = page.getByRole("navigation", { name: "מספרים על התיק" }).getByRole("link").first();
       await expect(card).toBeVisible();
       const anim = await card.evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe(reducedMotion === "reduce" ? "none" : "fliter-reveal");

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandMark } from "@/components/BrandMark";
 
 export const metadata: Metadata = { title: "הדף לא נמצא · פליטר" };
 
@@ -8,7 +9,7 @@ export default function NotFound() {
   return (
     <main className="auth-page">
       <section className="card auth-card stack">
-        <p className="brand-mark">פליטר</p>
+        <BrandMark />
         <h1>הדף לא נמצא</h1>
         <p>הכתובת לא קיימת, או שהדף הוסר.</p>
         <div className="btn-row">

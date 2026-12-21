@@ -9,52 +9,65 @@
 :root {
   color-scheme: light;
 
-  /* Brand */
-  --color-accent: #c9a25e; /* Fliter gold: fills, borders, focus, never body text */
-  --color-accent-strong: #7a5c26; /* gold dark enough for text/links (5.6:1 on bg, 6.2:1 on white) */
-  --color-accent-soft: #f4ead8; /* gold tint: selected chip, highlights */
-  --color-accent-hover: #b98f48; /* gold fill on hover (on-accent text 5.8:1) */
-  --color-on-accent: #1f1a12; /* text on a gold fill (7.3:1) */
+  /* Brand (DoorLoop-inspired navy + blue, see DESIGN.md) */
+  --color-navy-900: #162050; /* sidebar background, main headings (white text 15.5:1) */
+  --color-navy-800: #182c4c; /* body text */
+  --color-navy-600: #2f3e83; /* active menu item fill, sidebar hover (white text 9.8:1) */
+  --color-on-navy: #ffffff;
+  --color-on-navy-muted: #c8cee0; /* sidebar words (9.9:1 on navy-900) */
+  --color-primary: #1665d8; /* primary button fill (white text 5.4:1) */
+  --color-primary-hover: #1254b5;
+  --color-on-primary: #ffffff;
+  --color-brand-blue: #3185fc; /* bright blue: focus ring, active bar, chart, never small text */
+  --color-accent: #dbeaff; /* primary-light: selected rows, active chips, the phone tab's active pill */
+  --color-accent-strong: #1665d8; /* links and text accents (5.4:1 on white) */
+  --color-accent-soft: #f3f8ff; /* primary-50: table header, soft tint */
+  --color-accent-hover: #c7ddff;
+  --color-on-accent: #162050; /* navy text on primary-light (12.7:1) */
+  --color-ending: #f5a524; /* warning: lease ending soon (decorative, always with words) */
+  --color-purple: #748afc; /* second chart series, "vacant" in the portfolio bar */
 
-  /* Neutrals (calm, warm) */
-  --color-bg: #f3f0e9; /* page background: soft warm neutral */
-  --color-surface: #ffffff; /* cards, tables, menu panel, search field */
-  --color-surface-muted: #efece5; /* table header, hover, disabled fills */
-  --color-row-hover: #faf8f3; /* table row hover */
-  --color-border-soft: #e6e1d6; /* the 1px line around cards and panels (decorative) */
-  --color-border: #d9d4c9; /* dividers inside cards and tables */
-  --color-border-strong: #8a8377; /* inputs and secondary buttons (3.7:1 on white, non-text) */
-  --color-text: #1c1b19; /* main text (17.2:1 on white, 15.1:1 on bg) */
-  --color-text-muted: #55514a; /* secondary text (7.9:1 on white, 6.9:1 on bg) */
+  /* Neutrals */
+  --color-bg: #fafafa; /* app background */
+  --color-surface: #ffffff; /* cards, tables, search field */
+  --color-surface-muted: #f3f8ff; /* table header, hover, disabled fills */
+  --color-row-hover: #f7faff; /* table row hover */
+  --color-border-soft: #eceef5; /* the 1px line around cards (default) */
+  --color-border: #dde3ee; /* dividers inside cards and tables */
+  --color-border-strong: #7a849e; /* inputs and secondary buttons (3.7:1 on white, non-text) */
+  --color-text: #182c4c; /* main text (13.4:1 on bg) */
+  --color-heading: #162050; /* page and card titles */
+  --color-text-muted: #595959; /* labels and helper text (7:1 on white, 6.7:1 on bg) */
 
   /* Feedback */
-  --color-danger: #b3261e;
-  --color-success: #1e6b33;
+  --color-danger: #c2185b; /* pink: overdue, urgent, destructive */
+  --color-success: #00764a;
   --color-whatsapp: #1f7a45;
   --color-on-whatsapp: #ffffff; /* 5.4:1 */
 
-  /* Status labels: text / background / border */
-  --status-new-fg: #a3231a; /* red = new */
-  --status-new-bg: #fde8e6;
-  --status-new-border: #e8a29c;
-  --status-with-vendor-fg: #8a4b00; /* orange = with vendor */
-  --status-with-vendor-bg: #fdefd9;
-  --status-with-vendor-border: #e9b26a;
-  --status-scheduled-fg: #1d4f91; /* blue = scheduled */
-  --status-scheduled-bg: #e3eefb;
-  --status-scheduled-border: #93b6e3;
-  --status-closed-fg: #1e6b33; /* green = closed */
-  --status-closed-bg: #e3f3e6;
-  --status-closed-border: #8fc79c;
+  /* Status labels: text / background / border (soft tinted pill, darker text of the same color) */
+  --status-new-fg: #c2185b; /* pink = new / urgent */
+  --status-new-bg: #ffe4f0;
+  --status-new-border: #ffa3cb;
+  --status-with-vendor-fg: #8a5a00; /* amber = with vendor / pending */
+  --status-with-vendor-bg: #fef3dc;
+  --status-with-vendor-border: #f5c46b;
+  --status-scheduled-fg: #1254b5; /* blue = scheduled */
+  --status-scheduled-bg: #dbeaff;
+  --status-scheduled-border: #9cc3fb;
+  --status-closed-fg: #00764a; /* green = closed / occupied */
+  --status-closed-bg: #e0f8ec;
+  --status-closed-border: #8fdcb7;
 
   /* Type */
-  --font-sans: var(--font-heebo), "Heebo", "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
+  --font-sans: var(--font-heebo), "Heebo", system-ui, "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
   --text-xs: 0.875rem; /* 14px: captions, table meta */
   --text-sm: 1rem; /* 16px: secondary text, labels */
   --text-base: 1.125rem; /* 18px: body, table cells, buttons */
   --text-lg: 1.375rem; /* 22px: card titles, h3 */
   --text-xl: 1.75rem; /* 28px: page titles, h2 */
   --text-2xl: 2.25rem; /* 36px: h1 on standalone pages */
+  --font-heading: var(--font-sans);
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 700;
@@ -72,13 +85,13 @@
 
   /* Shape and depth */
   --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-md: 8px;
   --radius-lg: 16px; /* cards, tables, KPI cards */
-  --radius-xl: 20px; /* the menu panel */
+  --radius-xl: 16px; /* the hero card */
   --radius-pill: 999px; /* chips, status labels, search field */
-  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.04), 0 6px 20px rgb(28 27 25 / 0.05);
-  --shadow-raised: 0 2px 4px rgb(28 27 25 / 0.06), 0 12px 28px rgb(28 27 25 / 0.09);
-  --focus-ring: 0 0 0 3px rgb(201 162 94 / 0.55);
+  --shadow-card: 0 1px 2px rgb(22 32 80 / 0.04);
+  --shadow-raised: 0 4px 16px rgb(47 62 131 / 0.10);
+  --focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #3185fc;
 
   /* Motion (see DESIGN.md "Motion"): cards rise in, in reading order */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -87,7 +100,8 @@
   --reveal-distance: 26px;
 
   /* Layout */
-  --menu-width: 248px;
+  --menu-width: 260px;
+  --menu-width-collapsed: 72px;
   --shell-gap: 16px; /* space around the floating menu panel */
   --content-max: 1200px;
   --control-height: 48px; /* buttons and inputs: big, easy targets */
@@ -120,6 +134,8 @@ body {
 h1,
 h2,
 h3 {
+  font-family: var(--font-heading);
+  color: var(--color-heading);
   margin: 0 0 var(--space-4);
   line-height: var(--leading-tight);
   font-weight: var(--weight-bold);
@@ -189,17 +205,22 @@ a {
 }
 
 .btn-primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 .btn-primary:hover {
-  background: var(--color-accent-hover);
+  background: var(--color-primary-hover);
+}
+.btn-sm {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .btn-secondary {
   background: var(--color-surface);
-  color: var(--color-text);
-  border-color: var(--color-border-strong);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 .btn-secondary:hover {
   background: var(--color-surface-muted);
@@ -401,16 +422,16 @@ a {
   border-color: var(--status-scheduled-border);
 }
 
-/* Apartment status: occupied = neutral, vacant = gold tint (needs attention, not an alarm). */
+/* Apartment status: occupied = neutral, vacant = blue tint (needs attention, not an alarm). */
 .status-occupied {
-  color: var(--color-text-muted);
-  background: var(--color-surface-muted);
-  border-color: var(--color-border-strong);
+  color: var(--status-closed-fg);
+  background: var(--status-closed-bg);
+  border-color: var(--status-closed-border);
 }
 .status-vacant {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
 }
 /* Lease reminders: coming up = orange, option notice date passed = red. */
 .status-reminder {
@@ -536,12 +557,19 @@ a {
 
 .brand-mark {
   margin: 0 0 var(--space-5);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  color: var(--color-text);
-  border-block-end: 3px solid var(--color-accent);
-  padding-block-end: var(--space-2);
   width: fit-content;
+  line-height: 0;
+}
+.brand-mark-icon {
+  display: none !important;
+}
+.app-shell[data-menu-collapsed] .brand-mark .brand-mark-icon {
+  display: block !important;
+}
+.brand-mark img {
+  display: block;
+  inline-size: 168px; /* the logo from fliter.co.il, deep green */
+  block-size: auto;
 }
 .app-menu .brand-mark {
   margin-inline: var(--space-3);
@@ -563,7 +591,7 @@ a {
 .menu-link:hover {
   background: var(--color-surface-muted);
 }
-/* The current page: filled gold (the .nav-indicator behind the words), dark text (7.3:1). */
+/* The current page: filled blue (the .nav-indicator behind the words), dark text (7.3:1). */
 .menu-link[aria-current="page"] {
   color: var(--color-on-accent);
   font-weight: var(--weight-bold);
@@ -608,6 +636,7 @@ a {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 .topbar-actions {
   display: flex;
@@ -619,8 +648,12 @@ a {
   align-items: center;
   gap: var(--space-2);
 }
+.topbar-search {
+  min-width: 0;
+}
 .topbar-search .input {
   width: 320px;
+  min-width: 0;
   border-radius: var(--radius-pill);
   padding-inline: var(--space-5);
 }
@@ -677,7 +710,7 @@ a {
   height: 22px;
 }
 
-/* The gold "you are here" fill. One element with a shared view-transition name, so it glides between tabs. */
+/* The blue "you are here" fill. One element with a shared view-transition name, so it glides between tabs. */
 .nav-indicator {
   position: absolute;
   inset: 0;
@@ -686,7 +719,7 @@ a {
   background: var(--color-accent);
 }
 
-/* The tap registered: a soft gold tint while the next screen loads (fades in after 80ms, so fast loads don't flash). */
+/* The tap registered: a soft blue tint while the next screen loads (fades in after 80ms, so fast loads don't flash). */
 .nav-pending {
   position: absolute;
   inset: 0;
@@ -774,6 +807,7 @@ a {
   line-height: var(--leading-tight);
   text-align: center;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -785,7 +819,7 @@ a {
   height: 32px;
   border-radius: var(--radius-pill);
 }
-/* On a tab the gold fill is a pill behind the icon (the word stays on white, 17.2:1). */
+/* On a tab the blue fill is a pill behind the icon (the word stays on white, 17.2:1). */
 .tab .nav-indicator,
 .tab .nav-pending {
   inset: var(--space-2) auto auto 50%;
@@ -931,7 +965,9 @@ a {
 }
 .phone-header .brand-mark {
   margin: 0;
-  font-size: var(--text-lg);
+}
+.phone-header .brand-mark img {
+  inline-size: 120px;
 }
 .phone-main {
   width: 100%;
@@ -1025,6 +1061,9 @@ a {
     inset: auto 0 0 0;
     z-index: 10;
     display: grid;
+    grid-auto-flow: row;
+    /* home, apartments, faults, "שאלה על חוזה" (longest word, wider), "עוד" */
+    grid-template-columns: 1fr 1fr 1fr 1.4fr 1fr;
     padding-block-end: env(safe-area-inset-bottom);
   }
 
@@ -1196,6 +1235,7 @@ a {
   line-height: var(--leading-tight);
 }
 .kpi-value {
+  white-space: nowrap; /* "13,000 ₪" never breaks before the ₪ */
   font-size: 2.75rem; /* 44px: read from across the desk */
   font-weight: var(--weight-bold);
   line-height: 1;
@@ -1212,6 +1252,22 @@ a {
 }
 .kpi-alert .kpi-value {
   color: var(--status-new-fg);
+}
+.kpi-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.kpi-dot {
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 4px;
+}
+.kpi-sub {
+  margin-block-start: auto;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
 }
 .kpi-link {
   margin-block-start: auto;
@@ -1266,7 +1322,7 @@ a {
 
 /* ---------- View transitions between screens (React <ViewTransition>, see NavLink and AppShell) ---------- */
 
-/* The gold "you are here" fill glides from the old tab to the new one. */
+/* The blue "you are here" fill glides from the old tab to the new one. */
 ::view-transition-group(.nav-glide) {
   animation-duration: 0.32s;
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
@@ -1331,5 +1387,896 @@ a {
   .kpi:active,
   .sheet-link:active {
     transform: none;
+  }
+}
+
+/* ---------- Dashboard (DESIGN.md "Dashboard") ---------- */
+
+:root {
+  --tone-rented: var(--color-brand-blue);
+  --tone-ending: var(--color-ending);
+  --tone-vacant: var(--color-purple);
+}
+.tone-rented { background: var(--tone-rented); }
+.tone-ending { background: var(--tone-ending); }
+.tone-vacant { background: var(--tone-vacant); }
+
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.dash-row {
+  display: grid;
+  gap: var(--space-5);
+}
+.dash-row-2-1 {
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+}
+.dash-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1280px) {
+  .dash-row-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash-row-3 > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1023px) {
+  .dash-row-2-1,
+  .dash-row-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* KPI cards: an icon in a soft circle, the label, a big number, a detail or trend. 4 across, 2×2, then 1. */
+.dash-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+  .dash-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .dash-kpis .kpi { padding: var(--space-4); }
+  .dash-kpis .kpi-value { font-size: 1.5rem; }
+  .dash-kpis .kpi-icon { inline-size: 36px; block-size: 36px; }
+}
+@media (max-width: 359px) {
+  .dash-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dash-kpis .kpi {
+  min-height: 0;
+  gap: var(--space-2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.dash-kpis .kpi:hover {
+  transform: translateY(-2px);
+}
+.dash-kpis .kpi-label {
+  min-height: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+.dash-kpis .kpi-value {
+  font-size: 2rem;
+  color: var(--color-heading);
+}
+.kpi-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+}
+.kpi-icon .icon {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.kpi-icon-blue { background: var(--color-accent); color: var(--color-primary); }
+.kpi-icon-green { background: var(--status-closed-bg); color: var(--status-closed-fg); }
+.kpi-icon-amber { background: var(--status-with-vendor-bg); color: var(--status-with-vendor-fg); }
+.kpi-icon-pink { background: var(--status-new-bg); color: var(--status-new-fg); }
+.kpi-progress {
+  display: block;
+  block-size: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  overflow: hidden;
+}
+.kpi-progress span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-brand-blue);
+}
+.trend-up { color: var(--color-success); font-weight: var(--weight-medium); }
+.trend-down { color: var(--color-danger); font-weight: var(--weight-medium); }
+
+.dash-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.dash-panel-head .card-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.dash-panel-head a {
+  font-size: var(--text-sm);
+}
+.dash-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  transition: box-shadow 0.15s ease;
+}
+.dash-panel:hover {
+  box-shadow: var(--shadow-raised);
+}
+
+/* Occupancy donut (CSS conic gradient, the numbers in words beside it). */
+.donut {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  inline-size: 180px;
+  block-size: 180px;
+  margin-block: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.donut-hole {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  inline-size: 124px;
+  block-size: 124px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  line-height: 1.2;
+}
+.donut-hole b {
+  font-size: 2rem;
+  color: var(--color-heading);
+}
+.donut-hole span {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+.donut-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.donut-legend b {
+  margin-inline-start: auto;
+}
+
+/* Income by month: soft blue bars, this month in bright blue. Reads right to left (RTL flex). */
+.income-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  min-block-size: 210px;
+}
+.income-chart li {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.income-bar {
+  inline-size: min(100%, 32px);
+  border-radius: 6px 6px 0 0;
+  background: var(--color-accent);
+}
+.income-chart .is-current .income-bar {
+  background: var(--color-brand-blue);
+}
+.income-value {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+.income-chart .is-current .income-value {
+  color: var(--color-heading);
+  font-weight: var(--weight-bold);
+}
+.income-month {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* Recent activity: a vertical timeline. */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+.timeline li::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 5px;
+  border-inline-start: 2px solid var(--color-border-soft);
+}
+.timeline li:first-child::before { inset-block-start: 50%; }
+.timeline li:last-child::before { inset-block-end: 50%; }
+.timeline-dot {
+  position: relative;
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+  margin-block-start: 6px;
+  border-radius: 50%;
+  background: var(--color-brand-blue);
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+
+/* Rows in a dashboard card: what / status label / one action. */
+.dash-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--color-border-soft);
+}
+.dash-list li:first-child {
+  border-block-start: 0;
+}
+.dash-item-main {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: var(--leading-tight);
+  gap: 2px;
+}
+.dash-item-main .muted {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* "לטפל היום" labels: why the fault is on the list, with words. */
+.status-todo-new {
+  color: var(--status-new-fg);
+  background: var(--status-new-bg);
+  border-color: var(--status-new-border);
+}
+.status-todo-owner {
+  color: var(--status-with-vendor-fg);
+  background: var(--status-with-vendor-bg);
+  border-color: var(--status-with-vendor-border);
+}
+.status-todo-today {
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
+}
+.status-todo-open {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+.dash-list li .btn {
+  margin-inline-start: auto;
+}
+@media (max-width: 767px) {
+  /* 12 month names don't fit on a phone: show the last 6 months, each with its number. */
+  .income-chart li:nth-child(-n + 6) {
+    display: none;
+  }
+}
+
+/* Narrow desktop windows (Li's laptop, a split screen): the search box shrinks first, then the bar wraps. */
+@media (min-width: 768px) and (max-width: 1320px) { /* up to 1320: at 1181-1295 the search covered the greeting (PC check) */
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-actions {
+    flex: 1 1 420px;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+  .topbar-actions {
+    flex-wrap: wrap;
+  }
+  .topbar-search {
+    flex: 1 1 280px;
+    min-width: 280px; /* never shrinks into an unreadable circle (PC check at 1024 and 800px) */
+  }
+  .topbar-search .input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* ---------- Shell, DoorLoop-inspired (navy side menu on the right, white top bar). See DESIGN.md "Layout". ---------- */
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-sm);
+}
+
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+.breadcrumbs .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.breadcrumbs a {
+  color: var(--color-text-muted);
+}
+
+.topbar-new .icon,
+.topbar-bell .icon {
+  inline-size: 20px;
+  block-size: 20px;
+}
+.topbar-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  border-radius: 50%;
+  color: var(--color-heading);
+}
+.topbar-bell:hover {
+  background: var(--color-surface-muted);
+}
+.topbar-bell .nav-badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -4px; /* sits on the corner, clear of the bell */
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.75rem;
+}
+
+/* "+ חדש": a small menu under the button (HTML popover: closes on outside click or Escape, no JavaScript). */
+.new-menu {
+  position: fixed;
+  inset: 72px auto auto 32px;
+  margin: 0;
+  min-inline-size: 220px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.new-menu-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+.new-menu-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: var(--weight-medium);
+}
+.new-menu-link:hover {
+  background: var(--color-accent-soft);
+}
+.new-menu-link .icon {
+  inline-size: 20px;
+  block-size: 20px;
+  color: var(--color-primary);
+}
+
+.menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin-block-start: auto;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-on-navy-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.menu-toggle:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--color-on-navy);
+}
+.menu-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-on-navy);
+  font-weight: var(--weight-medium);
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    gap: 0;
+    padding: 0;
+    transition: grid-template-columns 0.15s ease;
+  }
+  .app-shell[data-menu-collapsed] {
+    grid-template-columns: var(--menu-width-collapsed) minmax(0, 1fr);
+  }
+
+  .app-menu {
+    inset-block-start: 0;
+    height: 100vh;
+    padding: var(--space-5) var(--space-3) var(--space-4);
+    background: var(--color-navy-900);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .app-menu .brand-mark {
+    margin-inline: var(--space-3);
+  }
+  .app-menu .brand-mark img {
+    inline-size: 150px;
+  }
+
+  .menu-link {
+    color: var(--color-on-navy-muted);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .menu-link .icon {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  .menu-link:hover {
+    background: var(--color-navy-600);
+    color: var(--color-on-navy);
+  }
+  /* The current page: navy-600 fill, white text (9.8:1) and a 3px bright-blue bar on its inner edge. */
+  .menu-link[aria-current="page"] {
+    color: var(--color-on-navy);
+  }
+  .menu-link .nav-indicator {
+    background: var(--color-navy-600);
+    box-shadow: inset -3px 0 0 var(--color-brand-blue);
+  }
+  .menu-link[aria-current="page"]:hover .nav-indicator {
+    background: var(--color-navy-600);
+  }
+  .menu-link .nav-pending {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .menu-footer {
+    margin-block-start: var(--space-3);
+    border-block-start-color: rgb(255 255 255 / 0.16);
+  }
+  .menu-footer .btn-secondary {
+    background: transparent;
+    color: var(--color-on-navy);
+    border-color: rgb(255 255 255 / 0.5);
+  }
+  .menu-footer .btn-secondary:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  /* Collapsed: icons only, the words stay for screen readers. */
+  .app-shell[data-menu-collapsed] .app-menu {
+    padding-inline: var(--space-2);
+  }
+  .app-shell[data-menu-collapsed] .app-menu .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .app-shell[data-menu-collapsed] .menu-link,
+  .app-shell[data-menu-collapsed] .menu-toggle {
+    justify-content: center;
+    padding: 0;
+  }
+  .app-shell[data-menu-collapsed] .menu-link .nav-badge {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    margin: 0;
+    min-width: 18px;
+    height: 18px;
+    font-size: 0.7rem;
+  }
+  .app-shell[data-menu-collapsed] .brand-mark {
+    margin-inline: auto;
+  }
+  .app-shell[data-menu-collapsed] .brand-mark img:first-child {
+    display: none;
+  }
+  .app-shell[data-menu-collapsed] .brand-mark .brand-mark-icon {
+    display: block;
+    inline-size: 40px;
+  }
+  .app-shell[data-menu-collapsed] .menu-footer {
+    align-items: center;
+    padding-inline: 0;
+  }
+  .app-shell[data-menu-collapsed] .menu-footer .btn {
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+  }
+
+  .app-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .topbar {
+    max-width: none;
+    min-block-size: 64px;
+    padding: var(--space-2) var(--space-6);
+    background: var(--color-surface);
+    border-block-end: 1px solid var(--color-border-soft);
+  }
+  .app-main {
+    max-width: 1440px;
+    padding-block-start: var(--space-5);
+  }
+}
+
+@media (max-width: 767px) {
+  .menu-toggle,
+  .topbar-new,
+  .topbar-bell,
+  .new-menu {
+    display: none;
+  }
+  .breadcrumbs {
+    display: none;
+  }
+}
+
+/* ---------- View switch, board, apartment cards, confirm dialog, skeletons ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+/* Two or three views of one list: a pill with the current one filled. */
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+}
+.segmented a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: 6px;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.segmented a:hover {
+  background: var(--color-accent-soft);
+}
+.segmented a[aria-current="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--weight-bold);
+}
+.segmented .icon {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* Faults board: one column per stage, right to left in RTL. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
+  gap: var(--space-4);
+  overflow-x: auto;
+  padding-block-end: var(--space-2);
+}
+.board-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-border-soft);
+  min-width: 0;
+}
+.board-column-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.board-count {
+  min-inline-size: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.board-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  text-decoration: none;
+  line-height: var(--leading-tight);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.board-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-raised);
+}
+.board-desc {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.board-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+.board-empty,
+.board-more {
+  font-size: var(--text-sm);
+  margin: 0;
+}
+
+/* Apartment cards: photo placeholder, status, address, owner, tenants. */
+.property-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.property-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.property-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-raised);
+}
+.property-photo {
+  display: grid;
+  place-items: center;
+  block-size: 120px;
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-soft));
+  color: var(--color-primary);
+}
+.property-photo .icon {
+  inline-size: 40px;
+  block-size: 40px;
+}
+.property-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  line-height: var(--leading-tight);
+}
+
+/* Sticky table headers (the page scrolls; the header row stays in view). */
+.table th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+.table-wrap {
+  overflow: auto;
+  max-block-size: calc(100vh - 220px);
+}
+.table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.table tbody tr:hover {
+  background: var(--color-row-hover);
+}
+
+.confirm-dialog {
+  max-inline-size: min(460px, calc(100vw - 32px));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-text);
+}
+.confirm-dialog::backdrop {
+  background: rgb(22 32 80 / 0.45);
+}
+
+/* Loading skeletons (app/loading.tsx). */
+.skeleton {
+  display: block;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--color-surface-muted) 25%, var(--color-accent) 50%, var(--color-surface-muted) 75%);
+  background-size: 200% 100%;
+  animation: fliter-shimmer 1.2s linear infinite;
+}
+@keyframes fliter-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* all 4 stages visible, no sideways scroll */
+  }
+}
+@media (max-width: 767px) {
+  .board {
+    grid-template-columns: repeat(4, minmax(78vw, 1fr));
+    scroll-snap-type: x mandatory;
+  }
+  .board-column {
+    scroll-snap-align: start;
+  }
+  .table-wrap {
+    max-block-size: none;
+  }
+  .table th {
+    position: static;
+  }
+}
+
+/* "דורש טיפול עכשיו": a pink edge when something waits. */
+.dash-urgent {
+  border-color: var(--status-new-border);
+  border-inline-start: 4px solid var(--status-new-fg);
+}
+/* Lease renewal status (DESIGN.md "Status labels"). */
+.status-renewal-asked {
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
+}
+.status-renewal-renewing {
+  color: var(--status-with-vendor-fg);
+  background: var(--status-with-vendor-bg);
+  border-color: var(--status-with-vendor-border);
+}
+.status-renewal-signed {
+  color: var(--status-closed-fg);
+  background: var(--status-closed-bg);
+  border-color: var(--status-closed-border);
+}
+.status-renewal-not_renewing {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+
+/* Fault urgency (AI triage, confirmed by Li): always with its word. */
+.status-urgency-urgent {
+  color: var(--status-new-fg);
+  background: var(--status-new-bg);
+  border-color: var(--status-new-border);
+}
+.status-urgency-normal {
+  color: var(--status-scheduled-fg);
+  background: var(--status-scheduled-bg);
+  border-color: var(--status-scheduled-border);
+}
+.status-urgency-low {
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+
+/* 768-1000px (a split screen): the search gets its own full row, the buttons go under it. */
+@media (min-width: 768px) and (max-width: 1000px) {
+  .topbar-search {
+    flex-basis: 100%;
   }
 }

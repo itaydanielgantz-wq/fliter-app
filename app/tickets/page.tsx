@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
 import { daysOpen, isRecurring } from "@/lib/tickets/flags";
 import { OPENED_BY_LABELS } from "@/lib/tickets/format";
@@ -37,9 +38,15 @@ function apartmentLabel(p: PropertyRef): string {
   return p.unit ? `${p.address}, דירה ${p.unit}` : p.address;
 }
 
-function filterHref(status: StatusFilter, property: string | null): string {
+type View = "table" | "board";
+
+/** Closed faults shown on the board (the most recent ones). */
+const BOARD_CLOSED_MAX = 10;
+
+function filterHref(status: StatusFilter, property: string | null, view: View = "table"): string {
   const q = new URLSearchParams();
-  if (status !== "open") q.set("status", status);
+  if (view === "board") q.set("view", "board");
+  else if (status !== "open") q.set("status", status);
   if (property) q.set("property", property);
   const s = q.toString();
   return s ? `/tickets?${s}` : "/tickets";
@@ -51,7 +58,9 @@ const STATUS_CHIPS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "הכל" },
 ];
 
-// Li's fault list (desktop first; under 768px the table stacks into cards).
+// Li's faults: a table (desktop first; under 768px it stacks into cards) or a board with one column per stage.
+// The board has no drag and drop on purpose: each stage has its own step (choose a vendor, set the visit),
+// so a card opens its fault, where the next step is.
 export default async function TicketsPage({
   searchParams,
 }: {
@@ -63,14 +72,17 @@ export default async function TicketsPage({
   const status: StatusFilter = rawStatus === "all" || isTicketStatus(rawStatus) ? rawStatus : "open";
   const rawProperty = first(sp.property);
   const propertyId = rawProperty && UUID_RE.test(rawProperty) ? rawProperty : null;
+  const view: View = first(sp.view) === "board" ? "board" : "table";
 
   const supabase = await createClient();
   let query = supabase
     .from("tickets")
     .select("id, property_id, category, description, status, opened_by, created_at, properties(id, address, city, unit), vendors(name)")
     .order("created_at", { ascending: false });
-  if (status === "open") query = query.neq("status", "closed");
-  else if (status !== "all") query = query.eq("status", status);
+  if (view === "table") {
+    if (status === "open") query = query.neq("status", "closed");
+    else if (status !== "all") query = query.eq("status", status);
+  }
   if (propertyId) query = query.eq("property_id", propertyId);
 
   const [{ data: rows }, { data: allRows }, { data: propertyRows }] = await Promise.all([
@@ -85,6 +97,10 @@ export default async function TicketsPage({
   for (const t of all) byProperty.set(t.property_id, [...(byProperty.get(t.property_id) ?? []), t]);
   const properties = (propertyRows ?? []) as PropertyRef[];
   const now = new Date().toISOString();
+  const columns = TICKET_STATUSES.map((st) => {
+    const inColumn = tickets.filter((t) => t.status === st);
+    return { status: st, tickets: st === "closed" ? inColumn.slice(0, BOARD_CLOSED_MAX) : inColumn, total: inColumn.length };
+  });
 
   return (
     <AppShell current="/tickets" user={user}>
@@ -98,7 +114,20 @@ export default async function TicketsPage({
       </header>
 
       <div className="stack">
-        <nav aria-label="סינון תקלות" className="chip-row">
+        <div className="toolbar">
+          <nav aria-label="תצוגה" className="segmented">
+            <Link href={filterHref(status, propertyId, "table")} aria-current={view === "table" ? "true" : undefined}>
+              <Icon name="table" />
+              טבלה
+            </Link>
+            <Link href={filterHref(status, propertyId, "board")} aria-current={view === "board" ? "true" : undefined}>
+              <Icon name="columns" />
+              לוח לפי שלבים
+            </Link>
+          </nav>
+        </div>
+        {view === "table" ? (
+          <nav aria-label="סינון תקלות" className="chip-row">
           {STATUS_CHIPS.map((c) => (
             <Link
               key={c.value}
@@ -109,10 +138,12 @@ export default async function TicketsPage({
               {c.label}
             </Link>
           ))}
-        </nav>
+          </nav>
+        ) : null}
 
         <form method="get" action="/tickets" className="btn-row" style={{ alignItems: "end" }}>
-          {status !== "open" && <input type="hidden" name="status" value={status} />}
+          {view === "board" ? <input type="hidden" name="view" value="board" /> : null}
+          {view === "table" && status !== "open" && <input type="hidden" name="status" value={status} />}
           <div className="field" style={{ marginBlockEnd: 0 }}>
             <label htmlFor="property-filter">דירה</label>
             <select id="property-filter" name="property" className="select" defaultValue={propertyId ?? ""}>
@@ -129,7 +160,53 @@ export default async function TicketsPage({
           </button>
         </form>
 
-        {tickets.length ? (
+        {view === "board" ? (
+          <div className="board" role="list" aria-label="תקלות לפי שלבים">
+            {columns.map((c) => (
+              <section key={c.status} className="board-column" role="listitem" aria-labelledby={`col-${c.status}`}>
+                <h2 id={`col-${c.status}`} className="board-column-title">
+                  <span className={`status status-${c.status}`}>{TICKET_STATUS_LABELS[c.status]}</span>
+                  <span className="board-count">{c.total}</span>
+                </h2>
+                {c.tickets.length === 0 ? (
+                  <p className="muted board-empty">אין תקלות בשלב הזה</p>
+                ) : (
+                  <ul className="board-cards">
+                    {c.tickets.map((t) => {
+                      const p = one(t.properties);
+                      const v = one(t.vendors);
+                      const recurring = isRecurring(t, byProperty.get(t.property_id) ?? []);
+                      return (
+                        <li key={t.id}>
+                          <Link className="board-card" href={`/tickets/${t.id}`}>
+                            <b>{t.category}</b>
+                            {t.description ? <span className="board-desc">{t.description}</span> : null}
+                            <span className="muted">{p ? apartmentLabel(p) : ""}</span>
+                            <span className="board-meta">
+                              <span>{v ? v.name : "בלי ספק"}</span>
+                              <span className="ltr">{formatIsraelDate(t.created_at)}</span>
+                            </span>
+                            {recurring || t.status !== "closed" ? (
+                              <span className="status-row">
+                                {t.status !== "closed" ? <span className="muted">פתוחה {daysOpen(t.created_at, now)} ימים</span> : null}
+                                {recurring && <span className="status status-reminder">תקלה חוזרת</span>}
+                              </span>
+                            ) : null}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {c.status === "closed" && c.total > c.tickets.length ? (
+                  <Link className="board-more" href={filterHref("closed", propertyId)}>
+                    לכל {c.total} הסגורות
+                  </Link>
+                ) : null}
+              </section>
+            ))}
+          </div>
+        ) : tickets.length ? (
           <div className="table-wrap">
             <table className="table table-stack">
               <thead>

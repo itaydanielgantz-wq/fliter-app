@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
 
 // What Claude extracts from a lease. Structured outputs need every property listed as required,
 // so a field that is not written in the contract is `null` (never left out, never guessed).
@@ -133,3 +134,31 @@ export const ApprovedContractSchema = z
   });
 
 export type ApprovedContract = z.output<typeof ApprovedContractSchema>;
+
+// ---------------------------------------------------------------------------
+// Fault triage: a suggestion Li confirms. Categories are the tenant link's list.
+// ---------------------------------------------------------------------------
+
+export const TRIAGE_CATEGORIES = TENANT_CATEGORIES;
+export const URGENCIES = ["urgent", "normal", "low"] as const;
+export type Urgency = (typeof URGENCIES)[number];
+
+export const URGENCY_LABELS: Record<Urgency, string> = {
+  urgent: "דחוף",
+  normal: "רגיל",
+  low: "יכול לחכות",
+};
+
+export const TriageSchema = z.object({
+  category: z.enum(TRIAGE_CATEGORIES).describe("The fault's category, from the list"),
+  urgency: z
+    .enum(URGENCIES)
+    .describe("urgent = danger, water spreading, no electricity/water, locked out; normal = needs a visit soon; low = cosmetic or can wait"),
+  bedek: z
+    .boolean()
+    .describe("true when the apartment is in its builder's warranty (bedek) period and the fault may be the builder's to fix"),
+  vendorId: z.string().nullable().describe("The id of the best vendor from the given list, or null if none fits or bedek is true"),
+  vendorNote: z.string().describe("One clear Hebrew sentence describing the problem for the vendor, without names or phone numbers"),
+  reason: z.string().describe("Up to 15 Hebrew words: why this category and urgency"),
+});
+export type Triage = z.infer<typeof TriageSchema>;

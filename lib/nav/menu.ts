@@ -15,10 +15,18 @@ export type IconName =
   | "list"
   | "download"
   | "logout"
-  | "search";
+  | "search"
+  | "collapse"
+  | "expand"
+  | "plus"
+  | "bell"
+  | "chevron"
+  | "grid"
+  | "table"
+  | "columns";
 
 export const MENU_ITEMS = [
-  { href: "/", label: "בוקר", icon: "home" },
+  { href: "/", label: "לוח בקרה", icon: "home" },
   { href: "/properties", label: "דירות", icon: "building" },
   { href: "/tickets", label: "תקלות", icon: "wrench" },
   { href: "/vendors", label: "ספקים", icon: "people" },

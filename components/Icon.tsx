@@ -1,6 +1,6 @@
 import type { IconName } from "@/lib/nav/menu";
 
-// Simple line icons (24×24, 1.8px stroke, currentColor). Always next to a Hebrew word, never alone.
+// Simple line icons (24×24, 1.75px stroke, currentColor). Always next to a Hebrew word, never alone.
 const PATHS: Record<IconName, string> = {
   home: "M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z",
   building: "M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h3a1 1 0 0 1 1 1v10M3 21h18M8.5 8h3M8.5 12h3M8.5 16h3",
@@ -17,6 +17,16 @@ const PATHS: Record<IconName, string> = {
   download: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14",
   logout: "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 16l4-4-4-4M18 12H9",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  // The side menu sits on the right (RTL): collapsing pushes it toward the right edge, expanding pulls it back.
+  collapse: "M4 4h16v16H4zM15 4v16M8.5 9.5 11 12l-2.5 2.5",
+  expand: "M4 4h16v16H4zM15 4v16M11 9.5 8.5 12l2.5 2.5",
+  plus: "M12 5v14M5 12h14",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0",
+  // Breadcrumb separator, mirrored for RTL: points left (the reading direction).
+  chevron: "M14.5 6 8.5 12l6 6",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  table: "M3.5 5h17v14h-17zM3.5 10h17M3.5 14.5h17M9.5 10v9",
+  columns: "M4 4h4.5v16H4zM9.75 4h4.5v11h-4.5zM15.5 4H20v7h-4.5z",
 };
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -28,7 +38,7 @@ export function Icon({ name, className }: { name: IconName; className?: string }
       height="24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === "more" ? 3 : 1.8}
+      strokeWidth={name === "more" ? 3 : 1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

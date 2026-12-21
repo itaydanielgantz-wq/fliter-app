@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { leaseReminders, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
@@ -28,8 +29,11 @@ type LeaseRow = {
   lease_tenants: { name: string }[] | null;
 };
 
-function filterHref(status: StatusFilter, reminders: boolean): string {
+type View = "table" | "cards";
+
+function filterHref(status: StatusFilter, reminders: boolean, view: View = "table"): string {
   const q = new URLSearchParams();
+  if (view === "cards") q.set("view", "cards");
   if (status !== "all") q.set("status", status);
   if (reminders) q.set("reminders", "1");
   const s = q.toString();
@@ -46,6 +50,7 @@ export default async function PropertiesPage({
   const sp = await searchParams;
   const status: StatusFilter = sp.status === "occupied" || sp.status === "vacant" ? sp.status : "all";
   const withReminders = sp.reminders === "1";
+  const view: View = sp.view === "cards" ? "cards" : "table";
 
   // RLS client (signed-in app user). 100+ apartments: one query with the owner and the leases embedded.
   const supabase = await createClient();
@@ -86,26 +91,38 @@ export default async function PropertiesPage({
       </header>
 
       <div className="stack">
+        <div className="toolbar">
+          <nav aria-label="תצוגה" className="segmented">
+            <Link href={filterHref(status, withReminders, "table")} aria-current={view === "table" ? "true" : undefined}>
+              <Icon name="table" />
+              טבלה
+            </Link>
+            <Link href={filterHref(status, withReminders, "cards")} aria-current={view === "cards" ? "true" : undefined}>
+              <Icon name="grid" />
+              כרטיסים
+            </Link>
+          </nav>
+        </div>
         <nav aria-label="סינון דירות" className="chip-row">
           <span className="label">סינון:</span>
-          <Link className="chip" href={filterHref("all", withReminders)} aria-current={status === "all" ? "true" : undefined}>
+          <Link className="chip" href={filterHref("all", withReminders, view)} aria-current={status === "all" ? "true" : undefined}>
             הכל
           </Link>
           <Link
             className="chip"
-            href={filterHref("occupied", withReminders)}
+            href={filterHref("occupied", withReminders, view)}
             aria-current={status === "occupied" ? "true" : undefined}
           >
             מושכרת
           </Link>
           <Link
             className="chip"
-            href={filterHref("vacant", withReminders)}
+            href={filterHref("vacant", withReminders, view)}
             aria-current={status === "vacant" ? "true" : undefined}
           >
             פנויה
           </Link>
-          <Link className="chip" href={filterHref(status, !withReminders)} aria-current={withReminders ? "true" : undefined}>
+          <Link className="chip" href={filterHref(status, !withReminders, view)} aria-current={withReminders ? "true" : undefined}>
             עם תזכורת
           </Link>
         </nav>
@@ -116,6 +133,37 @@ export default async function PropertiesPage({
           </p>
         ) : shown.length === 0 ? (
           <p className="muted">{rows.length === 0 ? "עדיין אין דירות. אפשר להוסיף דירה דרך חוזה חדש." : "אין דירות שמתאימות לסינון."}</p>
+        ) : view === "cards" ? (
+          <ul className="property-cards">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <Link className="property-card" href={`/properties/${r.id}`}>
+                  <span className="property-photo" aria-hidden="true">
+                    <Icon name="building" />
+                  </span>
+                  <span className="property-card-body">
+                    <span className="status-row">
+                      <span className={`status status-${r.status}`}>{PROPERTY_STATUS_LABELS[r.status]}</span>
+                    </span>
+                    <b>{r.address}</b>
+                    <span className="muted">
+                      {r.city}
+                      {r.unit ? `, דירה ${r.unit}` : ""}
+                    </span>
+                    <span>
+                      <span className="muted">בעל הדירה: </span>
+                      {r.ownerName ?? "לא ידוע"}
+                    </span>
+                    <span>
+                      <span className="muted">דיירים: </span>
+                      {r.tenants.length ? r.tenants.join(", ") : "אין"}
+                    </span>
+                    {r.reminders.length ? <ReminderLabels reminders={r.reminders} /> : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         ) : (
           <div className="table-wrap">
             <table className="table table-stack">
