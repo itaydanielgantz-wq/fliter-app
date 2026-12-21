@@ -152,6 +152,11 @@ export default async function PropertyCardPage({
           {property.unit ? `, דירה ${property.unit as string}` : ""}
         </h1>
         <div className="btn-row">
+          {!documents.some((d) => d.kind === "contract") && (
+            <Link className="btn btn-primary" href={`/contracts/new?property=${property.id as string}`}>
+              העלאת חוזה
+            </Link>
+          )}
           {lease && (
             <Link className="btn btn-secondary" href={`/properties/${property.id as string}/end`}>
               סיום חוזה / חידוש
@@ -166,7 +171,7 @@ export default async function PropertyCardPage({
       <div className="stack">
         {saved === "1" && (
           <p className="notice" role="status">
-            החוזה נשמר. הדירה, החוזה, הדיירים והבטוחות נוספו.
+            החוזה נשמר בכרטיס הדירה, עם הדיירים והבטוחות.
           </p>
         )}
         {renewed === "1" && (

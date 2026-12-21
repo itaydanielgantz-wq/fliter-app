@@ -96,6 +96,8 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["path", "קובץ"],
       ["original_name", "שם הקובץ"],
       ["status", "סטטוס"],
+      ["property_id", "מזהה דירה"],
+      ["new_property", "דירה חדשה"],
       ["extracted", "נתונים שחולצו"],
       ["error", "שגיאה"],
       ["read_started_at", "תחילת קריאה"],

@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
+import { apartmentLabel, mentionsAddress, type ContractApartment } from "@/lib/contracts/apartment";
+import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { ConfirmButton } from "@/components/ConfirmButton";
 
 type ScalarKey =
@@ -30,12 +33,33 @@ const FIELDS: { key: ScalarKey; label: string; type: "text" | "date" | "number";
   { key: "optionNoticeDate", label: "מועד אחרון להודעה על אופציה", type: "date" },
 ];
 
+// Known from the apartment's card, so not asked again when the contract goes into an existing apartment.
+const ADDRESS_KEYS: ScalarKey[] = ["address", "city", "unit"];
+const OWNER_KEYS: ScalarKey[] = ["ownerName", "ownerPhone"];
+
 type TenantRow = { name: string; phone: string; idNumber: string };
 type GuaranteeRow = { kind: string; amount: string; notes: string };
 
 const str = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 
-export function ReviewForm({ draftId, extracted }: { draftId: string; extracted: ContractFields | null }) {
+export function ReviewForm({
+  draftId,
+  extracted,
+  apartments,
+  picked,
+  found,
+}: {
+  draftId: string;
+  extracted: ContractFields | null;
+  apartments: ContractApartment[];
+  /** The apartment to start with: an id, "new", or "" when nobody picked one yet. */
+  picked: string;
+  /** The apartment in the list that the contract's own address names, if exactly one does. */
+  found: string | null;
+}) {
+  const [apartment, setApartment] = useState(picked);
+  const chosen = apartments.find((a) => a.id === apartment) ?? null;
+  const foundApartment = apartments.find((a) => a.id === found) ?? null;
   const [values, setValues] = useState<Record<ScalarKey, string>>(
     () => Object.fromEntries(FIELDS.map((f) => [f.key, str(extracted?.[f.key])])) as Record<ScalarKey, string>,
   );
@@ -51,11 +75,19 @@ export function ReviewForm({ draftId, extracted }: { draftId: string; extracted:
   // Found by the AI = it returned a value. Everything else is marked "לא נמצא" (also when reading failed).
   const missing = (key: ScalarKey) => extracted?.[key] === null || extracted?.[key] === undefined;
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
+  const hidden: ScalarKey[] = chosen ? [...ADDRESS_KEYS, ...(chosen.ownerName ? OWNER_KEYS : [])] : [];
+  // The contract's own address points at another apartment, or at none like the chosen one: say so, Li decides.
+  const mismatch =
+    foundApartment && foundApartment.id !== apartment && apartment
+      ? `הכתובת בחוזה מתאימה לדירה ${apartmentLabel(foundApartment)}. בדקו שבחרתם את הדירה הנכונה.`
+      : chosen && extracted?.address && !mentionsAddress(extracted.address, chosen.address)
+        ? `בחוזה כתובה הכתובת ${extracted.address}. בדקו שבחרתם את הדירה הנכונה.`
+        : null;
 
   function onApprove(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const result = await approveContract(draftId, { ...values, tenants, guarantees });
+      const result = await approveContract(draftId, apartment, { ...values, tenants, guarantees });
       if (result) setState(result);
     });
   }
@@ -68,12 +100,53 @@ export function ReviewForm({ draftId, extracted }: { draftId: string; extracted:
 
   return (
     <form className="stack" onSubmit={onApprove} aria-label="פרטי החוזה" noValidate>
+      <section className="card stack" aria-labelledby="apartment-title">
+        <h2 id="apartment-title" className="card-title">
+          הדירה של החוזה
+        </h2>
+        <div className="field" style={{ margin: 0 }}>
+          <label htmlFor="contract-apartment">לאיזו דירה?</label>
+          <ApartmentSelect
+            id="contract-apartment"
+            apartments={apartments}
+            value={apartment}
+            onChange={setApartment}
+            disabled={pending}
+            aria-invalid={fieldErrors.apartment ? true : undefined}
+            aria-describedby={fieldErrors.apartment ? "contract-apartment-error" : undefined}
+          />
+          {fieldErrors.apartment && (
+            <p id="contract-apartment-error" className="field-error">
+              {fieldErrors.apartment}
+            </p>
+          )}
+        </div>
+        {chosen && (
+          <p className="muted" style={{ margin: 0 }}>
+            {chosen.ownerName ? `בעל הדירה: ${chosen.ownerName}. ` : ""}
+            {chosen.lease && !chosen.hasContract
+              ? `כבר רשומה כאן שכירות${chosen.lease.tenants.length ? ` של ${chosen.lease.tenants.join(", ")}` : ""}. החוזה ישלים אותה, והדיירים שכבר רשומים יישארו.`
+              : ""}
+          </p>
+        )}
+        {chosen?.hasContract && (
+          <p className="notice notice-error" role="alert">
+            לדירה הזו כבר יש חוזה פעיל. <Link href={`/properties/${chosen.id}/end`}>סיימו או חדשו אותו</Link>, או בחרו דירה אחרת.
+          </p>
+        )}
+        {mismatch && (
+          <p className="notice notice-warning" role="alert">
+            {mismatch}
+          </p>
+        )}
+      </section>
+
       <section className="card stack" aria-labelledby="details-title">
         <h2 id="details-title" className="card-title">
-          פרטי הדירה והחוזה
+          {chosen ? "פרטי החוזה" : "פרטי הדירה והחוזה"}
         </h2>
         <div className="grid-2">
-          {FIELDS.map((f) => {
+          {FIELDS.filter((f) => !hidden.includes(f.key)).map((f) => {
             const id = `contract-${f.key}`;
             const isMissing = missing(f.key);
             const err = fieldErrors[f.key];

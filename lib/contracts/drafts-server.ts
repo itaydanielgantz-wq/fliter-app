@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { extractContract } from "@/lib/ai/contract-extract";
+import { NEW_APARTMENT } from "./apartment";
 import {
   CONTRACT_CONCURRENCY,
   MAX_CONTRACT_BYTES,
@@ -17,9 +18,12 @@ const BUCKET = "private";
 
 export type ReadDraftResult = "ready" | "failed" | "skipped";
 
-export type DraftItem = { path: string; originalName: string };
+/** `apartment`: the apartment's id, or NEW_APARTMENT for one that is not in the list yet. A contract always has one. */
+export type DraftItem = { path: string; originalName: string; apartment: string };
 /** One entry per item, in the same order: the new draft's id, or null when that file could not be added. */
 export type CreateDraftsResult = { ok: true; ids: (string | null)[] } | { ok: false };
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Checks run on the server on what the browser sends: never trust the shape, paths or names. */
 function parseItems(items: unknown): DraftItem[] | null {
@@ -27,10 +31,11 @@ function parseItems(items: unknown): DraftItem[] | null {
   const out: DraftItem[] = [];
   for (const item of items) {
     if (typeof item !== "object" || item === null) return null;
-    const { path, originalName } = item as Record<string, unknown>;
+    const { path, originalName, apartment } = item as Record<string, unknown>;
     if (!isContractPath(path) || typeof originalName !== "string") return null;
+    if (typeof apartment !== "string" || (apartment !== NEW_APARTMENT && !UUID.test(apartment))) return null;
     const name = originalName.trim().slice(0, 200);
-    out.push({ path, originalName: name || path.slice("contracts/".length) });
+    out.push({ path, originalName: name || path.slice("contracts/".length), apartment });
   }
   if (new Set(out.map((i) => i.path)).size !== out.length) return null;
   return out;
@@ -39,7 +44,8 @@ function parseItems(items: unknown): DraftItem[] | null {
 /**
  * After the browser uploaded each file to the private bucket: one "waiting" contract_drafts row per file.
  * A path must have the contracts/<uuid>.<ext> shape, exist in the bucket (at most 20 MB), and not belong to a
- * saved document already (so "ביטול" can never delete a lease's file). Reads nothing with Claude.
+ * saved document already (so "ביטול" can never delete a lease's file). Every file names its apartment (or
+ * NEW_APARTMENT); without one nothing is added. Reads nothing with Claude.
  */
 export async function createDraftRows(supabase: SupabaseClient, items: unknown): Promise<CreateDraftsResult> {
   const parsed = parseItems(items);
@@ -53,7 +59,7 @@ export async function createDraftRows(supabase: SupabaseClient, items: unknown):
   const taken = new Set((docs ?? []).map((d) => d.path as string));
 
   const ids: (string | null)[] = parsed.map(() => null);
-  await runPool(parsed, CONTRACT_CONCURRENCY * 3, async ({ path, originalName }, i) => {
+  await runPool(parsed, CONTRACT_CONCURRENCY * 3, async ({ path, originalName, apartment }, i) => {
     if (taken.has(path)) return;
     const { data: info, error: infoError } = await supabase.storage.from(BUCKET).info(path);
     if (infoError || !info) return; // not uploaded (or not visible to this user)
@@ -63,7 +69,13 @@ export async function createDraftRows(supabase: SupabaseClient, items: unknown):
     }
     const { data, error } = await supabase
       .from("contract_drafts")
-      .insert({ path, original_name: originalName, status: "waiting" })
+      .insert({
+        path,
+        original_name: originalName,
+        status: "waiting",
+        property_id: apartment === NEW_APARTMENT ? null : apartment,
+        new_property: apartment === NEW_APARTMENT,
+      })
       .select("id")
       .single();
     if (error || !data) {

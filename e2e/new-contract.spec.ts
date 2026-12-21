@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { NEW_APARTMENT } from "../lib/contracts/apartment";
 import { MOCK_CONTRACT_FIELDS, MOCK_FAIL_ONCE_MARKER } from "../lib/ai/mock-data";
 import { STALE_READING_MS } from "../lib/contracts/drafts";
 import { PRIVATE_BUCKET } from "../tests/fixtures/seed";
@@ -49,12 +50,29 @@ async function draftsOfRun() {
   return data ?? [];
 }
 
-type PickedFile = { name: string; buffer: Buffer; mimeType?: string };
+/** `apartment`: the option to pick in "לאיזו דירה?"; a new apartment unless the test says otherwise. */
+type PickedFile = { name: string; buffer: Buffer; mimeType?: string; apartment?: string };
+
+/** Picks the files again until the form shows them: right after a load the page may not listen to the input yet. */
+async function setFiles(page: Page, files: { name: string; buffer: Buffer; mimeType: string }[]) {
+  await expect(async () => {
+    await page.getByLabel("קובצי חוזה").setInputFiles(files);
+    await expect(pickedFile(page, files[0].name)).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+const apartmentOf = (page: Page, name: string) => pickedFile(page, name).getByRole("combobox", { name: /לאיזו דירה/ });
 
 async function pick(page: Page, files: PickedFile[]) {
   await page.goto("/contracts/new");
   await expect(page.getByRole("heading", { name: "חוזה חדש", level: 1 })).toBeVisible();
-  await page.getByLabel("קובצי חוזה").setInputFiles(files.map((f) => ({ mimeType: "application/pdf", ...f })));
+  await setFiles(
+    page,
+    files.map((f) => ({ name: f.name, buffer: f.buffer, mimeType: f.mimeType ?? "application/pdf" })),
+  );
+  for (const f of files) {
+    if (!f.mimeType) await apartmentOf(page, f.name).selectOption(f.apartment ?? NEW_APARTMENT);
+  }
 }
 
 async function upload(page: Page, files: PickedFile[]) {
@@ -174,9 +192,9 @@ test("אשר ושמור creates the property, lease, tenants, guarantees and doc
 
   await page.getByLabel("אופציה (חודשים)").fill("12");
   await page.getByRole("button", { name: "אשר ושמור" }).click();
-  // After saving, Li lands on the new apartment's card.
+  // After saving, Li lands on the apartment's card.
   await expect(page).toHaveURL(/\/properties\/[0-9a-f-]{36}\?saved=1$/);
-  await expect(page.getByText("החוזה נשמר.")).toBeVisible();
+  await expect(page.getByText("החוזה נשמר בכרטיס הדירה")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(MOCK_CONTRACT_FIELDS.address!);
   await page.goto("/contracts/queue");
   await expect(queueRow(page, name)).toHaveCount(0);
@@ -411,3 +429,94 @@ test("a draft never read (the tab was closed) offers קרא עכשיו; one bein
 function waitForReadAction(page: Page) {
   return page.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"] && r.url().includes("/contracts/queue"));
 }
+
+async function makeApartment(address: string) {
+  const { data, error } = await serviceClient()
+    .from("properties")
+    .insert({ address, city: "חולון", unit: "4", status: "vacant" })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}
+
+test("every contract needs an apartment: nothing is uploaded without one, or with one apartment for two files", async ({ page }) => {
+  const street = `רחוב ${RUN} 12`;
+  const id = await makeApartment(street);
+  try {
+    const a = fileName("סריקה");
+    const b = fileName("עוד סריקה");
+    await page.goto("/contracts/new");
+    await setFiles(page, [a, b].map((name) => ({ name, buffer: CONTRACT, mimeType: "application/pdf" })));
+    await expect(apartmentOf(page, a)).toHaveValue("");
+    await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "לכל חוזה צריך לבחור דירה אחת" })).toBeVisible();
+    await expect(apartmentOf(page, a)).toBeFocused();
+    await expect(pickedFile(page, b)).toContainText("בחרו לאיזו דירה החוזה שייך.");
+
+    await apartmentOf(page, a).selectOption(id);
+    await apartmentOf(page, b).selectOption(id);
+    await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+    await expect(pickedFile(page, a)).toContainText("הדירה הזו נבחרה ליותר מקובץ אחד.");
+    expect(await draftsOfRun()).toEqual([]);
+
+    // A file named after an apartment gets it picked already, to check.
+    const named = `${street} דירה 4 - חוזה.pdf`;
+    await setFiles(page, [{ name: named, buffer: CONTRACT, mimeType: "application/pdf" }]);
+    await expect(apartmentOf(page, named)).toHaveValue(id);
+    await expect(pickedFile(page, named)).toContainText("זוהתה לפי שם הקובץ");
+  } finally {
+    await serviceClient().from("properties").delete().eq("id", id);
+  }
+});
+
+test("from the apartment's card: the contract is saved into that apartment, and it takes no second one", async ({ page }) => {
+  const id = await makeApartment(`כתובת אחרת ${RUN} 9`);
+  try {
+    const before = await counts();
+    const name = fileName("חוזה מהכרטיס");
+    await page.goto(`/properties/${id}`);
+    await page.getByRole("link", { name: "העלאת חוזה" }).click();
+    await expect(page.getByRole("heading", { name: /^חוזה לדירה: כתובת אחרת/ })).toBeVisible();
+    await setFiles(page, [{ name, buffer: CONTRACT, mimeType: "application/pdf" }]);
+    await expect(apartmentOf(page, name)).toHaveValue(id);
+    await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+    await expect(page).toHaveURL(/\/contracts\/queue$/, { timeout: 30_000 });
+    await expect(queueRow(page, name)).toContainText(`כתובת אחרת ${RUN} 9, דירה 4, חולון`);
+
+    await openReview(page, name);
+    await expect(page.getByLabel("לאיזו דירה?")).toHaveValue(id);
+    // The address comes from the card; the contract names another one, so Li is told.
+    await expect(field(page, "address")).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: `בחוזה כתובה הכתובת ${MOCK_CONTRACT_FIELDS.address}` })).toBeVisible();
+    await page.getByRole("button", { name: "אשר ושמור" }).click();
+    await expect(page).toHaveURL(new RegExp(`/properties/${id}\\?saved=1$`));
+    await expect(page.getByRole("link", { name: "העלאת חוזה" })).toHaveCount(0);
+    const after = await counts();
+    expect(after).toMatchObject({ properties: before.properties, leases: before.leases + 1, lease_documents: before.lease_documents + 1 });
+
+    await page.goto(`/contracts/new?property=${id}`);
+    await setFiles(page, [{ name: "x.pdf", buffer: CONTRACT, mimeType: "application/pdf" }]);
+    await expect(page.locator(`option[value="${id}"]`)).toBeDisabled();
+    await expect(page.locator(`option[value="${id}"]`)).toContainText("כבר יש חוזה");
+  } finally {
+    await serviceClient().from("leases").delete().eq("property_id", id);
+    await serviceClient().from("properties").delete().eq("id", id);
+  }
+});
+
+test("a draft from before, with no apartment: אשר ושמור asks for one and saves nothing", async ({ page }) => {
+  const db = serviceClient();
+  const name = fileName("ישן");
+  const p = `contracts/${randomUUID()}.pdf`;
+  await db.storage.from(PRIVATE_BUCKET).upload(p, CONTRACT, { contentType: "application/pdf" });
+  const { error } = await db.from("contract_drafts").insert({ path: p, original_name: name, status: "ready", extracted: MOCK_CONTRACT_FIELDS });
+  if (error) throw new Error(error.message);
+  const before = await counts();
+  await page.goto("/contracts/queue");
+  await expect(queueRow(page, name)).toContainText("לא נבחרה דירה");
+  await openReview(page, name);
+  await page.getByRole("button", { name: "אשר ושמור" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "בחרו לאיזו דירה החוזה שייך." })).toBeVisible();
+  expect(await counts()).toEqual(before);
+});

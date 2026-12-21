@@ -48,10 +48,10 @@ describe("contract_drafts and save_approved_contract", () => {
   });
 
   it("anon and a non-app user cannot call save_approved_contract", async () => {
-    const anon = await anonClient().rpc("save_approved_contract", { p_document_path: path, p_fields: fields });
+    const anon = await anonClient().rpc("save_approved_contract", { p_document_path: path, p_fields: fields, p_property_id: null });
     expect(anon.error).not.toBeNull();
     const stranger = await signedInClient(SEED_USERS.stranger.email, SEED_USERS.stranger.password);
-    const res = await stranger.rpc("save_approved_contract", { p_document_path: path, p_fields: fields });
+    const res = await stranger.rpc("save_approved_contract", { p_document_path: path, p_fields: fields, p_property_id: null });
     expect(res.error).not.toBeNull();
     const { data: draft } = await service.from("contract_drafts").select("status").eq("path", path).single();
     expect(draft!.status).toBe("ready");
@@ -59,12 +59,12 @@ describe("contract_drafts and save_approved_contract", () => {
 
   it("Li saves once; a second call on the same draft fails and writes nothing", async () => {
     const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
-    const { data, error } = await li.rpc("save_approved_contract", { p_document_path: path, p_fields: fields });
+    const { data, error } = await li.rpc("save_approved_contract", { p_document_path: path, p_fields: fields, p_property_id: null });
     expect(error).toBeNull();
     expect(data).toMatchObject({ propertyId: expect.any(String), leaseId: expect.any(String) });
 
     const { count: before } = await service.from("properties").select("*", { count: "exact", head: true });
-    const again = await li.rpc("save_approved_contract", { p_document_path: path, p_fields: fields });
+    const again = await li.rpc("save_approved_contract", { p_document_path: path, p_fields: fields, p_property_id: null });
     expect(again.error).not.toBeNull();
     const { count: after } = await service.from("properties").select("*", { count: "exact", head: true });
     expect(after).toBe(before);
@@ -72,6 +72,94 @@ describe("contract_drafts and save_approved_contract", () => {
     const { data: lease } = await service.from("leases").select("token, status").eq("id", data.leaseId).single();
     expect(lease!.status).toBe("active");
     expect(lease!.token).toMatch(/^[0-9a-f]{48}$/);
+  });
+});
+
+// Every contract belongs to an apartment (0007).
+describe("save_approved_contract into an existing apartment", () => {
+  const paths: string[] = [];
+  const propertyIds: string[] = [];
+  const draft = async () => {
+    const p = `contracts/dbtest-${randomUUID()}.pdf`;
+    paths.push(p);
+    const { error } = await service.from("contract_drafts").insert({ path: p, original_name: "dbtest.pdf", status: "ready" });
+    if (error) throw new Error(error.message);
+    return p;
+  };
+  const apartment = async (lease?: { end_date: string; rent: number }) => {
+    const { data, error } = await service
+      .from("properties")
+      .insert({ address: "בדיקת דירה 7", city: "עכו", unit: "2", status: lease ? "occupied" : "vacant" })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    const id = data.id as string;
+    propertyIds.push(id);
+    if (!lease) return { id, leaseId: null };
+    const { data: row, error: leaseError } = await service
+      .from("leases")
+      .insert({ property_id: id, start_date: "2026-01-01", status: "active", token: randomUUID(), option_months: 6, ...lease })
+      .select("id, token")
+      .single();
+    if (leaseError) throw new Error(leaseError.message);
+    await service.from("lease_tenants").insert({ lease_id: row.id, name: "דייר בדיקה", phone: "050-0000001" });
+    return { id, leaseId: row.id as string, token: row.token as string };
+  };
+  const save = async (propertyId: string, over: object = {}) => {
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    return li.rpc("save_approved_contract", { p_document_path: await draft(), p_fields: { ...fields, ...over }, p_property_id: propertyId });
+  };
+  afterAll(async () => {
+    await service.from("leases").delete().in("property_id", propertyIds);
+    await service.from("properties").delete().in("id", propertyIds);
+    await service.from("contract_drafts").delete().in("path", paths);
+  });
+
+  it("a vacant apartment gets the lease and becomes occupied; its address stays; a second contract is refused", async () => {
+    const { id } = await apartment();
+    const { data, error } = await save(id);
+    expect(error).toBeNull();
+    expect(data.propertyId).toBe(id);
+    const { data: p } = await service.from("properties").select("address, status").eq("id", id).single();
+    expect(p).toEqual({ address: "בדיקת דירה 7", status: "occupied" });
+    const { data: d } = await service.from("contract_drafts").select("status, property_id").eq("path", paths.at(-1)!).single();
+    expect(d).toEqual({ status: "approved", property_id: id });
+
+    const again = await save(id);
+    expect(again.error?.code).toBe("FL001");
+    const { count } = await service.from("leases").select("id", { count: "exact", head: true }).eq("property_id", id);
+    expect(count).toBe(1);
+    const { data: open } = await service.from("contract_drafts").select("status").eq("path", paths.at(-1)!).single();
+    expect(open!.status).toBe("ready");
+  });
+
+  it("a lease from the sheet is completed: same lease and link, contract values win, nothing known is lost", async () => {
+    const { id, leaseId, token } = await apartment({ end_date: "2027-06-30", rent: 900 });
+    const { data, error } = await save(id, {
+      tenants: [
+        { name: "דייר בדיקה", phone: "050-9999999", idNumber: null },
+        { name: "דייר שני", phone: null, idNumber: null },
+      ],
+    });
+    expect(error).toBeNull();
+    expect(data.leaseId).toBe(leaseId);
+    const { data: lease } = await service.from("leases").select("token, end_date, rent, option_months").eq("id", leaseId!).single();
+    expect(lease).toEqual({ token, end_date: "2027-12-31", rent: 1000, option_months: 6 });
+    const { data: tenants } = await service.from("lease_tenants").select("name, phone").eq("lease_id", leaseId!).order("name");
+    expect(tenants).toHaveLength(2);
+    expect(tenants).toContainEqual({ name: "דייר בדיקה", phone: "050-0000001" });
+  });
+
+  it("a contract that starts after the current lease ends is refused, and that lease is untouched", async () => {
+    const { id, leaseId } = await apartment({ end_date: "2026-12-31", rent: 900 });
+    const { error } = await save(id);
+    expect(error?.code).toBe("FL002");
+    const { data: lease } = await service.from("leases").select("end_date, rent").eq("id", leaseId!).single();
+    expect(lease).toEqual({ end_date: "2026-12-31", rent: 900 });
+  });
+
+  it("an apartment that does not exist is refused", async () => {
+    expect((await save(randomUUID())).error?.code).toBe("P0002");
   });
 });
 
@@ -104,9 +192,9 @@ describe("createDraftRows", async () => {
     await put(a);
     await put(b);
     const res = await createDraftRows(li, [
-      { path: a, originalName: "  חוזה א.pdf " },
-      { path: missing, originalName: "חסר.pdf" },
-      { path: b, originalName: "חוזה ב.pdf" },
+      { path: a, originalName: "  חוזה א.pdf ", apartment: "new" },
+      { path: missing, originalName: "חסר.pdf", apartment: "new" },
+      { path: b, originalName: "חוזה ב.pdf", apartment: "new" },
     ]);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
@@ -125,16 +213,19 @@ describe("createDraftRows", async () => {
     await put(ok);
     for (const items of [
       [],
-      [{ path: "tickets/x.pdf", originalName: "x" }],
-      [{ path: `contracts/${randomUUID()}.exe`, originalName: "x" }],
-      [{ path: ok, originalName: 5 }],
-      [{ path: ok, originalName: "a" }, { path: ok, originalName: "b" }],
+      [{ path: "tickets/x.pdf", originalName: "x", apartment: "new" }],
+      [{ path: `contracts/${randomUUID()}.exe`, originalName: "x", apartment: "new" }],
+      [{ path: ok, originalName: 5, apartment: "new" }],
+      [{ path: ok, originalName: "a", apartment: "new" }, { path: ok, originalName: "b", apartment: "new" }],
+      [{ path: ok, originalName: "a" }],
+      [{ path: ok, originalName: "a", apartment: "" }],
+      [{ path: ok, originalName: "a", apartment: "herzl" }],
       "not a list",
     ]) {
       expect(await createDraftRows(li, items), JSON.stringify(items)).toEqual({ ok: false });
     }
     const stranger = await signedInClient(SEED_USERS.stranger.email, SEED_USERS.stranger.password);
-    const res = await createDraftRows(stranger, [{ path: ok, originalName: "x" }]);
+    const res = await createDraftRows(stranger, [{ path: ok, originalName: "x", apartment: "new" }]);
     expect(res).toEqual({ ok: true, ids: [null] });
     const { count } = await service.from("contract_drafts").select("id", { count: "exact", head: true }).eq("path", ok);
     expect(count).toBe(0);
@@ -152,7 +243,7 @@ describe("createDraftRows", async () => {
       .single();
     if (error) throw new Error(error.message);
     try {
-      const res = await createDraftRows(li, [{ path: saved, originalName: "חטיפה.pdf" }]);
+      const res = await createDraftRows(li, [{ path: saved, originalName: "חטיפה.pdf", apartment: "new" }]);
       expect(res.ok && res.ids).toEqual([null]);
       const { data: still } = await service.storage.from(PRIVATE_BUCKET).exists(saved);
       expect(still).toBe(true);
@@ -171,7 +262,7 @@ describe("createDraftRows", async () => {
       .from(PRIVATE_BUCKET)
       .upload(big, new Uint8Array(MAX_CONTRACT_BYTES + 1), { contentType: "application/pdf" });
     expect(error).not.toBeNull();
-    const res = await createDraftRows(li, [{ path: big, originalName: "גדול.pdf" }]);
+    const res = await createDraftRows(li, [{ path: big, originalName: "גדול.pdf", apartment: "new" }]);
     expect(res.ok && res.ids).toEqual([null]);
     const { data } = await service.storage.from(PRIVATE_BUCKET).exists(big);
     expect(data).toBe(false);
