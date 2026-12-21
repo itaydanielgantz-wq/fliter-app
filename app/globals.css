@@ -947,6 +947,22 @@ a {
   border-block-start: 1px solid var(--color-border);
 }
 
+/* Voice (Tal's phone): a lime button in thumb reach above the tab bar, and its sheet. */
+.voice-button {
+  display: none;
+}
+.voice-sheet {
+  max-block-size: 88dvh;
+  overflow-y: auto;
+}
+.voice-status:empty {
+  display: none;
+}
+.voice-status p,
+.voice-said {
+  margin: 0;
+}
+
 /* The tenant link: the same phone language (slim header, cards, tab bar) on a page of its own. */
 .phone-page {
   min-height: 100vh;
@@ -1016,7 +1032,14 @@ a {
     display: none;
   }
   .app-body {
-    padding-block-end: calc(76px + env(safe-area-inset-bottom));
+    padding-block-end: calc(148px + env(safe-area-inset-bottom)); /* clear of the tab bar and the voice button */
+  }
+  .voice-button {
+    display: inline-flex;
+    position: fixed;
+    inset-block-end: calc(84px + env(safe-area-inset-bottom));
+    inset-inline-start: var(--space-4); /* the row buttons sit on the other side */
+    z-index: 9;
   }
   .topbar-brand {
     display: block;

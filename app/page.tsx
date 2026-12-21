@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
+import { finishReminder } from "@/app/voice/actions";
 import { requireAppUser } from "@/lib/auth";
 import { attentionItems, type Attention } from "@/lib/dashboard/attention";
 import {
@@ -86,6 +87,12 @@ type RecentRow = {
   category: string;
   created_at: string;
   property_id: string;
+  properties: PropertyRef | PropertyRef[] | null;
+};
+type ReminderRow = {
+  id: string;
+  text: string;
+  due_date: string;
   properties: PropertyRef | PropertyRef[] | null;
 };
 type EventRow = {
@@ -257,28 +264,37 @@ export default async function HomePage() {
 
   const today = todayInIsrael();
   // Tal's screen adds the month's target; the faults of the last half year show which ones keep coming back.
-  const [{ data: recentRows }, { data: targetRows }, { data: closedRows }] =
-    await Promise.all([
-      supabase
-        .from("tickets")
-        .select(
-          "id, category, created_at, property_id, properties(id, address, city, unit)",
-        )
-        .gte("created_at", addDays(today, -2 * RECURRING_WINDOW_DAYS)),
-      user.role === "tal"
-        ? supabase
-            .from("monthly_targets")
-            .select("month, rent, management, commission")
-        : { data: null },
-      user.role === "tal"
-        ? supabase
-            .from("tickets")
-            .select("closed_at, commission")
-            .eq("status", "closed")
-            .not("commission", "is", null)
-            .gte("closed_at", addDays(monthStart(today), -1))
-        : { data: null },
-    ]);
+  const [
+    { data: recentRows },
+    { data: reminderRows },
+    { data: targetRows },
+    { data: closedRows },
+  ] = await Promise.all([
+    supabase
+      .from("tickets")
+      .select(
+        "id, category, created_at, property_id, properties(id, address, city, unit)",
+      )
+      .gte("created_at", addDays(today, -2 * RECURRING_WINDOW_DAYS)),
+    supabase
+      .from("reminders")
+      .select("id, text, due_date, properties(id, address, city, unit)")
+      .is("done_at", null)
+      .order("due_date"),
+    user.role === "tal"
+      ? supabase
+          .from("monthly_targets")
+          .select("month, rent, management, commission")
+      : { data: null },
+    user.role === "tal"
+      ? supabase
+          .from("tickets")
+          .select("closed_at, commission")
+          .eq("status", "closed")
+          .not("commission", "is", null)
+          .gte("closed_at", addDays(monthStart(today), -1))
+      : { data: null },
+  ]);
   const recurring = recurringFaults(
     (recentRows ?? []) as RecentRow[],
     new Date(),
@@ -304,6 +320,7 @@ export default async function HomePage() {
   const months = incomeByMonth(leases, today);
   const peak = Math.max(1, ...months.map((m) => m.total));
 
+  const toRemind = (reminderRows ?? []) as ReminderRow[];
   const target = targetFor((targetRows ?? []) as TargetRow[], today);
   const actuals = monthActuals({
     rent: income,
@@ -767,6 +784,47 @@ export default async function HomePage() {
         ) : null}
 
         {user.role === "li" ? hero : null}
+
+        {toRemind.length > 0 ? (
+          <Panel
+            id="home-reminders"
+            title="תזכורות"
+            index={1}
+            count={toRemind.length}
+          >
+            <ul className="dash-list">
+              {toRemind.map((r) => {
+                const p = one(r.properties);
+                const day = r.due_date.split("-").reverse().join("/");
+                return (
+                  <li key={r.id}>
+                    <div className="dash-item-main">
+                      <b>{r.text}</b>
+                      {p ? (
+                        <Link href={`/properties/${p.id}`}>{apartment(p)}</Link>
+                      ) : null}
+                    </div>
+                    <span
+                      className={`status ${r.due_date <= today ? "status-reminder-overdue" : "status-reminder"}`}
+                    >
+                      {r.due_date === today ? (
+                        "היום"
+                      ) : (
+                        <span className="ltr">{day}</span>
+                      )}
+                    </span>
+                    <form action={finishReminder}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        בוצע
+                      </button>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        ) : null}
 
         <div
           className={`dash-row dash-row-work${todos.length === 0 ? " is-single" : ""}`}

@@ -8,8 +8,8 @@ const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Tal takes handover and fault photos with the phone camera.
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+  // Tal takes handover and fault photos with the phone camera, and speaks to the app (components/VoiceCommand.tsx).
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
         source: "/t/:path*",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" }, // no voice there
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },

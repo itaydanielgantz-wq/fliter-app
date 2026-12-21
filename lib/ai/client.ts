@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import {
+  MOCK_COMMAND_FAIL_MARKER,
   MOCK_CONTRACT_FIELDS,
   MOCK_FAIL_MARKER,
   MOCK_FAIL_ONCE_MARKER,
@@ -9,6 +10,7 @@ import {
   MOCK_QA_FAIL_MARKER,
   MOCK_QA_QUOTE,
   MOCK_TRIAGE_FAIL_MARKER,
+  mockCommand,
   mockTriage,
 } from "./mock-data";
 
@@ -77,6 +79,15 @@ const mockParse = async (params: unknown) => {
     }
     const triage = mockTriage(text);
     return { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: JSON.stringify(triage) }], parsed_output: triage };
+  }
+  // Voice commands (lib/ai/voice-command.ts): the same way.
+  if (typeof system === "string" && system.startsWith("אתה מבין פקודות")) {
+    const text = String((params as { messages?: { content?: unknown }[] }).messages?.[0]?.content ?? "");
+    if (text.includes(MOCK_COMMAND_FAIL_MARKER)) {
+      return { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: null }, content: [], parsed_output: null };
+    }
+    const command = mockCommand(text);
+    return { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: JSON.stringify(command) }], parsed_output: command };
   }
   const bytes = attachedBytes(params);
   const g = globalThis as { __fliterMockSeen?: Set<string> };

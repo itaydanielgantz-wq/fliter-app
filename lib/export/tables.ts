@@ -102,6 +102,18 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["updated_by", "עודכן על ידי"],
     ],
   },
+  {
+    name: "reminders",
+    columns: [
+      ID,
+      ["text", "תזכורת"],
+      ["due_date", "לתאריך"],
+      ["property_id", "מזהה דירה"],
+      ["created_by", "נוצר על ידי"],
+      CREATED,
+      ["done_at", "בוצע"],
+    ],
+  },
   { name: "tenant_submissions", columns: [ID, ["token", "קוד קישור לדייר"], ["at", "זמן"]] },
   {
     name: "contract_drafts",
