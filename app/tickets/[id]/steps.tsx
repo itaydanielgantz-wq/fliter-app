@@ -166,7 +166,7 @@ export function VendorStep({
   );
 }
 
-/** 6. Estimated cost; above the owner's limit a (non-blocking) warning, the owner message and the approval. */
+/** 6. Estimated cost; above the apartment's limit a (non-blocking) warning, the owner message and the approval. */
 export function CostStep({
   ticketId,
   estimatedCost,
@@ -212,7 +212,7 @@ export function CostStep({
             data-required-message="כתבו סכום במספרים, למשל 800."
           />
           <p className="field-hint">
-            סף האישור של בעל הדירה: <span className="ltr">{formatShekels(approvalLimit)}</span>
+            סף האישור של הדירה: <span className="ltr">{formatShekels(approvalLimit)}</span>
           </p>
         </div>
         <div className="btn-row">
@@ -226,7 +226,7 @@ export function CostStep({
       {needsApproval && estimatedCost !== null && (
         <div className="stack">
           <p className="notice notice-warning" role="note">
-            העלות מעל סף האישור של בעל הדירה (<span className="ltr">{formatShekels(approvalLimit)}</span>). כדאי לקבל את
+            העלות מעל סף האישור של הדירה (<span className="ltr">{formatShekels(approvalLimit)}</span>). כדאי לקבל את
             אישורו לפני שממשיכים, אבל אפשר להמשיך גם בלי.
           </p>
           {owner && (

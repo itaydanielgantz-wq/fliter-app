@@ -10,7 +10,7 @@ export const EXPORT_TABLES: ExportTable[] = [
   { name: "app_users", columns: [["user_id", "מזהה משתמש"], ["name", "שם"]] },
   {
     name: "owners",
-    columns: [ID, ["name", "שם"], ["phone", "טלפון"], ["approval_limit", "סף אישור"], CREATED],
+    columns: [ID, ["name", "שם"], ["phone", "טלפון"], CREATED],
   },
   {
     name: "properties",
@@ -21,6 +21,8 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["unit", "דירה"],
       ["owner_id", "מזהה בעל הדירה"],
       ["status", "סטטוס"],
+      ["approval_limit", "סף אישור"],
+      ["management_fee", "דמי ניהול לחודש"],
       ["bedek_start", "תחילת בדק"],
       ["bedek_end", "סוף בדק"],
       ["bedek_contractor_name", "קבלן בדק"],

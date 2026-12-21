@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { NEW_OWNER, readApartmentForm, type ApartmentFormValues } from "./form";
+
+const OWNER = "00000000-0000-4000-8000-0000000000b1";
+const filled: ApartmentFormValues = {
+  address: " ביאליק 103 ", city: "רמת גן", unit: "4", ownerId: OWNER, ownerName: "", ownerPhone: "",
+  approvalLimit: "1,200", managementFee: "350", rent: "5,500 ₪", bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
+  bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001",
+};
+const message = (v: Partial<ApartmentFormValues>) => {
+  const r = readApartmentForm({ ...filled, ...v });
+  return r.ok ? null : r.message;
+};
+
+describe("readApartmentForm", () => {
+  it("reads a full form: trims, and turns amounts into numbers", () => {
+    expect(readApartmentForm(filled)).toEqual({
+      ok: true,
+      fields: {
+        address: "ביאליק 103", city: "רמת גן", unit: "4", ownerId: OWNER, ownerName: null, ownerPhone: null,
+        approvalLimit: 1200, managementFee: 350, rent: 5500, bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
+        bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001",
+      },
+    });
+  });
+
+  it("an empty approval limit is the default 500, but 0 stays 0; other empty amounts are unknown", () => {
+    const r = readApartmentForm({ ...filled, approvalLimit: "", managementFee: "", rent: "" });
+    expect(r).toMatchObject({ ok: true, fields: { approvalLimit: 500, managementFee: null, rent: null } });
+    expect(readApartmentForm({ ...filled, approvalLimit: "0" })).toMatchObject({ ok: true, fields: { approvalLimit: 0 } });
+  });
+
+  it("a new owner needs a name; the typed name is ignored when one from the list is picked", () => {
+    expect(message({ ownerId: NEW_OWNER })).toBe("כתבו את שם בעל הדירה.");
+    expect(readApartmentForm({ ...filled, ownerId: NEW_OWNER, ownerName: "רות", ownerPhone: "050-1112222" })).toMatchObject({
+      ok: true, fields: { ownerId: null, ownerName: "רות", ownerPhone: "050-1112222" },
+    });
+    expect(readApartmentForm({ ...filled, ownerName: "רות" })).toMatchObject({ ok: true, fields: { ownerId: OWNER, ownerName: null } });
+    expect(readApartmentForm({ ...filled, ownerId: "" })).toMatchObject({ ok: true, fields: { ownerId: null, ownerName: null } });
+  });
+
+  it("explains what is wrong, in Hebrew", () => {
+    expect(message({ address: " " })).toBe("כתבו את הכתובת.");
+    expect(message({ city: "" })).toBe("כתבו את העיר.");
+    expect(message({ approvalLimit: "אלף" })).toBe("כתבו את סף האישור במספרים, למשל 500.");
+    expect(message({ managementFee: "-5" })).toBe("כתבו את דמי הניהול במספרים, למשל 350.");
+    expect(message({ rent: "5.5.5" })).toBe("כתבו את שכר הדירה במספרים, למשל 5500.");
+    expect(message({ bedekStart: "2027-02-01" })).toBe("סוף תקופת הבדק צריך להיות אחרי ההתחלה.");
+    expect(message({ bedekEnd: "2027-02-30" })).toBe("התאריך של תקופת הבדק לא תקין.");
+    expect(message({ bedekContractorPhone: "123" })).toBe("מספר הטלפון של הקבלן לא נראה תקין. בדקו אותו ונסו שוב.");
+    expect(message({ ownerId: NEW_OWNER, ownerName: "רות", ownerPhone: "123" })).toBe("מספר הטלפון של בעל הדירה לא נראה תקין. בדקו אותו ונסו שוב.");
+  });
+
+  it("a warranty contractor without a last day would never show, so it asks for the date", () => {
+    expect(message({ bedekStart: "", bedekEnd: "" })).toBe("כתבו עד מתי תקופת הבדק.");
+    expect(message({ bedekStart: "", bedekEnd: "", bedekContractorName: "", bedekContractorPhone: "" })).toBeNull();
+  });
+});

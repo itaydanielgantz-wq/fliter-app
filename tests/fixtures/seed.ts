@@ -26,8 +26,8 @@ export const SEED_USERS = {
 } as const;
 
 export const SEED_OWNERS = {
-  cohen: { id: "00000000-0000-4000-8000-0000000000b1", name: "משה כהן", phone: "052-7001001", approvalLimit: 500 },
-  levi: { id: "00000000-0000-4000-8000-0000000000b2", name: "רחל לוי", phone: "054-7002002", approvalLimit: 500 },
+  cohen: { id: "00000000-0000-4000-8000-0000000000b1", name: "משה כהן", phone: "052-7001001" },
+  levi: { id: "00000000-0000-4000-8000-0000000000b2", name: "רחל לוי", phone: "054-7002002" },
 } as const;
 
 /** Details from the apartments sheet (migration 0006) on the vacant herzl apartment. */

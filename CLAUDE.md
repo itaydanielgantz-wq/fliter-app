@@ -3,7 +3,7 @@
 Fliter Stage A: one app where Li runs the daily work of 100+ rented apartments (apartments, contracts, faults,
 vendors, reminders), and Tal works from his phone. Next.js App Router + TypeScript, Supabase, Claude API server-side.
 
-- **Spec:** `docs/superpowers/specs/2026-12-14-fliter-stage-a-design.md` (built on `docs/fliter/אפיון_שלב_א_טל_ולי.pdf`, which wins where they disagree).
+- **Spec:** `docs/superpowers/specs/2026-12-14-fliter-stage-a-design.md` (built on the client spec of 20.12.2026, https://claude.ai/artifact/SnGA9bDaEjS5tqjyP7nENU, which wins where they disagree; it replaces the 14.12 PDF in `docs/fliter/`).
 - **Plan:** `docs/superpowers/plans/2026-12-14-fliter-stage-a.md`.
 - **Design rules:** `DESIGN.md` (tokens and components live in `app/globals.css`). Use its tokens and classes; do not invent new colors.
 - **Never edit anything under `docs/fliter/`.** Those are the client's source documents.

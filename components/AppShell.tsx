@@ -200,6 +200,10 @@ export async function AppShell({
                 <Icon name="wrench" />
                 תקלה חדשה
               </Link>
+              <Link className="new-menu-link" href="/properties/new">
+                <Icon name="building" />
+                דירה חדשה
+              </Link>
               <Link className="new-menu-link" href="/contracts/new">
                 <Icon name="file-plus" />
                 חוזה חדש

@@ -90,12 +90,12 @@ export function reminderLabel(r: Reminder): string {
   return `מועד הודעה על אופציה ${inDays(r.daysLeft)}`;
 }
 
-/** Whether `onDate` falls in the property's bedek (builder's warranty) period, both ends inclusive. */
+/** Whether `onDate` falls in the property's bedek (builder's warranty) period, both ends inclusive. Often only the last day is known: then it already runs. */
 export function inBedek(
   property: { bedek_start: string | null; bedek_end: string | null },
   onDate: string,
 ): boolean {
-  if (!property.bedek_start || !property.bedek_end) return false;
+  if (!property.bedek_end) return false;
   const d = toUtcMs(onDate);
-  return d >= toUtcMs(property.bedek_start) && d <= toUtcMs(property.bedek_end);
+  return (!property.bedek_start || d >= toUtcMs(property.bedek_start)) && d <= toUtcMs(property.bedek_end);
 }
