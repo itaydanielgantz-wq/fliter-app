@@ -8,6 +8,7 @@ import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, type MenuHref } from "@/lib/nav/m
 import { createClient } from "@/lib/supabase/server";
 import { Icon } from "./Icon";
 import { LiveRefresh } from "./LiveRefresh";
+import { VoiceCommand } from "./VoiceCommand";
 import { NavigatedFlag } from "./NavigatedFlag";
 import { MenuToggle } from "./MenuToggle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -254,6 +255,8 @@ export async function AppShell({
           </ViewTransition>
         </main>
       </div>
+
+      <VoiceCommand />
 
       <nav className="tabbar" aria-label="תפריט ראשי">
         {MOBILE_TABS.map((item) => (

@@ -162,3 +162,18 @@ export const TriageSchema = z.object({
   reason: z.string().describe("Up to 15 Hebrew words: why this category and urgency"),
 });
 export type Triage = z.infer<typeof TriageSchema>;
+
+/** One spoken or typed sentence → a suggested action (lib/ai/voice-command.ts). Saved only after a tap. */
+export const VoiceCommandSchema = z.object({
+  action: z.enum(["update_price", "open_fault", "add_apartment", "set_reminder", "unknown"]),
+  propertyIds: z.array(z.string()).describe("Ids from the given list of every apartment that fits; empty if none"),
+  price: z.number().nullable().describe("The new monthly price in shekels, or null"),
+  category: z.enum(TENANT_CATEGORIES).nullable().describe("open_fault only, else null"),
+  description: text("open_fault only: what happened, without the address"),
+  address: text("add_apartment only: street and house number, without the city"),
+  city: text("add_apartment only"),
+  unit: text("add_apartment only: apartment number"),
+  reminderText: text("set_reminder only: what to remind, without the date words"),
+  dueDate: isoDate("set_reminder only"),
+});
+export type VoiceCommand = z.infer<typeof VoiceCommandSchema>;

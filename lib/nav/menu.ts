@@ -20,6 +20,7 @@ export type IconName =
   | "expand"
   | "plus"
   | "bell"
+  | "mic"
   | "chevron"
   | "grid"
   | "table"

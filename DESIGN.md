@@ -246,6 +246,13 @@ Only figures derived from existing data (no collection or invoices). Order, top 
 5. **Row 4** (`.dash-row-2`): "תקלות חוזרות" (3 faults in the same field in 90 days, linking to the last one) and
    **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
 
+Open reminders, when there are any, get a panel of their own above the work row ("תזכורות"): the text, the apartment, the
+day (red light from the day itself), "בוצע". Both see them.
+
+**Voice** (`VoiceCommand`, phone only): a lime "לדבר" pill above the tab bar opens a sheet and starts listening. The words
+show while they are said, then a form with what was understood, open for changes. Only its lime button ("אישור ו...")
+saves. Without a microphone the same sheet takes a typed sentence.
+
 **Tal's screen** (`user.role === "tal"`) opens with "יעד מול ביצוע החודש" (`.target-list`): expected rent, management fees
 and vendor commissions, each with a lime bar against its target and the percent in words. Then the work row, then the
 hero without its strip. The target is set at `/target` and holds until it is changed. Li's screen has no target.

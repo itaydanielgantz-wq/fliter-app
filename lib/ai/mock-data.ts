@@ -1,4 +1,5 @@
-import type { ContractFields, Triage } from "./schemas";
+import { addDays } from "@/lib/leases/reminders";
+import type { ContractFields, Triage, VoiceCommand } from "./schemas";
 
 // Fixed answers of the AI_MOCK=1 client (see lib/ai/client.ts). e2e tests import these too.
 
@@ -61,4 +62,34 @@ export function mockTriage(text: string): Triage {
     return { category: "מזגן", urgency: "normal", bedek: false, vendorId: pick("מזגנים"), vendorNote: "המזגן בחדר השינה מטפטף מים.", reason: "המזגן עובד אבל צריך טיפול בקרוב" };
   }
   return { category: "אחר", urgency: "low", bedek: false, vendorId: null, vendorNote: "יש תקלה קטנה בדירה שצריך לבדוק.", reason: "לא תוארה סכנה או נזק" };
+}
+
+/** AI_MOCK=1 voice commands: a sentence containing this gets a refusal (readCommand returns null). */
+export const MOCK_COMMAND_FAIL_MARKER = "בדיקת-כשל-קול";
+
+/** AI_MOCK=1 voice commands, from keywords. An apartment fits when its "street number" is in the sentence. */
+export function mockCommand(text: string): VoiceCommand {
+  const said = /^נאמר: (.*)$/m.exec(text)?.[1] ?? "";
+  const today = /^היום: (\S+)/m.exec(text)?.[1] ?? "2026-01-01";
+  const propertyIds = [...text.matchAll(/^- ([0-9a-f-]{36}): ([^,\n]+)/gm)].filter((m) => said.includes(m[2])).map((m) => m[1]);
+  const amounts = [...said.matchAll(/\d[\d,]*/g)].map((m) => Number(m[0].replace(/,/g, ""))).filter((n) => n >= 1000);
+  const none: VoiceCommand = {
+    action: "unknown", propertyIds, price: null, category: null, description: null,
+    address: null, city: null, unit: null, reminderText: null, dueDate: null,
+  };
+  if (/תזכיר|תזכורת/.test(said)) {
+    const days = said.includes("מחרתיים") ? 2 : said.includes("מחר") ? 1 : said.includes("היום") ? 0 : null;
+    const reminderText = said.replace(/תזכיר(ו|י)? לי|תזכורת|מחרתיים|מחר|היום/g, " ").replace(/\s+/g, " ").trim();
+    return { ...none, action: "set_reminder", reminderText, dueDate: days === null ? null : addDays(today, days) };
+  }
+  if (/תוסיף|תוסיפי|דירה חדשה/.test(said)) {
+    const place = /דירה (?:חדשה )?ב(.+? \d+)(?: ב([^\d]+?))?(?= במחיר|$)/.exec(said);
+    return { ...none, action: "add_apartment", propertyIds: [], address: place?.[1] ?? null, city: place?.[2] ?? null, price: amounts.at(-1) ?? null };
+  }
+  if (/מחיר|שכר/.test(said)) return { ...none, action: "update_price", price: amounts.at(-1) ?? null };
+  if (/תקלה|נזיל|מזגן|חשמל|שקע|תקוע|לא עובד/.test(said)) {
+    const category = /נזיל|ברז/.test(said) ? "מים ואינסטלציה" : /חשמל|שקע/.test(said) ? "חשמל" : /מזגן/.test(said) ? "מזגן" : "אחר";
+    return { ...none, action: "open_fault", category, description: said };
+  }
+  return none;
 }

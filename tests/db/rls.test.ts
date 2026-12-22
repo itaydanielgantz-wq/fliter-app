@@ -52,6 +52,8 @@ describe("row-level security", () => {
     expect(insertError).not.toBeNull();
     const { error: targetError } = await stranger.from("monthly_targets").insert({ month: "2020-01-01", rent: 1 });
     expect(targetError).not.toBeNull();
+    const { error: reminderError } = await stranger.from("reminders").insert({ text: "x", due_date: "2020-01-01" });
+    expect(reminderError).not.toBeNull();
   });
 
   it("an app user can insert and select a ticket", async () => {
