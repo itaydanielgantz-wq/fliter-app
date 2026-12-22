@@ -3,9 +3,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { isWord, type ContractMediaType, type WordMediaType } from "@/lib/contracts/drafts";
 import { readWordText } from "@/lib/contracts/word";
+import { optionNoticeDate } from "@/lib/leases/option-notice";
 import { getAiClient, type AiClient } from "./client";
 import { shrinkForReading } from "./image-resize";
-import { ContractFieldsSchema, type ContractFields } from "./schemas";
+import { ContractFieldsSchema, ContractReadSchema, type ContractFields } from "./schemas";
 
 /** A Word file is read as text (lib/contracts/word.ts): Claude takes PDFs and pictures as they are, not Word. */
 export type ContractFile = { bytes: Uint8Array; mediaType: ContractMediaType };
@@ -24,7 +25,9 @@ const SYSTEM_PROMPT = `אתה קורא חוזי שכירות של דירות מ�
 - סכומים כמספר בלבד בשקלים, בלי סימן ₪ ובלי פסיקים. שכר הדירה הוא הסכום החודשי.
 - address הוא רחוב ומספר בית בלבד, בלי העיר. city היא העיר. unit הוא מספר הדירה כפי שכתוב.
 - ownerName הוא המשכיר. tenants הם כל השוכרים הרשומים בחוזה (שם, טלפון ומספר ת.ז. כפי שכתובים).
-- optionMonths הוא אורך תקופת האופציה בחודשים, ו-optionNoticeDate הוא המועד האחרון להודעה על מימוש האופציה. אם אין סעיף אופציה, החזר null בשניהם.
+- optionMonths הוא אורך תקופת האופציה בחודשים, ו-optionNoticeDate הוא המועד האחרון להודעה על מימוש האופציה, רק אם כתוב בחוזה תאריך.
+- אם במקום תאריך כתוב כמה זמן לפני תום השכירות צריך להודיע (למשל "60 יום לפני תום התקופה"), החזר optionNoticeDate: null ואת התקופה ב-optionNoticeBefore, כמו שהיא כתובה. אל תחשב את התאריך בעצמך. אם כתוב טווח ("בין 90 ל-60 יום לפני"), החזר את המספר הקטן, כי הוא המועד האחרון. אם התקופה בימי עסקים, או שהיא לא נספרת מתום השכירות, החזר null.
+- אם אין סעיף אופציה, החזר null ב-optionMonths, ב-optionNoticeDate וב-optionNoticeBefore.
 - guarantees הן כל הבטוחות בחוזה: cheque לשיק ביטחון, bank לערבות בנקאית, promissory לשטר חוב, deposit לפיקדון, other לכל בטוחה אחרת. שם ערב או פרט קצר נכנס ל-notes.
 - שמות, כתובות והערות בעברית, כפי שהם כתובים במסמך.`;
 
@@ -45,6 +48,13 @@ function logFailure(reason: string, error?: unknown) {
   if (error instanceof Anthropic.APIError) detail = `${error.constructor.name} status=${error.status ?? "none"}`;
   else if (error instanceof Error) detail = error.constructor.name;
   console.error(`[contract-extract] failed: ${reason}${detail ? ` (${detail})` : ""}`);
+}
+
+/** Works out the option notice date when the contract gives a period; a date written in the contract wins. */
+function withNoticeDate({ optionNoticeBefore, ...fields }: ContractFields): ContractFields {
+  if (fields.optionNoticeDate) return fields;
+  const date = optionNoticeDate(fields.endDate, optionNoticeBefore);
+  return date ? { ...fields, optionNoticeDate: date, optionNoticeBefore } : fields;
 }
 
 /**
@@ -71,7 +81,7 @@ export async function extractContract(file: ContractFile, client?: AiClient): Pr
       max_tokens: 16000,
       betas: [FALLBACK_BETA],
       fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(ContractFieldsSchema) },
+      output_config: { effort: "low", format: betaZodOutputFormat(ContractReadSchema) },
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: [fileBlock(readable), { type: "text", text: INSTRUCTION }] }],
     });
@@ -93,7 +103,7 @@ export async function extractContract(file: ContractFile, client?: AiClient): Pr
       logFailure("output did not match the schema");
       return null;
     }
-    return checked.data;
+    return withNoticeDate(checked.data);
   } catch (error) {
     if (error instanceof Anthropic.RateLimitError) logFailure("rate limited", error);
     else if (error instanceof Anthropic.APIConnectionError) logFailure("connection error", error);

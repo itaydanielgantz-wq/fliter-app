@@ -7,6 +7,7 @@ import { extractContract } from "@/lib/ai/contract-extract";
 import { optionalDate, optionalNumber } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { CONTRACT_PATH, mediaTypeOfPath } from "@/lib/contracts/drafts";
+import type { NoticePeriod } from "@/lib/leases/option-notice";
 import { createClient } from "@/lib/supabase/server";
 
 // End of contract (Task 10). Every call uses the RLS client: only Tal and Li can read or write any of this.
@@ -27,7 +28,7 @@ export type RenewalFields = {
 };
 
 export type ReadRenewalState =
-  | { status: "ok"; fields: RenewalFields | null; notLease: boolean }
+  | { status: "ok"; fields: RenewalFields | null; notLease: boolean; noticeBefore?: NoticePeriod | null }
   | { status: "error"; message: string };
 
 /** A path the browser just uploaded and that no document or contract draft uses yet (so it is safe to delete). */
@@ -65,6 +66,7 @@ export async function readRenewal(propertyId: string, path: string): Promise<Rea
   return {
     status: "ok",
     notLease: !extracted.isLease,
+    noticeBefore: extracted.optionNoticeBefore,
     fields: {
       startDate: extracted.startDate,
       endDate: extracted.endDate,

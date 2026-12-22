@@ -134,6 +134,21 @@ async function cleanUpRun() {
   }
 }
 
+test("an option notice date worked out from the contract's period says so", async ({ page }) => {
+  const name = fileName("אופציה");
+  await upload(page, [{ name, buffer: CONTRACT }]);
+  // What the reading saves for "60 days before the end" (lib/ai/contract-extract.test.ts covers the reading itself).
+  const [draft] = (await draftsOfRun()).filter((d) => d.original_name === name);
+  const extracted = { ...MOCK_CONTRACT_FIELDS, optionMonths: 12, optionNoticeDate: "2027-11-01", optionNoticeBefore: { amount: 60, unit: "days" } };
+  const { error } = await serviceClient().from("contract_drafts").update({ extracted }).eq("id", draft.id);
+  expect(error).toBeNull();
+
+  await openReview(page, name);
+  const notice = page.getByLabel("מועד אחרון להודעה על אופציה");
+  await expect(notice).toHaveValue("2027-11-01");
+  await expect(notice).toHaveAccessibleDescription("חושב לפי החוזה: 60 יום לפני סוף השכירות");
+});
+
 test("upload a contract: the form is prefilled, not-found fields are marked, leaving saves nothing", async ({ page }) => {
   const before = await counts();
   const name = fileName("חוזה");

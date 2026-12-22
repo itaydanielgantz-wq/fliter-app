@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { CONTRACT_ACCEPT, checkContractFile, contentTypeOf, contractExtension } from "@/lib/contracts/drafts";
+import { noticePeriodText, type NoticePeriod } from "@/lib/leases/option-notice";
 import { createClient } from "@/lib/supabase/browser";
 import { approveRenewal, cancelRenewal, readRenewal, type RenewalFields } from "./actions";
 
@@ -18,7 +19,7 @@ const FIELDS: { key: keyof RenewalFields; label: string; type: "date" | "text" }
 ];
 
 type Values = Record<keyof RenewalFields, string>;
-type Review = { path: string; found: RenewalFields | null; notLease: boolean };
+type Review = { path: string; found: RenewalFields | null; notLease: boolean; noticeBefore?: NoticePeriod | null };
 
 const toValues = (f: RenewalFields | null): Values => ({
   startDate: f?.startDate ?? "",
@@ -79,7 +80,7 @@ export function RenewalForm({
         await cancelRenewal(path);
         return setError(result.message);
       }
-      setReview({ path, found: result.fields, notLease: result.notLease });
+      setReview({ path, found: result.fields, notLease: result.notLease, noticeBefore: result.noticeBefore });
       setValues(toValues(result.fields));
       setFieldErrors({});
     } catch {
@@ -203,7 +204,9 @@ export function RenewalForm({
                 onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
               />
               <p id={`${id}-hint`} className="field-hint">
-                {missing ? "לא נמצא. " : ""}כרגע:{" "}
+                {missing ? "לא נמצא. " : ""}
+                {key === "optionNoticeDate" && review.noticeBefore ? `חושב לפי החוזה: ${noticePeriodText(review.noticeBefore)}. ` : ""}
+                כרגע:{" "}
                 {current[key] ? <span className="ltr">{current[key]}</span> : "אין"}
               </p>
               {fieldErrors[key] && <p className="field-error">{fieldErrors[key]}</p>}

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
 import { apartmentLabel, mentionsAddress, type ContractApartment } from "@/lib/contracts/apartment";
+import { noticePeriodText } from "@/lib/leases/option-notice";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { ConfirmButton } from "@/components/ConfirmButton";
 
@@ -150,7 +151,8 @@ export function ReviewForm({
             const id = `contract-${f.key}`;
             const isMissing = missing(f.key);
             const err = fieldErrors[f.key];
-            const describedBy = [isMissing ? `${id}-missing` : null, err ? `${id}-error` : null].filter(Boolean).join(" ");
+            const computedFrom = f.key === "optionNoticeDate" ? extracted?.optionNoticeBefore : null;
+            const describedBy = [isMissing ? `${id}-missing` : null, computedFrom ? `${id}-computed` : null, err ? `${id}-error` : null].filter(Boolean).join(" ");
             return (
               <div key={f.key} className={`field${isMissing ? " field-missing" : ""}`} data-field={f.key}>
                 <label htmlFor={id}>{f.label}</label>
@@ -168,6 +170,11 @@ export function ReviewForm({
                 {isMissing && (
                   <p id={`${id}-missing`} className="field-hint">
                     לא נמצא
+                  </p>
+                )}
+                {computedFrom && (
+                  <p id={`${id}-computed`} className="field-hint">
+                    חושב לפי החוזה: {noticePeriodText(computedFrom)}
                   </p>
                 )}
                 {err && (
