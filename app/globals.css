@@ -2132,14 +2132,15 @@ a {
     flex-direction: column;
     align-items: stretch;
   }
+  /* The same width and side padding as .app-main, so the bar's edges sit over the cards' edges. */
   .topbar {
-    max-width: none;
+    max-width: 1600px;
     min-block-size: 64px;
-    padding: var(--space-2) var(--space-5);
+    padding: var(--space-2) var(--space-6);
     background: transparent;
   }
   .app-main {
-    max-width: 1440px;
+    max-width: 1600px;
     padding-block-start: var(--space-5);
   }
 }
@@ -2499,7 +2500,7 @@ a {
 }
 .hero-body {
   display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(260px, max-content) minmax(0, 1fr); /* as wide as the number, so the chart never touches it */
   gap: var(--space-6);
   align-items: end;
 }
@@ -3036,4 +3037,219 @@ button.sheet-link {
 .promo-text {
   margin: 0;
   white-space: pre-line;
+}
+
+/* ---------- The dashboard's first screen: income, tiles and the diary fill one screen, with nothing cut ---------- */
+.dash-first {
+  display: grid;
+  gap: var(--space-5);
+  margin-block-end: var(--space-5);
+}
+.dash-first > .page-header {
+  margin-block-end: 0;
+}
+@media (min-width: 1280px) {
+  /* One line at a fixed height: the search shrinks, nothing wraps. */
+  .topbar {
+    flex-wrap: nowrap;
+    block-size: 72px;
+  }
+  .topbar-actions,
+  .topbar-search {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .topbar-actions .btn {
+    flex: none;
+  }
+}
+@media (min-width: 1280px) and (min-height: 560px) {
+  .app-main:has(.dash-fit) {
+    padding-block-start: var(--space-3);
+  }
+  .dash-fit {
+    /* The screen without the top bar, the padding above and the same air below. */
+    block-size: min(calc(100dvh - 72px - var(--space-3) - var(--space-5)), 920px);
+    grid-template-columns: minmax(0, 1.9fr) minmax(340px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "head head" "hero todo" "tiles todo";
+    gap: var(--space-4);
+  }
+  .dash-fit > .page-header {
+    grid-area: head;
+  }
+  .dash-fit .dash-header .eyebrow {
+    display: none;
+  }
+  .dash-fit .dash-header > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+  }
+  .dash-fit .dash-header h1 {
+    font-size: 2.25rem;
+    line-height: 1.1;
+  }
+
+  .dash-fit > .hero {
+    grid-area: hero;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .dash-fit .hero-body {
+    flex: 1;
+    min-block-size: 0;
+    grid-template-columns: minmax(220px, max-content) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .dash-fit .hero .dash-kpis {
+    justify-content: space-between;
+  }
+  .dash-fit .hero .kpi-hero .kpi-value {
+    font-size: clamp(2.5rem, min(8cqi, 8.5dvh), 5.5rem);
+  }
+  /* Not a container of its own, so the column is as wide as the number and the number follows the card's width. */
+  .dash-fit .hero .dash-kpis,
+  .dash-fit .hero .kpi-hero {
+    container-type: normal;
+  }
+  .dash-fit .dot-chart {
+    align-self: end;
+    align-items: stretch;
+    block-size: 100%;
+    max-block-size: 340px;
+  }
+  /* The columns of dots take the card's height. */
+  .dash-fit .dot-col {
+    flex: 1;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .dash-fit .dot-col span {
+    inline-size: clamp(8px, 1.4dvh, 13px);
+    block-size: clamp(8px, 1.4dvh, 13px);
+  }
+
+  .dash-fit > .dash-tiles {
+    grid-area: tiles;
+  }
+  /* Narrow tiles: the title gets the whole line, the number sits under it. The whole tile is the button. */
+  @media (max-width: 1600px) {
+    .dash-fit .pop-tile-button {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "title title" "detail count";
+      gap: var(--space-1) var(--space-2);
+    }
+    .dash-fit .pop-tile-detail {
+      align-self: center;
+      font-size: var(--text-xs);
+    }
+    .dash-fit .pop-tile-count {
+      font-size: 2.25rem;
+    }
+    .dash-fit .pop-tile .kpi-go {
+      display: none;
+    }
+  }
+  /* The tiles are at the bottom of the screen, so their lists open upwards. */
+  .dash-fit .pop-panel {
+    inset-block: auto calc(100% + var(--space-2));
+  }
+  .dash-fit .pop-tile-button {
+    padding-inline: var(--space-4);
+  }
+
+  .dash-fit > #home-todo {
+    grid-area: todo;
+    container-type: inline-size;
+    min-block-size: 0;
+  }
+  /* The text with its button, then the four details two by two. */
+  .dash-fit .diary-form {
+    grid-template-columns: minmax(0, 1fr) calc(50% - 116px) 104px;
+  }
+  .dash-fit .diary-form .diary-text {
+    grid-column: 1 / 3;
+  }
+  .dash-fit .diary-form .btn {
+    grid-area: 1 / 3;
+    padding-inline: var(--space-2);
+  }
+  .dash-fit .diary-form :is([type="date"], [type="time"]) {
+    padding-inline: var(--space-2);
+  }
+  .dash-fit .diary-form .field-error {
+    grid-column: 1 / -1;
+  }
+  .dash-fit .diary-form .field:nth-child(odd):not(.diary-text) {
+    grid-column: 2 / 4;
+  }
+  /* A long list scrolls inside the card; the card itself stays whole. */
+  .dash-fit .diary-list {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-inline-end: calc(-1 * var(--space-2));
+    padding-inline-end: var(--space-2);
+  }
+}
+@media (min-width: 1280px) and (min-height: 560px) and (max-height: 720px) {
+  .dash-fit {
+    gap: var(--space-3);
+  }
+  .dash-fit > .hero,
+  .dash-fit > #home-todo {
+    padding-block: var(--space-4);
+  }
+  .dash-fit .hero-head {
+    margin-block-end: var(--space-2);
+  }
+  .dash-fit .hero .dash-kpis {
+    gap: var(--space-2);
+  }
+  .dash-fit .hero-strip {
+    margin-block-start: var(--space-3);
+    padding-block: 2px;
+  }
+  .dash-fit .pop-tile-button {
+    min-block-size: 76px;
+    padding-block: var(--space-2);
+  }
+  .dash-fit .diary-form {
+    gap: var(--space-2) var(--space-3);
+  }
+  .dash-fit .diary-form :is(.input, .select, .btn) {
+    min-block-size: 40px;
+    block-size: 40px;
+  }
+}
+/* The lowest laptop screens: each tile is a title and its number, and the strip stays on one line. */
+@media (min-width: 1280px) and (min-height: 560px) and (max-height: 620px) {
+  .dash-fit .pop-tile-button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title count";
+    align-items: center;
+    min-block-size: 60px;
+  }
+  .dash-fit .pop-tile-title {
+    font-size: var(--text-sm);
+    line-height: 1.25;
+  }
+  .dash-fit .pop-tile-detail {
+    display: none;
+  }
+  .dash-fit .hero-strip p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@container (max-width: 620px) {
+  .dash-fit .hero-legend span:last-child,
+  .dash-fit .income-chart li:nth-child(-n + 6) {
+    display: none;
+  }
 }

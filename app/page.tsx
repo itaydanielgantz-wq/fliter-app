@@ -601,6 +601,8 @@ export default async function HomePage() {
 
   return (
     <AppShell current="/" user={user}>
+      {/* On a computer Li's first screen (up to the row of three cards) is exactly one screen high: see "dash-fit". */}
+      <div className={user.role === "li" ? "dash-first dash-fit" : "dash-first"}>
       <header className="page-header dash-header">
         <div>
           <p className="eyebrow" aria-hidden="true">
@@ -622,7 +624,6 @@ export default async function HomePage() {
         </div>
       </header>
 
-      <div className="dash">
         {user.role === "tal" ? (
           <Panel
             id="home-target"
@@ -837,6 +838,7 @@ export default async function HomePage() {
           count={lateCount + todayItems.length}
         >
           <DiaryForm today={today} />
+          <div className="diary-list">
           {lateCount > 0 ? (
             <div className="diary-group">
               <h3>דחוף ולא טופל</h3>
@@ -872,10 +874,14 @@ export default async function HomePage() {
               <ul className="dash-list">{diary.later.map(entryRow)}</ul>
             </div>
           ) : null}
+          </div>
         </Panel>
 
         {user.role === "tal" ? hero : null}
 
+      </div>
+
+      <div className="dash">
         <div className="dash-row dash-row-3">
           <Panel
             id="home-portfolio"
