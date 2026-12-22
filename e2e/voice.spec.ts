@@ -106,7 +106,7 @@ test("a fault and a reminder; the reminder shows on the morning screen until it 
     await s.getByRole("button", { name: "אישור ושמירת התזכורת" }).click();
     await expect(s).toContainText("התזכורת נשמרה.");
     await s.getByRole("button", { name: "סגירה" }).click();
-    const row = page.getByRole("region", { name: "תזכורות" }).getByRole("listitem").filter({ hasText: what });
+    const row = page.getByRole("region", { name: "לטפל היום" }).getByRole("listitem").filter({ hasText: what });
     await expect(row.locator(".status")).toHaveText("היום");
     await row.getByRole("button", { name: "בוצע" }).click();
     await expect(row).toHaveCount(0);

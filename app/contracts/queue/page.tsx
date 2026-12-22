@@ -56,7 +56,7 @@ export default async function ContractQueuePage({
         <h1>חוזים לבדיקה</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/contracts/new">
-            העלאת חוזה חדש
+            העלאת חוזה שכירות חדש
           </Link>
         </div>
       </header>

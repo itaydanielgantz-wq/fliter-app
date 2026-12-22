@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PRIVATE_BUCKET, SEED_LEASES, SEED_OWNERS, SEED_PROPERTIES, SEED_TENANTS, SEED_VENDORS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { toWaNumber } from "../lib/whatsapp/link";
+import { openTenantLink } from "./helpers/tenant";
 import { signInAs } from "./helpers/auth";
 import { withLock } from "./helpers/lock";
 
@@ -119,7 +120,7 @@ test.describe("desktop (Li)", () => {
         await expect(header.getByText("ממתין לאישור בעלים")).toBeVisible();
         // The tenant is not told about the owner's approval.
         const tenantPage = await page.context().newPage();
-        await tenantPage.goto(`/t/${SEED_LEASES.dizengoffActive.token}`);
+        await openTenantLink(tenantPage);
         const tenantRow = tenantPage.getByRole("listitem").filter({ hasText: description });
         await expect(tenantRow.getByText("בטיפול")).toBeVisible();
         await expect(tenantPage.getByText("אישור בעלים")).toHaveCount(0);

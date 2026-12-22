@@ -5,7 +5,7 @@ const HEBREW_ONLY = /^[\u0590-\u05FF\s"'׳״/-]+$/;
 
 describe("staff menu", () => {
   it("keeps the six screens in the agreed order", () => {
-    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]);
+    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה"]);
   });
 
   it("gives every screen an icon and a Hebrew label (icons never stand alone)", () => {
@@ -23,8 +23,8 @@ describe("staff menu", () => {
     expect(MOBILE_TABS.map((i) => i.href)).toEqual(expect.arrayContaining(["/properties", "/tickets", "/ask"]));
   });
 
-  it("puts עוד after the tabs: ספקים and חוזה חדש (Li's desk work) live there", () => {
-    expect(MOBILE_MORE.map((i) => i.label)).toEqual(["ספקים", "חוזה חדש"]);
+  it("puts עוד after the tabs: ספקים and חוזה שכירות חדש (Li's desk work) live there", () => {
+    expect(MOBILE_MORE.map((i) => i.label)).toEqual(["ספקים", "חוזה שכירות חדש"]);
   });
 });
 

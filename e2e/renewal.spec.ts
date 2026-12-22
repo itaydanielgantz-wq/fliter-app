@@ -49,11 +49,10 @@ test("renewal: message the tenant, record the answer, and the dashboard stops as
       await expect(card.getByRole("button", { name: "מחדשים", exact: true })).toHaveAttribute("aria-pressed", "true");
       expect(await renewalStatus()).toBe("renewing");
 
-      // 75 days out and the tenant is renewing: nothing urgent about bialik's lease on the dashboard.
+      // The dashboard's tile shows the answer.
       await page.goto("/");
-      const urgent = page.getByRole("region", { name: "דורש טיפול עכשיו" });
-      await expect(urgent.getByRole("listitem").filter({ hasText: bialik.address }).filter({ hasText: "לסיום" })).toHaveCount(0);
-      const ending = page.getByRole("region", { name: "לקראת סיום חוזה" });
+      const ending = page.locator("#home-ending");
+      await ending.getByRole("button").first().click();
       await expect(ending.getByRole("listitem").filter({ hasText: bialik.address })).toContainText("מחדשים");
 
       // Signed: the card points to entering the new dates.

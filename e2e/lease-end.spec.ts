@@ -5,6 +5,7 @@ import { MOCK_CONTRACT_FIELDS } from "../lib/ai/mock-data";
 import { addDays, todayInIsrael } from "../lib/leases/reminders";
 import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_USERS } from "../tests/fixtures/seed";
 import { serviceClient, signedInClient } from "../tests/db/env";
+import { openTenantLink } from "./helpers/tenant";
 import { signInAs } from "./helpers/auth";
 import { BIALIK_LEASE_LOCK, ROW_COUNTS_LOCK, withLock } from "./helpers/lock";
 
@@ -216,7 +217,7 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
         .single();
 
       // The link works while the lease is active.
-      await page.goto(`/t/${token}`);
+      await openTenantLink(page, token, "050-1112233");
       await expect(page.getByText(address)).toBeVisible();
 
       await page.goto(`/properties/${propertyId}`);

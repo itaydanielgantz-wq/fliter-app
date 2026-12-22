@@ -99,7 +99,7 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
   `.kpi-link` (blue text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
   the number in the "new" pink with a pink border. See the Dashboard section for the row's layout.
 - **"לאיזו דירה?":** `ApartmentSelect` (`components/ApartmentSelect.tsx`), a native select with every apartment and "דירה חדשה
-  שעוד לא ברשימה". Every contract has one: per file on "חוזה חדש" (`.upload-list`, guessed from the file name when it names
+  שעוד לא ברשימה". Every contract has one: per file on "חוזה שכירות חדש" (`.upload-list`, guessed from the file name when it names
   exactly one apartment), and first on "בדיקת חוזה". An apartment that has a contract is disabled, "(כבר יש חוזה)".
 - **Search results:** `.card` groups with a `<ul class="result-list">`; trade links use `.chip.chip-sm`.
 - **Helpers:** `.muted`, `.ltr`, `.visually-hidden`, `.stack`, `.grid-2`, `.page-header`.
@@ -159,7 +159,7 @@ screen readers) and remembers the choice in the `fliter-menu` cookie. The avatar
 
 **Top bar** (`.topbar`, transparent over the background, 64px): breadcrumbs on the start side (`nav aria-label="מיקום"`:
 לוח בקרה › current screen, not on the dashboard itself); on the end side the search form (`role="search"`, GET to
-`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה חדש, שאלה על חוזה) and the bell with a number.
+`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה שכירות חדש, ספק חדש, שאלה על חוזה) and the bell with a number.
 The bell is per person: Li's counts new faults, Tal's counts faults waiting for the owner's approval. The page title is
 below it, in the page header. Breadcrumbs and "+ חדש" are desktop only; on the phone the bell sits beside the search.
 
@@ -185,7 +185,7 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
 | תקלות | wrench | yes | tab (with the new-fault number) |
 | שאלה על חוזה | question | yes | tab |
 | ספקים | people | yes | in "עוד" |
-| חוזה חדש | file-plus | yes | in "עוד" |
+| חוזה שכירות חדש | file-plus | yes | in "עוד" |
 
 - **You are here:** the current screen's link has `aria-current="page"` and a `.nav-indicator` behind it (navy-600 fill
   with the blue bar in the desktop menu; a light-blue pill behind the icon on a tab, with the word in bold dark text). The indicator has one
@@ -196,9 +196,10 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
 - **New faults:** the תקלות link carries `.nav-badge`, the number of new faults in a lime chip; the same number in words
   sits in a visually hidden span next to the link (outside it, so the link's name stays "תקלות").
 - **Tab bar** (`.tabbar`, `.tab`): 5 equal columns, 60px+ tall, icon above its word (14px). The 5th tab "עוד" opens a
-  bottom sheet (`.sheet`, the HTML `popover`: closes on outside tap or Escape, no JavaScript): ספקים, חוזה חדש,
+  bottom sheet (`.sheet`, the HTML `popover`: closes on outside tap or Escape, no JavaScript): ספקים, חוזה שכירות חדש,
   "ייצוא כל הנתונים", the user's name with "יציאה", and "סגירה". The sheet slides up (0.32s) over a soft dim.
-- **Tenant link** (`.phone-page`): the same phone language on a page of its own: a slim sticky white header with the
+- **Tenant link**: the first screen (`.auth-page`) asks only for the tenant's phone number and names no apartment or
+  tenant; after a match the page opens (`.phone-page`): the same phone language on a page of its own: a slim sticky white header with the
   brand, the cards, and the same tab bar (`.tabbar-always`, `SectionTabs`) for its two sections "פתיחת תקלה" and
   "התקלות שלי". A tap scrolls to the section; the blue pill follows the section on screen (`aria-current="location"`).
 
@@ -224,38 +225,34 @@ The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartme
 Only figures derived from existing data (no collection or invoices). Order, top to bottom:
 
 1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
-   time in mono; "חוזה חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).
+   time in mono; "חוזה שכירות חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
    - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
-     החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then three
-     bordered buttons (`.kpi-stat`: words, a mono number and an arrow; hover changes the color only): תפוסה, לקראת סיום חוזה, תקלות פתוחות . Each is a link to its list.
+     החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then one
+     bordered button (`.kpi-stat`): תפוסה. Faults and ending leases are not repeated here, they have tiles.
    - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
      its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
      6 months on a phone. Each month keeps its amount for screen readers.
-   - under both, the **strip** (`.hero-strip`): the first item of "דורש טיפול עכשיו" in one sentence, with a lime
-     "לרשימה" button.
-3. **Work row** (`.dash-row-work`, 1.6fr / 1fr; stacked under 1100px):
-   - **לטפל היום** (`#home-todo`, lime count chip): new faults, waiting for the owner, visits today, then the longest
-     open, at most 8. Each row: a wrench tile, the address + muted detail, a strip of 14 day bars (one per day open,
-     darker from 7 days, under the status pill; hidden on a phone) with "N ימים", the status pill, "לתקלה".
-   - **דורש טיפול עכשיו** (`#home-urgent`, lime count chip): a queue of white cards (`.queue-item`): a small kind
-     line (תקלה חדשה / אישור בעל הדירה / חידוש חוזה, with hours or days), the address, the detail, then the status
-     pill and one lime button. Items come from `lib/dashboard/attention.ts`; "לטפל היום" skips the faults listed here.
-4. **Row 3** (`.dash-row-3`): "לקראת סיום חוזה", "בחיפוש שוכרים", "התיק שלך: N דירות" (a donut, `role="img"`, with a
-   legend in words; donut and legend side by side when the card is 520px or wider).
-5. **Row 4** (`.dash-row-2`): "תקלות חוזרות" (3 faults in the same field in 90 days, linking to the last one) and
-   **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
-
-Open reminders, when there are any, get a panel of their own above the work row ("תזכורות"): the text, the apartment, the
-day (red light from the day itself), "בוצע". Both see them.
+   - under both, the **strip** (`.hero-strip`): "קידום העסק", with a lime "לקידום" button to `/promotion`. This is about
+     marketing the Fliter company itself, not an apartment.
+3. **Tiles** (`.dash-tiles`, three `PopTile`s; stacked on a phone): תקלות, דירות לפני סיום חוזה, דירות פנויות. Each is a
+   description and a number, with the red light when it is not zero. Hovering opens a panel over the page with the
+   apartments, their state and a lime button to each; a tap or Enter opens it and keeps it open. Escape, a click outside
+   or "סגירה" closes it. The tile itself never moves or grows.
+4. **לטפל היום** (`#home-todo`, lime count chip): Tal's and Li's shared diary. A form on top (what, kind: משימה / פגישה /
+   כנס, date, time, for whom; date and person optional for a task), then "דחוף ולא טופל" (urgent open faults and tasks
+   whose day has passed), "היום" (visits and entries of today) and "בהמשך". Each row has a status pill and "בוצע" or
+   "לתקלה". Apartment reminders are in the same list.
+5. **Last row** (`.dash-row-3`): "התיק שלך: N דירות" (a donut, `role="img"`, with a legend in words), "תקלות חוזרות"
+   (3 faults in the same field in 90 days) and **פעילות אחרונה** (`.timeline`): the last 6 fault events.
 
 **Voice** (`VoiceCommand`, phone only): a lime "לדבר" pill above the tab bar opens a sheet and starts listening. The words
 show while they are said, then a form with what was understood, open for changes. Only its lime button ("אישור ו...")
 saves. Without a microphone the same sheet takes a typed sentence.
 
 **Tal's screen** (`user.role === "tal"`) opens with "יעד מול ביצוע החודש" (`.target-list`): expected rent, management fees
-and vendor commissions, each with a lime bar against its target and the percent in words. Then the work row, then the
-hero without its strip. The target is set at `/target` and holds until it is changed. Li's screen has no target.
+and vendor commissions, each with a lime bar against its target and the percent in words. Then the tiles, the diary and
+the hero. The target is set at `/target` and holds until it is changed. Li's screen has no target.
 
 The dashboard is built from separate cards so more can be added later (for example tenant leads
 from the posting module).

@@ -1,4 +1,4 @@
-// "חוזה חדש": limits and helpers shared by the browser (instant per-file feedback) and the server (the real check).
+// "חוזה שכירות חדש": limits and helpers shared by the browser (instant per-file feedback) and the server (the real check).
 // The browser uploads each file straight to the private bucket at contracts/<uuid>.<ext>, so no contract ever
 // passes through a request body of ours (Vercel caps those at about 4.5 MB).
 

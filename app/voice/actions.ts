@@ -114,7 +114,7 @@ export async function saveReminder(input: { text: string; dueDate: string; prope
     .insert({ text: read.text, due_date: read.dueDate, property_id: read.propertyId, created_by: user.id });
   if (failed) return error("לא הצלחנו לשמור את התזכורת. נסו שוב.");
   revalidatePath("/");
-  return { status: "ok", message: "התזכורת נשמרה.", href: "/#home-reminders" };
+  return { status: "ok", message: "התזכורת נשמרה.", href: "/#home-todo" };
 }
 
 /** "בוצע" on the dashboard. */

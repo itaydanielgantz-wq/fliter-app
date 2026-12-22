@@ -85,7 +85,7 @@ export default async function PropertiesPage({
         <h1>דירות</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/contracts/new">
-            חוזה חדש
+            חוזה שכירות חדש
           </Link>
           <Link className="btn btn-primary" href="/properties/new">
             דירה חדשה
@@ -135,7 +135,7 @@ export default async function PropertiesPage({
             לא הצלחנו לטעון את רשימת הדירות. נסו לרענן את הדף.
           </p>
         ) : shown.length === 0 ? (
-          <p className="muted">{rows.length === 0 ? "עדיין אין דירות. אפשר להוסיף דירה דרך חוזה חדש." : "אין דירות שמתאימות לסינון."}</p>
+          <p className="muted">{rows.length === 0 ? "עדיין אין דירות. אפשר להוסיף דירה דרך חוזה שכירות חדש." : "אין דירות שמתאימות לסינון."}</p>
         ) : view === "cards" ? (
           <ul className="property-cards">
             {shown.map((r) => (

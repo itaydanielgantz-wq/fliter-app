@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { phoneKey } from "@/lib/tenant/phone";
 
 const Id = z.uuid();
 const PhotoKind = z.enum(["handover", "moveout"]);
@@ -33,6 +34,27 @@ export async function regenerateTenantToken(leaseId: string): Promise<Regenerate
   if (error || !data) return { status: "error", message: "לא הצלחנו ליצור קישור חדש. נסו שוב." };
   revalidatePath(`/properties/${data.property_id as string}`);
   return { status: "ok", token };
+}
+
+export type TenantPhoneState = { message: string | null; phone: string };
+
+/** "שמירת הטלפון" for a tenant without a usable number. The tenant link opens only with a tenant's phone. */
+export async function saveTenantPhone(tenantId: string, _prev: TenantPhoneState, formData: FormData): Promise<TenantPhoneState> {
+  await requireAppUser();
+  const phone = String(formData.get("phone") ?? "").trim();
+  const id = Id.safeParse(tenantId);
+  if (!id.success) return { message: "הדייר לא נמצא.", phone };
+  if (!phoneKey(phone)) return { message: "מספר הטלפון לא נראה תקין. בדקו אותו ונסו שוב.", phone };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lease_tenants")
+    .update({ phone })
+    .eq("id", id.data)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) return { message: "לא הצלחנו לשמור את הטלפון. נסו שוב.", phone };
+  revalidatePath("/properties/[id]", "page");
+  return { message: null, phone };
 }
 
 export type SavePhotosState = { status: "ok"; count: number } | { status: "error"; message: string };

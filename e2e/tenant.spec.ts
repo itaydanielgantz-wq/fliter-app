@@ -2,10 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_TICKETS } from "../tests/fixtures/seed";
+import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_TENANTS, SEED_TICKETS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { formatIsraelDate } from "../lib/tenant/format";
-import { withLock } from "./helpers/lock";
+import { signInAs } from "./helpers/auth";
+import { acquireLock, withLock } from "./helpers/lock";
+import { openTenantLink } from "./helpers/tenant";
 
 // The public tenant link (Review Focus 5). Mutating tests use the dizengoff token only (property.spec
 // regenerates bialik's). They run on the mobile project only (the tenant is on a phone), one after another,
@@ -38,6 +40,7 @@ test("the tenant link shows the address and only this lease's faults", async ({ 
     const res = await page.goto(`/t/${TOKEN}`);
     expect(res?.headers()["referrer-policy"]).toBe("no-referrer");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await openTenantLink(page);
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
     await expect(page.getByText(`${dizengoff.city}, דירה ${dizengoff.unit}`)).toBeVisible();
@@ -84,7 +87,7 @@ test("a 6th photo is refused with a Hebrew message and nothing is sent", async (
   const description = `בדיקת שש תמונות ${randomUUID()}`;
   const buffer = fs.readFileSync(PHOTO);
   await withLock(LOCK, async () => {
-    await page.goto(`/t/${TOKEN}`);
+    await openTenantLink(page);
     await fillForm(page, description);
     const files = Array.from({ length: 6 }, (_, i) => ({ name: `photo-${i + 1}.jpg`, mimeType: "image/jpeg", buffer }));
     await openFault(page).getByLabel("תמונות (עד 5)").setInputFiles(files);
@@ -97,16 +100,101 @@ test("a 6th photo is refused with a Hebrew message and nothing is sent", async (
   expect(data).toHaveLength(0);
 });
 
+const phoneField = (page: Page) => page.getByLabel("מספר הטלפון שלכם");
+const enter = (page: Page) => page.getByRole("button", { name: "כניסה" });
+const clearTries = () => serviceClient().from("tenant_submissions").delete().eq("token", `phone:${TOKEN}`);
+
+test.describe("the first screen asks for the tenant's phone (mobile only, one at a time)", () => {
+  test.describe.configure({ mode: "serial" });
+  test.skip(({ isMobile }) => !isMobile, "It counts wrong tries on one link, so it runs on one project");
+
+  test("nothing about the apartment shows before a match, and another tenant's phone is refused", async ({ page }) => {
+    await withLock(LOCK, async () => {
+      await clearTries();
+      try {
+        const res = await page.goto(`/t/${TOKEN}`);
+        // Not in the page and not in the data sent with it either.
+        const html = await res!.text();
+        for (const secret of [dizengoff.address, SEED_TENANTS.dana.name, SEED_TENANTS.dana.phone, "נזילה מתחת לכיור"]) {
+          expect(html).not.toContain(secret);
+        }
+        await phoneField(page).fill(SEED_TENANTS.roni.phone);
+        await enter(page).click();
+        await expect(page.getByRole("main").getByRole("alert")).toHaveText("המספר לא מתאים לקישור הזה. בדקו אותו, או דברו עם טל ולי");
+        await expect(phoneField(page)).toHaveValue(SEED_TENANTS.roni.phone);
+        await expect(page.getByText(dizengoff.address)).toHaveCount(0);
+
+        // The right phone in another form opens it, and this browser is not asked again.
+        await phoneField(page).fill("+972 50 123 4567");
+        await enter(page).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
+        await page.reload();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
+      } finally {
+        await clearTries();
+      }
+    });
+  });
+
+  test("the match holds only while that phone is the tenant's: the form is refused after it changes", async ({ page }) => {
+    const db = serviceClient();
+    const description = `בדיקת טלפון ${randomUUID()}`;
+    await withLock(LOCK, async () => {
+      try {
+        await openTenantLink(page);
+        await fillForm(page, description);
+        await db.from("lease_tenants").update({ phone: null }).eq("id", SEED_TENANTS.dana.id);
+        await openFault(page).getByRole("button", { name: "שליחה" }).click();
+        await expect(openFault(page).getByRole("alert")).toHaveText("צריך להקליד שוב את מספר הטלפון. רעננו את הדף");
+        const { data } = await db.from("tickets").select("id").eq("description", description);
+        expect(data).toHaveLength(0);
+        await page.reload();
+        await expect(phoneField(page)).toBeVisible();
+      } finally {
+        await db.from("lease_tenants").update({ phone: SEED_TENANTS.dana.phone }).eq("id", SEED_TENANTS.dana.id);
+        await clearTries();
+      }
+    });
+  });
+
+  test("after 10 wrong tries in an hour even the right phone waits", async ({ page }) => {
+    await withLock(LOCK, async () => {
+      await clearTries();
+      try {
+        const { error } = await serviceClient()
+          .from("tenant_submissions")
+          .insert(Array.from({ length: 10 }, () => ({ token: `phone:${TOKEN}` })));
+        expect(error).toBeNull();
+        await page.goto(`/t/${TOKEN}`);
+        await phoneField(page).fill(SEED_TENANTS.dana.phone);
+        await enter(page).click();
+        await expect(page.getByRole("main").getByRole("alert")).toHaveText("יותר מדי ניסיונות. נסו שוב בעוד שעה או התקשרו לטל ולי");
+        await expect(page.getByText(dizengoff.address)).toHaveCount(0);
+      } finally {
+        await clearTries();
+      }
+    });
+  });
+});
+
 test.describe("submitting (mobile only, one at a time)", () => {
   test.describe.configure({ mode: "serial" });
   test.skip(({ isMobile }) => !isMobile, "Mutating tenant-link tests run on one project so they never race");
+  // They need dana's phone and the seed token as they are, and other tests change both.
+  let release: (() => void) | undefined;
+  const lock = async () => void (release = await acquireLock(LOCK));
+  test.afterEach(() => {
+    release?.();
+    release = undefined;
+  });
 
   test("a submission with one photo opens a new fault from the tenant", async ({ page }) => {
+    await lock();
     const db = serviceClient();
     const description = `נזילה בדיקה ${randomUUID()}`;
     const startedAt = new Date().toISOString();
     try {
-      await page.goto(`/t/${TOKEN}`);
+      await openTenantLink(page);
       await fillForm(page, description);
       await openFault(page).getByLabel("תמונות (עד 5)").setInputFiles(PHOTO);
       await openFault(page).getByRole("button", { name: "שליחה" }).click();
@@ -157,6 +245,7 @@ test.describe("submitting (mobile only, one at a time)", () => {
   });
 
   test("the 6th submission in an hour gets the rate-limit message", async ({ page }) => {
+    await lock();
     const db = serviceClient();
     const description = `בדיקת הגבלה ${randomUUID()}`;
     const { data: rows, error } = await db
@@ -165,7 +254,7 @@ test.describe("submitting (mobile only, one at a time)", () => {
       .select("id");
     if (error) throw new Error(error.message);
     try {
-      await page.goto(`/t/${TOKEN}`);
+      await openTenantLink(page);
       await fillForm(page, description);
       await openFault(page).getByRole("button", { name: "שליחה" }).click();
       await expect(openFault(page).getByRole("alert")).toHaveText(RATE);
@@ -190,12 +279,36 @@ test.describe("submitting (mobile only, one at a time)", () => {
         await page.goto(`/t/${TOKEN}`);
         await expect(page.getByText(INVALID)).toBeVisible();
         await expect(page.getByText(dizengoff.address)).toHaveCount(0);
-        await page.goto(`/t/${fresh}`);
+        await openTenantLink(page, fresh);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
       } finally {
         const { error } = await db.from("leases").update({ token: TOKEN }).eq("id", leaseId);
         if (error) throw new Error(`restoring the seed token failed: ${error.message}`);
       }
     });
+  });
+});
+
+test("a tenant with no phone: the apartment card takes the number, and then the link opens with it", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "It changes the seed tenant's phone, so it runs on one project");
+  const db = serviceClient();
+  await withLock(LOCK, async () => {
+    try {
+      await db.from("lease_tenants").update({ phone: null }).eq("id", SEED_TENANTS.dana.id);
+      await signInAs(page, "li");
+      await page.goto(`/properties/${dizengoff.id}`);
+      const field = page.getByLabel(`טלפון של ${SEED_TENANTS.dana.name}`);
+      await field.fill("050-12");
+      await page.getByRole("button", { name: "שמירת הטלפון" }).click();
+      await expect(page.getByText("מספר הטלפון לא נראה תקין. בדקו אותו ונסו שוב.")).toBeVisible();
+      await field.fill("054-9998877");
+      await page.getByRole("button", { name: "שמירת הטלפון" }).click();
+      await expect(field).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "דיירים" })).toContainText("054-9998877");
+      await openTenantLink(page, TOKEN, "054-9998877");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
+    } finally {
+      await db.from("lease_tenants").update({ phone: SEED_TENANTS.dana.phone }).eq("id", SEED_TENANTS.dana.id);
+    }
   });
 });

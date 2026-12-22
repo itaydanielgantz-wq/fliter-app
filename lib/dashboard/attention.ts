@@ -1,4 +1,4 @@
-// "דורש טיפול עכשיו": the few things on the dashboard that should not wait. Pure, so it is unit-tested.
+// The dashboard tiles' red light and urgent list: the few things on the dashboard that should not wait. Pure, so it is unit-tested.
 //   1. A new fault nobody has touched for 24 hours (still "new": no vendor yet).
 //   2. A fault over the apartment's approval limit, waiting for the owner.
 //   3. A fault nobody touched for a week (lib/tickets/stage.ts).

@@ -2,20 +2,19 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { AddVendorForm } from "./add-vendor-form";
 import { PasteList } from "./paste-list";
 import { VendorRow, type VendorRowData } from "./vendor-row";
 
 export const metadata = { title: "ספקים · פליטר" };
 
-// The vendor book: a table with a filter by trade, add, edit, and "שלח הודעה" per row.
+// The vendor book: a table with a filter by trade, edit, a pasted list, and "שלח הודעה" per row.
 export default async function VendorsPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const user = await requireAppUser();
-  const { trade: tradeParam } = await searchParams;
+  const { trade: tradeParam, added } = await searchParams;
   const trade = typeof tradeParam === "string" && tradeParam.trim() ? tradeParam.trim() : null;
 
   // RLS client (signed-in user). A vendor book is a few hundred rows at most, so one query feeds
@@ -36,9 +35,20 @@ export default async function VendorsPage({
     <AppShell current="/vendors" user={user}>
       <header className="page-header">
         <h1>ספקים</h1>
+        {/* The top bar's "+ חדש" is hidden on a phone. */}
+        <div className="btn-row phone-only">
+          <Link className="btn btn-primary" href="/vendors/new">
+            + ספק חדש
+          </Link>
+        </div>
       </header>
 
       <div className="stack">
+        {added === "1" && (
+          <p className="notice" role="status">
+            הספק נשמר.
+          </p>
+        )}
         <nav aria-label="סינון לפי תחום" className="chip-row">
           <span className="label">סינון לפי תחום:</span>
           <Link className="chip" href="/vendors" aria-current={trade === null ? "true" : undefined}>
@@ -61,7 +71,7 @@ export default async function VendorsPage({
             לא הצלחנו לטעון את רשימת הספקים. נסו לרענן את הדף.
           </p>
         ) : shown.length === 0 ? (
-          <p className="muted">{trade ? `אין ספקים בתחום ${trade}.` : "עדיין אין ספקים. אפשר להוסיף ספק או להדביק רשימה."}</p>
+          <p className="muted">{trade ? `אין ספקים בתחום ${trade}.` : "עדיין אין ספקים. אפשר להוסיף ספק דרך ״+ חדש״ או להדביק רשימה."}</p>
         ) : (
           <div className="table-wrap">
             <table className="table table-stack">
@@ -83,10 +93,7 @@ export default async function VendorsPage({
           </div>
         )}
 
-        <div className="grid-2">
-          <AddVendorForm />
-          <PasteList />
-        </div>
+        <PasteList />
       </div>
     </AppShell>
   );

@@ -26,14 +26,14 @@ test("Tal and Li sign in with a username and password and reach /", async ({ pag
   const direct =
     testInfo.project.name === "mobile"
       ? ["לוח בקרה", "דירות", "תקלות", "שאלה על חוזה"]
-      : ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"];
+      : ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה"];
   for (const item of direct) {
     await expect(menu.getByRole("link", { name: item, exact: true })).toBeVisible();
   }
   if (testInfo.project.name === "mobile") {
     await menu.getByRole("button", { name: "עוד" }).click();
     const sheet = page.getByRole("dialog", { name: "עוד" });
-    for (const item of ["ספקים", "חוזה חדש"]) {
+    for (const item of ["ספקים", "חוזה שכירות חדש"]) {
       await expect(sheet.getByRole("link", { name: item, exact: true })).toBeVisible();
     }
   }

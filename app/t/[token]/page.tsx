@@ -5,8 +5,10 @@ import { formatIsraelDate } from "@/lib/tenant/format";
 import { isTicketStatus, tenantStatus } from "@/lib/tickets/status";
 import { TENANT_TABS } from "@/lib/nav/menu";
 import { SectionTabs } from "@/components/SectionTabs";
+import { isVerified } from "./access";
 import { findLeaseByToken } from "./lease";
 import { LINK_ENDED, LINK_INVALID } from "./messages";
+import { PhoneForm } from "./phone-form";
 import { TenantTicketForm } from "./ticket-form";
 import { BrandMark } from "@/components/BrandMark";
 
@@ -35,7 +37,7 @@ function Message({ text }: { text: string }) {
 }
 
 /**
- * The public tenant link: the apartment's address, "פתיחת תקלה" and "התקלות שלי".
+ * The public tenant link. First screen: the tenant's phone number (./access.ts). After it matches: the apartment's address, "פתיחת תקלה" and "התקלות שלי".
  * The only public surface. It reads with the service role (the tenant has no session), always scoped
  * by the token's lease, and selects nothing the tenant doesn't need.
  */
@@ -45,6 +47,18 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
   const lease = await findLeaseByToken(admin, token);
   if (!lease) return <Message text={LINK_INVALID} />;
   if (lease.status !== "active") return <Message text={LINK_ENDED} />;
+
+  if (!(await isVerified(admin, lease, token))) {
+    return (
+      <main className="auth-page">
+        <section className="card auth-card stack">
+          <BrandMark />
+          <h1>כניסה לדיירים</h1>
+          <PhoneForm token={token} />
+        </section>
+      </main>
+    );
+  }
 
   // Only this lease's faults: an earlier tenant's faults on the same apartment stay out.
   const { data } = await admin

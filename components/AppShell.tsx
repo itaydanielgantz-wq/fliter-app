@@ -227,7 +227,11 @@ export async function AppShell({
               </Link>
               <Link className="new-menu-link" href="/contracts/new">
                 <Icon name="file-plus" />
-                חוזה חדש
+                חוזה שכירות חדש
+              </Link>
+              <Link className="new-menu-link" href="/vendors/new">
+                <Icon name="people" />
+                ספק חדש
               </Link>
               <Link className="new-menu-link" href="/ask">
                 <Icon name="question" />

@@ -14,10 +14,12 @@ import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
+import { phoneKey } from "@/lib/tenant/phone";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { PropertyPhotoUpload } from "./photos";
 import { markRenewalAsked, setRenewalStatus } from "./renewal-actions";
 import { TenantLink } from "./tenant-link";
+import { TenantPhone } from "./tenant-phone";
 
 export const metadata = { title: "כרטיס דירה · פליטר" };
 
@@ -375,6 +377,7 @@ export default async function PropertyCardPage({
                           </a>
                         </>
                       ) : null}
+                      {phoneKey(t.phone) ? null : <TenantPhone tenantId={t.id} name={t.name} phone={t.phone ?? ""} />}
                     </li>
                   );
                 })}
@@ -480,7 +483,8 @@ export default async function PropertyCardPage({
         {lease && (
           <Section id="tenant-link" title="קישור לדייר">
             <p className="muted" style={{ margin: 0 }}>
-              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו.
+              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו. בכניסה הראשונה הוא מקליד את מספר הטלפון שלו, ורק מספר של דייר
+              בדירה הזו פותח את הקישור.
             </p>
             <TenantLink
               leaseId={lease.id}
