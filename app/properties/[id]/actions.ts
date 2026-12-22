@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { phoneKey } from "@/lib/tenant/phone";
 
 const Id = z.uuid();
-const PhotoKind = z.enum(["handover", "moveout"]);
+const PhotoKind = z.enum(["handover", "moveout", "listing"]);
 const MAX_PHOTOS_PER_UPLOAD = 30;
 
 export type RegenerateState = { status: "ok"; token: string } | { status: "error"; message: string };
