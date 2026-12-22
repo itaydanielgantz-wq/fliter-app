@@ -57,4 +57,4 @@ Each prints a password once. Tal and Li change it under "החלפת סיסמה".
 ## Going back
 
 - App: Vercel → Deployments → the previous one → Promote.
-- Data: Supabase keeps daily backups (Pro). They do not include the files in storage, so keep the original contracts.
+- Data: Supabase keeps daily backups (Pro). They do not include the files in storage. The saved contracts are copied every night to the office's Google Drive once `docs/contract-backup.md` is set up; photos are not.
