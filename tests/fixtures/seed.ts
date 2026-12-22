@@ -3,24 +3,24 @@
 // Dates in the seed are relative to current_date, so they stay valid on any day.
 
 export const SEED_USERS = {
-  /** App user (in app_users). Signs in with an email code in the app; tests may use the password. */
+  /** App user (in app_users). The username is the part before the @ (lib/username.ts). */
   tal: {
     id: "00000000-0000-4000-8000-0000000000a1",
-    email: "tal@fliter.test",
+    email: "tal@users.fliter.internal",
     password: "seed-password-tal",
     name: "טל",
   },
   /** App user (in app_users). */
   li: {
     id: "00000000-0000-4000-8000-0000000000a2",
-    email: "li@fliter.test",
+    email: "li@users.fliter.internal",
     password: "seed-password-li",
     name: "לי",
   },
   /** Signed-in auth user who is NOT in app_users ("אין לך גישה"). */
   stranger: {
     id: "00000000-0000-4000-8000-0000000000a3",
-    email: "stranger@fliter.test",
+    email: "stranger@users.fliter.internal",
     password: "seed-password-stranger",
   },
 } as const;

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { SEED_LEASES, SEED_USERS } from "../tests/fixtures/seed";
-import { greetingFor, signInAs, signInWithEmailCode } from "./helpers/auth";
+import { serviceClient } from "../tests/db/env";
+import { usernameToEmail } from "../lib/username";
+import { greetingFor, signInAs, signInWithPassword } from "./helpers/auth";
 
 test("signed out, / goes to /login", async ({ page }) => {
   await page.goto("/");
@@ -14,11 +16,9 @@ test("/t/<seed token> is public and does not redirect", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/t/${SEED_LEASES.dizengoffActive.token}$`));
 });
 
-test("the seed user signs in with an email code and reaches /", async ({ page }, testInfo) => {
-  // Desktop and mobile run in parallel: a second code request for the same email cancels the first,
-  // so each project signs in as a different app user.
-  const user = testInfo.project.name === "mobile" ? SEED_USERS.li : SEED_USERS.tal;
-  await signInWithEmailCode(page, user.email);
+test("Tal and Li sign in with a username and password and reach /", async ({ page }, testInfo) => {
+  const user = testInfo.project.name === "mobile" ? SEED_USERS.tal : SEED_USERS.li;
+  await signInWithPassword(page, user === SEED_USERS.tal ? "tal" : "Li ", user.password);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(greetingFor(user.name))).toBeVisible();
   const menu = page.getByRole("navigation", { name: "תפריט ראשי" });
@@ -55,10 +55,63 @@ test("the password helper signs an app user in (used by later tests)", async ({ 
   await expect(page.getByText(greetingFor(SEED_USERS.li.name))).toBeVisible();
 });
 
-test("an email that is not Tal's or Li's gets a Hebrew error and no code is sent", async ({ page }) => {
+test("a wrong password and an unknown username get the same Hebrew message", async ({ page }) => {
+  for (const [name, password] of [["li", "not-the-password"], ["nobody", "not-the-password"], ["li@fliter.co.il", "x"]]) {
+    await signInWithPassword(page, name, password);
+    await expect(page.locator("#login-error")).toHaveText("שם המשתמש או הסיסמה לא נכונים.");
+    await expect(page).toHaveURL(/\/login$/);
+  }
+});
+
+test("a user changes the password: the old one stops working and the new one signs in", async ({ page }, testInfo) => {
+  // Its own user, so the seed passwords the other tests use stay as they are.
+  const username = `pw-${testInfo.project.name}-${Date.now()}`;
+  const admin = serviceClient();
+  const { data, error } = await admin.auth.admin.createUser({
+    email: usernameToEmail(username)!,
+    password: "first-password-1",
+    email_confirm: true,
+  });
+  expect(error).toBeNull();
+  const id = data.user!.id;
+  await admin.from("app_users").insert({ user_id: id, name: "בדיקה", role: "li" });
+  try {
+    await signInWithPassword(page, username, "first-password-1");
+    await expect(page.getByText(greetingFor("בדיקה"))).toBeVisible();
+    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "עוד" }).click();
+    await page.getByRole("link", { name: "החלפת סיסמה" }).click();
+    await expect(page.getByRole("heading", { name: "החלפת סיסמה" })).toBeVisible();
+
+    const change = async (current: string) => {
+      await page.getByLabel("סיסמה נוכחית").fill(current);
+      await page.getByLabel("סיסמה חדשה", { exact: true }).fill("second-password-2");
+      await page.getByLabel("הסיסמה החדשה שוב").fill("second-password-2");
+      await page.getByRole("button", { name: "שמירת הסיסמה" }).click();
+    };
+    await change("wrong-password");
+    await expect(page.getByText("הסיסמה הנוכחית לא נכונה.")).toBeVisible();
+    await change("first-password-1");
+    await expect(page.getByText("הסיסמה הוחלפה.")).toBeVisible();
+
+    await page.context().clearCookies();
+    await signInWithPassword(page, username, "first-password-1");
+    await expect(page.locator("#login-error")).toBeVisible();
+    await signInWithPassword(page, username, "second-password-2");
+    await expect(page.getByText(greetingFor("בדיקה"))).toBeVisible();
+  } finally {
+    await admin.auth.admin.deleteUser(id);
+  }
+});
+
+test("the app installs to the home screen, and the tenant link does not offer the staff app", async ({ page, request }) => {
   await page.goto("/login");
-  await page.getByLabel("אימייל").fill("nobody@fliter.test");
-  await page.getByRole("button", { name: "שלחו לי קוד" }).click();
-  await expect(page.locator("#login-error")).toHaveText("לא הצלחנו לשלוח קוד לכתובת הזאת. בדקו את הכתובת ונסו שוב.");
-  await expect(page.getByLabel("קוד")).toHaveCount(0);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/brand/apple-touch-icon.png");
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest.display).toBe("standalone");
+  for (const icon of manifest.icons) expect((await request.get(icon.src)).headers()["content-type"]).toBe("image/png");
+
+  await page.goto(`/t/${SEED_LEASES.dizengoffActive.token}`);
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
+  await expect(page.locator('meta[name$="web-app-capable"]')).toHaveCount(0);
 });

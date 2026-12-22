@@ -16,6 +16,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "פליטר",
   robots: { index: false, follow: false },
+  // Saved to a home screen, the link must open this page, not the staff app.
+  manifest: null,
+  appleWebApp: null,
 };
 
 function Message({ text }: { text: string }) {

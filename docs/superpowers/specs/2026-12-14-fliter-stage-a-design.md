@@ -74,7 +74,7 @@ Today the information on 100+ rented apartments lives in Tal's head and phone, a
 - **Tenant link:** one unguessable link per lease (`/t/<token>`). It shows the address, a form to open a fault, and **only this tenant's faults** with their status. It can be regenerated.
 - **Recurring fault:** 2 or more faults in the same category in the same apartment within 90 days *(PRD default, my call)*.
 - **Owner approval limit:** per apartment, default ₪500 (the 20.12 document).
-- **Two users,** Tal and Li, with equal rights and a morning screen each. They sign in with an email code.
+- **Two users,** Tal and Li, with equal rights and a morning screen each. They sign in with a username and password (Itay, 22.12.2026; it was an email code). The app can be added to the phone's home screen and opens full screen.
 - **Look:** follows `demo.html` (tokens and components). Li's screens get a desktop layout with tables and lists; Tal's flows work at 375px.
 
 ## 7. Left to the builder

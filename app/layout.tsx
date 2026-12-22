@@ -32,6 +32,10 @@ const heebo = Heebo({
 export const metadata: Metadata = {
   title: "פליטר",
   description: "ניהול הדירות של פליטר",
+  // "Add to home screen": opens full screen with the Fliter icon, no app store. The tenant link opts out.
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "פליטר", statusBarStyle: "default" },
+  icons: { icon: "/favicon.ico", apple: "/brand/apple-touch-icon.png" },
 };
 
 export async function generateViewport(): Promise<Viewport> {

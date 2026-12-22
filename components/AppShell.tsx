@@ -171,9 +171,14 @@ export async function AppShell({
             </span>
             <span className="nav-label">{user.name}</span>
           </span>
-          <button type="submit" className="btn btn-secondary">
-            יציאה
-          </button>
+          <div className="menu-footer-actions">
+            <Link className="btn btn-secondary" href="/account">
+              החלפת סיסמה
+            </Link>
+            <button type="submit" className="btn btn-secondary">
+              יציאה
+            </button>
+          </div>
         </form>
       </nav>
 
@@ -315,6 +320,12 @@ export async function AppShell({
                 <Icon name="download" />
                 <span className="nav-label">ייצוא כל הנתונים</span>
               </a>
+            </li>
+            <li>
+              <Link className="sheet-link" href="/account">
+                <Icon name="lock" />
+                <span className="nav-label">החלפת סיסמה</span>
+              </Link>
             </li>
           </ul>
           <form action={signOut} className="sheet-footer">
