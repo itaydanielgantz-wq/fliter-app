@@ -16,6 +16,9 @@ const APARTMENTS: Apartment[] = [
   apt("h", "מנדל 7", null, [], null),
   apt("i", "השיקמה 4", "2", ["ג'רמי לוין"]),
   apt("j", "הדר 38", null, ["נעמה כספי"]),
+  apt("k", "ביאליק 12", "3א", ["יעל רז"]),
+  apt("l", "סוקולוב 5", "3א", ["יעל רז"]),
+  apt("m", "הרצל 15", null, ["גיל אור"]),
 ];
 
 describe("parseContractFileName", () => {
@@ -59,5 +62,35 @@ describe("matchContractFile", () => {
     expect(m("הדר 37 חולון - חוזה נעמה כספי.doc")).toMatchObject({ match: null, reason: expect.stringContaining("כתובת") });
     expect(m("מנדל 7 - טיוטת חוזה.doc")).toMatchObject({ match: null, reason: expect.stringContaining("טיוטה") });
     expect(m("הגפן 3 - חוזה חנייה תום ברק.pdf")).toMatchObject({ match: null, reason: expect.stringContaining("חנייה") });
+  });
+});
+
+describe("matchContractFile: no wrong apartment", () => {
+  const m = (name: string) => matchContractFile(name, APARTMENTS);
+
+  it("needs the street for a unit with digits, such as 3א", () => {
+    expect(m("ביאליק 12 דירה 3א - חוזה יעל רז.pdf")).toMatchObject({ match: { propertyId: "k" } });
+    expect(m("סוקולוב 5 דירה 3א - חוזה יעל רז.pdf")).toMatchObject({ match: { propertyId: "l" } });
+    expect(m("ויצמן 1 דירה 3א - חוזה יעל רז.pdf")).toMatchObject({ match: null });
+  });
+
+  it("matches a named unit by name alone only when one apartment in the whole list has it", () => {
+    const twoKerem = [...APARTMENTS, apt("n", "הזית 1", "כרם", ["תום ברק"])];
+    expect(matchContractFile("כרם הגפן יחידת כרם - תום ברק.doc", twoKerem)).toMatchObject({ match: null });
+    expect(matchContractFile("הזית 1 יחידת כרם - תום ברק.doc", twoKerem)).toMatchObject({ match: { propertyId: "n" } });
+  });
+
+  it("refuses a letter after the house number and a city that is not the apartment's", () => {
+    expect(m("הרצל 15א - חוזה גיל אור.pdf")).toMatchObject({ match: null });
+    expect(m("הרצל 15 חולון - חוזה גיל אור.pdf")).toMatchObject({ match: { propertyId: "m" } });
+    expect(m("הרצל 15 רמת גן - חוזה גיל אור.pdf")).toMatchObject({ match: null });
+  });
+
+  it("reads drafts, parking and the tenant with a long dash or with no dash at all", () => {
+    expect(parseContractFileName("מנדל 7 – טיוטת חוזה.doc")).toMatchObject({ addressPart: "מנדל 7", kind: "draft" });
+    expect(parseContractFileName("מנדל 7 טיוטת חוזה.doc")).toMatchObject({ addressPart: "מנדל 7", kind: "draft" });
+    expect(parseContractFileName("הגפן 3 חוזה חנייה תום ברק.pdf")).toMatchObject({ addressPart: "הגפן 3", kind: "parking", tenant: "תום ברק" });
+    expect(parseContractFileName("הרצל 15 — חוזה גיל אור.pdf")).toMatchObject({ addressPart: "הרצל 15", kind: "contract", tenant: "גיל אור" });
+    expect(m("שחק 9 דירה 80 חוזה משה.docx")).toMatchObject({ match: null });
   });
 });
