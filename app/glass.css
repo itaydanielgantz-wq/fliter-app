@@ -535,9 +535,6 @@ body::before {
     font-size: 2rem;
     line-height: 1.2;
   }
-  .dash-header .btn {
-    min-height: 44px;
-  }
 }
 
 @media (min-width: 1100px) {
@@ -731,7 +728,6 @@ body::before {
   .dash-header h1 {
     font-size: 1.75rem;
   }
-  .dash-header .btn,
   .topbar .btn,
   .topbar .input {
     min-height: 40px;

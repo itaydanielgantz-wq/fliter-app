@@ -32,7 +32,11 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(page.getByRole("heading", { name: "לוח בקרה", level: 1 })).toBeVisible();
     await expect(page.getByText(greetingFor(SEED_USERS.li.name))).toBeVisible();
     await expect(page.getByRole("img", { name: "פליטר, שיווק וניהול נכסים" }).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "פתיחת תקלה" })).toHaveAttribute("href", "/tickets/new");
+    // No shortcut buttons on the dashboard: a new fault or lease starts from the menu, "+ חדש" or its own screen.
+    const main = page.getByRole("main");
+    for (const name of ["פתיחת תקלה", "חוזה שכירות חדש", "ייצוא כל הנתונים"]) {
+      await expect(main.getByRole("link", { name })).toHaveCount(0);
+    }
 
     // The KPI cards: counts that include the seed rows (other specs add rows in parallel, so "at least").
     const kpis = page.getByRole("navigation", { name: "מספרים על התיק" });
@@ -83,10 +87,17 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(vacant.list).toBeHidden();
     await expect(vacant.button).toBeFocused();
 
-    // On the phone the export sits in the "עוד" sheet of the tab bar.
-    if (isMobile) await page.getByRole("button", { name: "עוד" }).click();
-    await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
-    if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
+    // The export is off the dashboard: on the phone in the "עוד" sheet, on a desktop on the דירות screen (test below).
+    if (isMobile) {
+      await page.getByRole("button", { name: "עוד" }).click();
+      await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
+      await page.getByRole("button", { name: "סגירה" }).click();
+    } else {
+      await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveCount(0);
+      await page.getByRole("button", { name: "חדש", exact: true }).click();
+      await expect(page.getByRole("link", { name: "תקלה חדשה" })).toHaveAttribute("href", "/tickets/new");
+      await page.keyboard.press("Escape");
+    }
 
     // Three columns on a desktop (portfolio, tiles over the income card, "לטפל היום"), stacked on a phone without a sideways scroll.
     const hero = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
@@ -334,10 +345,10 @@ test("the export answers 401 to a signed-out fetch and sends a signed-out page v
   }
 });
 
-test("Li downloads the export from the morning screen", async ({ page, isMobile }) => {
+test("Li downloads the export from the דירות screen", async ({ page, isMobile }) => {
   test.skip(isMobile, "the full download is checked once, on desktop");
   test.setTimeout(90_000);
-  await page.goto("/");
+  await page.goto("/properties");
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "ייצוא כל הנתונים" }).click();
   expect((await download).suggestedFilename()).toMatch(/^fliter-export-\d{4}-\d{2}-\d{2}\.zip$/);

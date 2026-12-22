@@ -233,7 +233,8 @@ the three tiles over the diary at the end. It fits the window; the diary and the
 Below 1024px the cards stack in the order below. Where the list below says dots, donut or strip, read bars, dial and card.
 
 1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
-   time in mono; "חוזה שכירות חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).
+   time in mono. No buttons here (Itay, 22.12): a new fault or lease starts from the menu, "+ חדש" or its own screen, and
+   "ייצוא כל הנתונים" is a secondary pill on the דירות screen (in "עוד" on the phone).
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
    - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
      החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then one

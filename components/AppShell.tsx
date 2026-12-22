@@ -208,9 +208,6 @@ export async function AppShell({
                 חיפוש
               </button>
             </form>
-            <a className="btn btn-secondary topbar-export" href="/api/export" download>
-              ייצוא כל הנתונים
-            </a>
             <button type="button" className="btn btn-primary topbar-new" popoverTarget="new-menu" aria-haspopup="menu">
               <Icon name="plus" />
               חדש

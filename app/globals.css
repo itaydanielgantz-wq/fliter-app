@@ -1072,7 +1072,7 @@ a {
     font-size: var(--text-sm);
     color: var(--color-text-muted);
   }
-  .topbar-export {
+  .export-link {
     display: none; /* in the "עוד" sheet on the phone */
   }
 

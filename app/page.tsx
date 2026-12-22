@@ -594,15 +594,6 @@ export default async function HomePage() {
             {todayLabel} · <span className="ltr mono">{timeLabel}</span>
           </p>
         </div>
-        <div className="btn-row">
-          <Link className="btn btn-secondary" href="/contracts/new">
-            חוזה שכירות חדש
-          </Link>
-          <Link className="btn btn-primary" href="/tickets/new">
-            <Icon name="plus" />
-            פתיחת תקלה
-          </Link>
-        </div>
       </header>
 
       <div className={user.role === "tal" ? "dash dash-tal" : "dash"}>
