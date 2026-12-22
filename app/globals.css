@@ -239,6 +239,14 @@ a {
   border-color: var(--color-lime-border);
   box-shadow: var(--lime-glow);
 }
+/* Its text ends with a person's name, so on a phone it can need a second line. */
+.btn-whatsapp {
+  max-width: 100%;
+  padding-block: var(--space-2);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
 .btn-primary:hover,
 .btn-whatsapp:hover {
   background: var(--color-primary-hover);
