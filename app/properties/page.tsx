@@ -84,6 +84,9 @@ export default async function PropertiesPage({
       <header className="page-header">
         <h1>דירות</h1>
         <div className="btn-row">
+          <a className="btn btn-secondary export-link" href="/api/export" download>
+            ייצוא כל הנתונים
+          </a>
           <Link className="btn btn-secondary" href="/contracts/new">
             חוזה שכירות חדש
           </Link>
