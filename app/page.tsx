@@ -45,7 +45,6 @@ type PropertyRef = {
   city: string;
   unit: string | null;
 };
-type OwnerRef = { approval_limit: number | string };
 type TicketRow = {
   id: string;
   category: string;
@@ -57,8 +56,8 @@ type TicketRow = {
   created_at: string;
   property_id: string;
   properties:
-    | (PropertyRef & { owners: OwnerRef | OwnerRef[] | null })
-    | (PropertyRef & { owners: OwnerRef | OwnerRef[] | null })[]
+    | (PropertyRef & { approval_limit: number | string })
+    | (PropertyRef & { approval_limit: number | string })[]
     | null;
 };
 type LeaseRow = LeaseForIncome & {
@@ -211,7 +210,7 @@ export default async function HomePage() {
       supabase
         .from("tickets")
         .select(
-          "id, category, description, status, estimated_cost, owner_approved_at, scheduled_at, created_at, property_id, properties(id, address, city, unit, owners(approval_limit))",
+          "id, category, description, status, estimated_cost, owner_approved_at, scheduled_at, created_at, property_id, properties(id, address, city, unit, approval_limit)",
         )
         .neq("status", "closed")
         .order("created_at", { ascending: false }),
@@ -258,11 +257,11 @@ export default async function HomePage() {
   // Faults
   const fresh = open.filter((t) => t.status === "new");
   const awaitingOwner = open.filter((t) => {
-    const owner = one(one(t.properties)?.owners ?? null);
-    if (!owner || t.owner_approved_at) return false;
+    const property = one(t.properties);
+    if (!property || t.owner_approved_at) return false;
     return needsOwnerApproval(
       toMoney(t.estimated_cost),
-      Number(owner.approval_limit),
+      Number(property.approval_limit),
     );
   });
   const scheduledToday = open

@@ -119,8 +119,11 @@ describe("inBedek", () => {
     expect(inBedek(p, "2026-01-09")).toBe(false);
     expect(inBedek(p, "2026-12-21")).toBe(false);
   });
-  it("is false when either date is missing", () => {
-    expect(inBedek({ bedek_start: null, bedek_end: "2026-12-20" }, "2026-06-01")).toBe(false);
+  it("with only the last day known, it runs until that day", () => {
+    expect(inBedek({ bedek_start: null, bedek_end: "2026-12-20" }, "2026-06-01")).toBe(true);
+    expect(inBedek({ bedek_start: null, bedek_end: "2026-12-20" }, "2026-12-21")).toBe(false);
+  });
+  it("is false when the last day is missing", () => {
     expect(inBedek({ bedek_start: "2026-01-10", bedek_end: null }, "2026-06-01")).toBe(false);
   });
 });

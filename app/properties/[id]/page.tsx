@@ -23,7 +23,7 @@ export const metadata = { title: "כרטיס דירה · פליטר" };
 const SIGNED_URL_SECONDS = 10 * 60;
 const DOC_KIND_LABELS = { contract: "חוזה", addendum: "נספח" } as const;
 
-type Owner = { name: string; phone: string | null; approval_limit: number | string; notes: string | null };
+type Owner = { name: string; phone: string | null; notes: string | null };
 type Lease = {
   id: string;
   start_date: string | null;
@@ -87,7 +87,7 @@ export default async function PropertyCardPage({
 }) {
   const user = await requireAppUser();
   const { id } = await params;
-  const { saved, renewed, ended } = await searchParams;
+  const { saved, renewed, ended, updated } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   // RLS client (signed-in app user) for everything, including signed URLs from the private bucket.
@@ -95,7 +95,7 @@ export default async function PropertyCardPage({
   const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
     supabase
       .from("properties")
-      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, ${PROPERTY_DETAILS_COLUMNS}, owners(name, phone, approval_limit, notes)`)
+      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, ${PROPERTY_DETAILS_COLUMNS}, owners(name, phone, notes)`)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -162,6 +162,9 @@ export default async function PropertyCardPage({
               סיום חוזה / חידוש
             </Link>
           )}
+          <Link className="btn btn-primary" href={`/properties/${property.id as string}/edit`}>
+            עריכת הדירה
+          </Link>
           <Link className="btn btn-secondary" href="/properties">
             חזרה לדירות
           </Link>
@@ -172,6 +175,11 @@ export default async function PropertyCardPage({
         {saved === "1" && (
           <p className="notice" role="status">
             החוזה נשמר בכרטיס הדירה, עם הדיירים והבטוחות.
+          </p>
+        )}
+        {(updated === "1" || updated === "new") && (
+          <p className="notice" role="status">
+            {updated === "new" ? "הדירה נוספה. כשיש שוכר, מעלים כאן את החוזה." : "פרטי הדירה עודכנו."}
           </p>
         )}
         {renewed === "1" && (
@@ -314,10 +322,6 @@ export default async function PropertyCardPage({
                 <dd>{owner.name}</dd>
                 <dt>טלפון</dt>
                 <dd>{owner.phone ? <span className="ltr">{owner.phone}</span> : <span className="muted">אין</span>}</dd>
-                <dt>סף אישור</dt>
-                <dd>
-                  <span className="ltr">{formatMoney(owner.approval_limit)}</span>
-                </dd>
                 {owner.notes ? (
                   <>
                     <dt>הערות</dt>
@@ -328,6 +332,22 @@ export default async function PropertyCardPage({
             ) : (
               <p className="muted">לא ידוע.</p>
             )}
+            <dl className="facts">
+              <dt>סף אישור לדירה</dt>
+              <dd>
+                <span className="ltr">{formatMoney(property.approval_limit as number | string)}</span>
+              </dd>
+              <dt>דמי ניהול</dt>
+              <dd>
+                {formatMoney(property.management_fee as number | string | null) ? (
+                  <>
+                    <span className="ltr">{formatMoney(property.management_fee as number | string)}</span> לחודש
+                  </>
+                ) : (
+                  <span className="muted">לא ידוע</span>
+                )}
+              </dd>
+            </dl>
           </Section>
 
           <Section id="tenants" title="דיירים">

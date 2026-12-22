@@ -301,6 +301,42 @@ Every step writes a `ticket_event`, and the timeline is shown.
 - [ ] Run the tests: PASS.
 - [ ] Commit.
 
+## Tasks added 2026-12-21: closing the gap to the 20.12 client spec
+
+Tasks 0-11 are built. Itay chose the 20.12 document as the spec Stage A is closed against, so Tasks 13-18 come before Task 12. Where an earlier task says "120 days", "per owner" or "no commission", the spec's current text wins. Each task: tests first, one pull request, and no migration on Itay's PC without his yes and a backup.
+
+### Task 13: Edit an apartment, add one by hand
+
+**Files:** `supabase/migrations/0008_apartment_terms.sql` (`properties.approval_limit`, filled from the owner's; `properties.management_fee`), `lib/properties/form.ts`, `app/properties/apartment-form.tsx`, `app/properties/new/page.tsx`, `app/properties/[id]/edit/page.tsx`
+**Test:** `lib/properties/form.test.ts`, `tests/db/apartment-terms.test.ts`, `e2e/apartment-edit.spec.ts`
+
+- One form: address, owner (from the list, or a new one), approval limit, management fee, rent, warranty dates and contractor.
+- Rent belongs to the active lease; on a vacant apartment the field is the asking price.
+- The approval limit is read from the apartment everywhere.
+
+### Task 14: "ממתין לאישור בעלים", alerts, and a fault not handled for a week
+
+- A ticket status `awaiting_owner`. One pure function decides the stage of an open fault from its cost, limit, approval, vendor and visit.
+- The bell: Tal sees faults waiting for an owner, Li sees new faults.
+- A fault with no activity for 7 days is marked in the list, on the board and on the morning screen.
+- The tenant never sees the money side: their page says "בטיפול".
+
+### Task 15: Vendor commission
+
+- `vendors.commission_percent`, `tickets.commission`. The close step suggests the amount and Li can change it.
+
+### Task 16: A morning screen each, and the monthly target
+
+- `app_users.role`, `monthly_targets`. Tal: target against actual (expected rent, management fees, commissions from faults closed this month). Li: the daily work. Recurring faults on both.
+
+### Task 17: Voice from the phone
+
+- `reminders` table. Speech to text in the phone's own browser (free), then the text is turned into one of four actions, shown, and saved only on a tap. A typed sentence works the same way. No paid transcription service without Itay's yes.
+
+### Task 18: Contracts in Word
+
+- Upload, extraction and Q&A accept .docx and .doc. The cited clause is shown without a page number, because a Word file has none.
+
 ### Task 12: Check and hand to Itay
 
 - [ ] Run `npx vitest run && npx playwright test`: all PASS. Paste the output in the hand-off.

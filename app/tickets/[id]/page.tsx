@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
+import { DEFAULT_APPROVAL_LIMIT } from "@/lib/properties/form";
 import { bedekContractorMessage } from "@/lib/messages/templates";
 import { inBedek, todayInIsrael } from "@/lib/leases/reminders";
 import { daysOpen, isRecurring, needsOwnerApproval, profit, RECURRING_WINDOW_DAYS } from "@/lib/tickets/flags";
@@ -20,7 +21,7 @@ export const metadata = { title: "תקלה · פליטר" };
 const SIGNED_URL_SECONDS = 10 * 60;
 const DAY_MS = 86_400_000;
 
-type Owner = { name: string; phone: string | null; approval_limit: number | string };
+type Owner = { name: string; phone: string | null };
 type Property = {
   id: string;
   address: string;
@@ -30,6 +31,7 @@ type Property = {
   bedek_end: string | null;
   bedek_contractor_name: string | null;
   bedek_contractor_phone: string | null;
+  approval_limit: number | string;
   owners: Owner | Owner[] | null;
 };
 type Tenant = { name: string; phone: string | null };
@@ -96,7 +98,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { data: row } = await supabase
     .from("tickets")
     .select(
-      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, owners(name, phone, approval_limit)), leases(id, lease_tenants(name, phone))",
+      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -162,7 +164,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const urlByPath = new Map(signed.filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
 
   const estimate = toMoney(ticket.estimated_cost);
-  const limit = toMoney(owner?.approval_limit ?? null) ?? 500;
+  const limit = toMoney(property.approval_limit) ?? DEFAULT_APPROVAL_LIMIT;
   const vendorCost = toMoney(ticket.vendor_cost);
   const ownerCharge = toMoney(ticket.owner_charge);
   const finalProfit = profit(ownerCharge, vendorCost);

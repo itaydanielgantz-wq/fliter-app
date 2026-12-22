@@ -87,6 +87,9 @@ export default async function PropertiesPage({
           <Link className="btn btn-secondary" href="/contracts/new">
             חוזה חדש
           </Link>
+          <Link className="btn btn-primary" href="/properties/new">
+            דירה חדשה
+          </Link>
         </div>
       </header>
 

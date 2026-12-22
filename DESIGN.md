@@ -159,7 +159,7 @@ screen readers) and remembers the choice in the `fliter-menu` cookie. The avatar
 
 **Top bar** (`.topbar`, transparent over the background, 64px): breadcrumbs on the start side (`nav aria-label="מיקום"`:
 לוח בקרה › current screen, not on the dashboard itself); on the end side the search form (`role="search"`, GET to
-`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, חוזה חדש, שאלה על חוזה) and the bell (a link to the new faults,
+`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה חדש, שאלה על חוזה) and the bell (a link to the new faults,
 with the number). The page title is below it, in the page header. Breadcrumbs, "+ חדש" and the bell are desktop only.
 
 **Mobile (Tal, under 768px; must work at 375px):** the side menu gives way to a **tab bar fixed at the bottom**
