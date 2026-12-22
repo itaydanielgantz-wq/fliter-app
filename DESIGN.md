@@ -224,12 +224,17 @@ main cards of a page (KPI cards, section cards, result groups), not on rows, but
 The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartments that bring in money.
 Only figures derived from existing data (no collection or invoices). Order, top to bottom:
 
+On a laptop screen (from 1024px wide, up to 1000px high) the same cards in the same order get a little lower: the title
+and the date on one line without the eyebrow, a smaller income number, tighter hero, tiles and rows. At about 1900x900 the
+diary's form and today's rows show without scrolling; "בהמשך" and the last row may be under the fold. Itay rejected a
+side-by-side one-screen layout (22.12), so cards keep their place and full width.
+
 1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
    time in mono; "חוזה שכירות חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
    - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
      החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then one
-     bordered button (`.kpi-stat`): תפוסה. Faults and ending leases are not repeated here, they have tiles.
+     bordered button (`.kpi-stat`): תפוסה. The column is as wide as the number, so the chart's tag never touches it. Faults and ending leases are not repeated here, they have tiles.
    - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
      its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
      6 months on a phone. Each month keeps its amount for screen readers.

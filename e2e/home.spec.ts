@@ -153,6 +153,25 @@ test("resting the mouse on a tile opens its list, leaving closes it, a click kee
   await expect(list).toBeHidden();
 });
 
+test("on a laptop screen the diary's form shows without scrolling, and the chart's tag is clear of a six-digit income", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone scrolls");
+  for (const [width, height] of [
+    [1366, 900],
+    [1891, 907],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle"); // the edits below must come after React has taken over
+    await page.locator(".kpi-hero .kpi-value .ltr").evaluate((el) => (el.textContent = "₪ 235,610"));
+    await page.locator(".dot-tag").evaluate((el) => (el.textContent = "₪ 235,610"));
+    const number = (await page.locator(".kpi-hero .kpi-value").boundingBox())!;
+    const tag = (await page.locator(".dot-tag").boundingBox())!;
+    expect(tag.x + tag.width).toBeLessThan(number.x);
+    const form = (await page.getByRole("form", { name: "רישום ביומן" }).boundingBox())!;
+    expect(form.y + form.height).toBeLessThan(height);
+  }
+});
+
 test("the diary: a task, a meeting and a conference, each in its place until it is done; the other one sees them", async ({ page, browser, isMobile }, testInfo) => {
   const run = randomUUID().slice(0, 8);
   const today = todayInIsrael();
