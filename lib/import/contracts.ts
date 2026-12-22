@@ -26,13 +26,18 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const streetKey = (s: string) => s.replace(/[\s,.'"׳״’`\-()וי]/g, "");
 const wordKey = (s: string) => s.replace(/[.'"׳״’`\-()]/g, "");
 
+const KEYWORD = /(?:^|\s)(?:חוזה|תוספת|טיוטת|טיוטה|חני?יה)(?=\s|$)/;
+
 export function parseContractFileName(file: string): ParsedName {
   const dot = file.lastIndexOf(".");
   const ext = dot > 0 ? file.slice(dot + 1).toLowerCase() : "";
   const stem = clean(dot > 0 ? file.slice(0, dot) : file);
-  const sep = stem.indexOf(" - ");
-  let addressPart = sep >= 0 ? stem.slice(0, sep) : stem;
-  const rest = sep >= 0 ? stem.slice(sep + 3) : "";
+  // The address ends at the first dash with spaces around it (- – —), or else where the first keyword starts.
+  const dash = stem.match(/\s[-–—]\s/);
+  const keyword = stem.match(KEYWORD);
+  const cut = dash?.index ?? keyword?.index ?? -1;
+  let addressPart = clean(cut >= 0 ? stem.slice(0, cut) : stem);
+  const rest = clean(cut >= 0 ? stem.slice(cut + (dash ? dash[0].length : 0)) : "");
 
   let unit: string | null = null;
   const unitMatch = addressPart.match(/\s+(?:דירה|יחידת|יחידה)\s+(\S+)/);
@@ -43,30 +48,39 @@ export function parseContractFileName(file: string): ParsedName {
 
   const kind: FileKind = /תוספת/.test(rest)
     ? "addendum"
-    : /טיוטת/.test(rest)
+    : /טיוט/.test(rest)
       ? "draft"
       : /חני?יה/.test(rest)
         ? "parking"
         : "contract";
-  const tenant = clean(rest.replace(/(?:^|\s)(?:טיוטת|תוספת|חוזה|חנייה|חניה)(?=\s|$)/g, " "));
+  const tenant = clean(rest.replace(/(?:^|\s)(?:טיוטת|טיוטה|תוספת|חוזה|חנייה|חניה)(?=\s|$)/g, " "));
   return { addressPart, unit, kind, tenant, ext };
 }
 
-function streetMatches(addressPart: string, address: string): boolean {
+/** The file's address must be the apartment's street and number, followed by nothing or by the apartment's city. */
+function streetMatches(addressPart: string, a: Apartment): boolean {
   const file = streetKey(addressPart);
-  const street = streetKey(address);
+  const street = streetKey(a.address);
   if (!street || !file.startsWith(street)) return false;
-  return !/\d/.test(file.charAt(street.length)); // "הרצל 150" is not "הרצל 15"
+  const after = file.slice(street.length);
+  return after === "" || after === streetKey(a.city); // "הרצל 15א", "הרצל 150" and "הרצל 15 רמת גן" are not "הרצל 15"
 }
 
 function unitMatches(parsed: ParsedName, a: Apartment): boolean {
   return parsed.unit === null || a.unit === parsed.unit;
 }
 
-/** Named units (כרם, סאלוף…) identify the apartment on their own, even when the file names another street. */
-function addressMatches(parsed: ParsedName, a: Apartment): boolean {
-  if (parsed.unit && !/^\d+$/.test(parsed.unit)) return a.unit === parsed.unit;
-  return streetMatches(parsed.addressPart, a.address) && unitMatches(parsed, a);
+/** A unit of letters only (כרם, סאלוף…), with no digit in it. */
+const isNamedUnit = (unit: string) => !/\d/.test(unit);
+
+function addressMatches(parsed: ParsedName, a: Apartment, apartments: Apartment[]): boolean {
+  if (streetMatches(parsed.addressPart, a) && unitMatches(parsed, a)) return true;
+  // A named unit identifies the apartment even when the file names another street, but only when no other
+  // apartment in the list has a unit by that name. Units with a digit (12, 3א) always need the street.
+  if (parsed.unit && isNamedUnit(parsed.unit) && a.unit === parsed.unit) {
+    return apartments.filter((x) => x.unit === parsed.unit).length === 1;
+  }
+  return false;
 }
 
 function tenantMatches(tenant: string, a: Apartment): boolean {
@@ -82,7 +96,7 @@ export function matchContractFile(file: string, apartments: Apartment[]): Contra
   const parsed = parseContractFileName(file);
   const none = (reason: string): ContractMatch => ({ file, parsed, match: null, reason });
 
-  const atAddress = apartments.filter((a) => addressMatches(parsed, a));
+  const atAddress = apartments.filter((a) => addressMatches(parsed, a, apartments));
   if (parsed.kind === "draft") return none("טיוטה, לא חוזה חתום: לא מצורפת");
   if (parsed.kind === "parking") return none("חוזה חנייה: אין לו חוזה דירה מתאים");
 

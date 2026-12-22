@@ -9,15 +9,18 @@
 //
 // - Keep the folder in data/private/ (gitignored): the files are real contracts.
 // - Unmatched files are listed with the reason and left alone. Nothing is guessed.
-// - data/private/contracts-attached.json remembers what was attached, so a second run skips those files.
+// - data/private/contracts-attached.json remembers what was attached to which database, by file content, so a
+//   second run against the same database skips those files (also under another name or folder), another
+//   database starts fresh, and two different files with the same name are both handled.
 // - Writes go to local Supabase unless SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY say otherwise; a non-local URL
 //   needs --allow-remote (only after Itay's yes).
 import { execSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { matchContractFile, type Apartment, type ContractMatch } from "../lib/import/contracts";
+import { findAttached, loadManifest, recordAttached } from "../lib/import/contracts-manifest";
 
 const BUCKET = "private";
 const MAX_BYTES = 20 * 1024 * 1024; // the bucket's file size limit (migration 0003)
@@ -92,15 +95,23 @@ async function main() {
     return `${a.address}${a.unit ? `, דירה ${a.unit}` : ""}, ${a.city}${who}`;
   };
 
-  const attached: Record<string, string> = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : {};
+  // The record is kept per database (its URL without a path), so a run against another database starts fresh.
+  const database = new URL(url).origin;
+  const isLocal = ["localhost", "127.0.0.1", "::1"].includes(host);
+  let manifest = loadManifest(
+    existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : null,
+    isLocal ? database : "(local only)",
+  );
   const done: string[] = [];
   const skipped: string[] = [];
   const unmatched: ContractMatch[] = [];
 
   for (const full of listFiles(folder!).sort()) {
     const file = path.basename(full);
-    if (attached[file]) {
-      skipped.push(`${file}: כבר צורף`);
+    const sha256 = createHash("sha256").update(readFileSync(full)).digest("hex");
+    const before = findAttached(manifest, database, sha256, file);
+    if (before) {
+      skipped.push(`${path.relative(folder!, full)}: כבר צורף${before.legacy ? " (לפי שם, רשומה ישנה)" : ""}`);
       continue;
     }
     const result = matchContractFile(file, apartments);
@@ -136,15 +147,16 @@ async function main() {
       await db.storage.from(BUCKET).remove([storagePath]);
       throw new Error(`${file}: ${docError.message}`);
     }
-    attached[file] = storagePath;
+    manifest = recordAttached(manifest, database, { sha256, file: path.relative(folder!, full), path: storagePath });
     mkdirSync(path.dirname(MANIFEST), { recursive: true });
-    writeFileSync(MANIFEST, JSON.stringify(attached, null, 2));
+    writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2));
     done.push(`${file} → ${label(result.match.propertyId)}: ${kindLabel}${by}`);
   }
 
   console.log(`${flags.has("--dry-run") ? "יצורפו" : "צורפו"}: ${done.length}`);
   for (const d of done) console.log(`  ${d}`);
   if (skipped.length) console.log(`דולגו: ${skipped.length}`);
+  for (const s of skipped) console.log(`  ${s}`);
   console.log(`לא צורפו: ${unmatched.length}`);
   for (const u of unmatched) console.log(`  ${u.file}: ${u.reason}`);
 }
