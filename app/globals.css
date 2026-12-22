@@ -613,6 +613,16 @@ a {
   margin-inline-start: auto;
 }
 
+.menu-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.menu-footer-actions .btn {
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
+}
 .menu-footer {
   display: flex;
   flex-direction: column;
@@ -2097,6 +2107,9 @@ a {
   .app-shell[data-menu-collapsed] .menu-footer {
     align-items: center;
     padding-inline: 0;
+  }
+  .app-shell[data-menu-collapsed] .menu-footer a.btn {
+    display: none; /* two words do not fit; open the menu to change the password */
   }
   .app-shell[data-menu-collapsed] .menu-footer .btn {
     padding: 0 var(--space-2);

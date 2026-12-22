@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: "כניסה · פליטר",
 };
 
-// Tal and Li sign in with a 6-digit code sent to their email. No passwords, no new accounts.
+// Tal and Li sign in with a username and password (Itay, 22.12.2026). No sign-up: scripts/set-user.ts creates users.
 export default async function LoginPage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();

@@ -15,6 +15,7 @@ const PATHS: Record<IconName, string> = {
   alert: "M12 3 2.5 20h19zM12 10v4.5M12 17.4v.1",
   list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   download: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   logout: "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M14 16l4-4-4-4M18 12H9",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
   // The side menu sits on the right (RTL): collapsing pushes it toward the right edge, expanding pulls it back.

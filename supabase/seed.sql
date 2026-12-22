@@ -8,7 +8,7 @@ set time zone 'Asia/Jerusalem';
 
 -- ---------------------------------------------------------------------------
 -- Auth users: Tal and Li (app users) and a stranger (signed in, NOT an app user).
--- Passwords are for tests only; the app itself signs in with an email code.
+-- Passwords are for tests only; the username is the part before the @ (lib/username.ts).
 -- ---------------------------------------------------------------------------
 
 insert into auth.users (
@@ -23,9 +23,9 @@ select
   '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(),
   '', '', '', '', '', '', '', ''
 from (values
-  ('00000000-0000-4000-8000-0000000000a1'::uuid, 'tal@fliter.test', 'seed-password-tal'),
-  ('00000000-0000-4000-8000-0000000000a2'::uuid, 'li@fliter.test', 'seed-password-li'),
-  ('00000000-0000-4000-8000-0000000000a3'::uuid, 'stranger@fliter.test', 'seed-password-stranger')
+  ('00000000-0000-4000-8000-0000000000a1'::uuid, 'tal@users.fliter.internal', 'seed-password-tal'),
+  ('00000000-0000-4000-8000-0000000000a2'::uuid, 'li@users.fliter.internal', 'seed-password-li'),
+  ('00000000-0000-4000-8000-0000000000a3'::uuid, 'stranger@users.fliter.internal', 'seed-password-stranger')
 ) as u (id, email, password);
 
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)

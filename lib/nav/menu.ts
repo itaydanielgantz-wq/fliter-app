@@ -15,6 +15,7 @@ export type IconName =
   | "list"
   | "download"
   | "logout"
+  | "lock"
   | "search"
   | "collapse"
   | "expand"
