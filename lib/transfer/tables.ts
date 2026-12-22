@@ -21,7 +21,7 @@ export const TABLES = [
 export type Table = (typeof TABLES)[number];
 export const NOT_MOVED = ["app_users", "tenant_submissions"] as const;
 
-/** Columns that hold a user's id. The id differs between databases, so it is translated by role (tal / li). */
+/** Columns that hold a user's id. The id differs between databases, so it is translated by role (tal / li / admin). */
 export const USER_COLUMNS: Partial<Record<Table, string>> = {
   ticket_events: "by_user",
   contract_drafts: "created_by",

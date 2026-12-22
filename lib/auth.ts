@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-/** "tal" and "li" have the same rights. The role picks their alerts and their morning screen. */
+/** "tal" and "li" have the same rights. The role picks their alerts and their morning screen.
+ * An "admin" in app_users has the same rights and sees Li's, the fuller one. */
 export type AppRole = "tal" | "li";
 export type AppUser = { id: string; name: string; role: AppRole };
 
