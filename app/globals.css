@@ -3018,3 +3018,22 @@ button.sheet-link {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- קידום העסק: posts for the company's own Facebook and LinkedIn ---------- */
+.promo-week {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-lg);
+}
+.promo-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.promo-head .card-title {
+  margin: 0;
+}
+.promo-text {
+  margin: 0;
+  white-space: pre-line;
+}

@@ -235,6 +235,8 @@ Only figures derived from existing data (no collection or invoices). Order, top 
      6 months on a phone. Each month keeps its amount for screen readers.
    - under both, the **strip** (`.hero-strip`): "קידום העסק", with a lime "לקידום" button to `/promotion`. This is about
      marketing the Fliter company itself, not an apartment.
+     `/promotion` lists the month's posts by week, a card for each network with "טיוטה" and a lime "העתקה". It never
+     publishes.
 3. **Tiles** (`.dash-tiles`, three `PopTile`s; stacked on a phone): תקלות, דירות לפני סיום חוזה, דירות פנויות. Each is a
    description and a number, with the red light when it is not zero. Hovering opens a panel over the page with the
    apartments, their state and a lime button to each; a tap or Enter opens it and keeps it open. Escape, a click outside
