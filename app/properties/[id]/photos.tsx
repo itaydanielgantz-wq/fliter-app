@@ -91,6 +91,7 @@ export function PropertyPhotoUpload({ propertyId, kind: fixedKind }: { propertyI
           >
             <option value="handover">{PHOTO_KIND_LABELS.handover}</option>
             <option value="moveout">{PHOTO_KIND_LABELS.moveout}</option>
+            <option value="listing">{PHOTO_KIND_LABELS.listing}</option>
           </select>
         </div>
       )}
