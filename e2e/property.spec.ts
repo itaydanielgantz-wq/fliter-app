@@ -66,7 +66,17 @@ test.describe("desktop (Li)", () => {
       await expect(owner).toContainText(SEED_OWNERS.levi.phone);
       await expect(owner).toContainText("500");
 
-      await expect(page.getByRole("region", { name: "דיירים" })).toContainText(SEED_TENANTS.roni.name);
+      const tenantsCard = page.getByRole("region", { name: "דיירים" });
+      await expect(tenantsCard).toContainText(SEED_TENANTS.roni.name);
+      // Quick WhatsApp to the tenant: a wa.me link to the tenant's number, opened on Li's own phone.
+      await expect(tenantsCard.getByRole("link", { name: `וואטסאפ ל${SEED_TENANTS.roni.name}` })).toHaveAttribute(
+        "href",
+        /^https:\/\/wa\.me\/972522345678\?text=/,
+      );
+      // The tenant link goes out by WhatsApp too, with the link inside the message.
+      const send = page.getByRole("region", { name: "קישור לדייר" }).getByRole("link", { name: `שלח את הקישור בוואטסאפ ל${SEED_TENANTS.roni.name}` });
+      await expect(send).toHaveAttribute("href", /^https:\/\/wa\.me\/972522345678\?text=/);
+      expect(decodeURIComponent((await send.getAttribute("href"))!)).toContain(`/t/${SEED_LEASES.bialikActive.token}`);
       const leaseCard = page.getByRole("region", { name: "החוזה" });
       await expect(leaseCard).toContainText("5,800");
 
