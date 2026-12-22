@@ -88,7 +88,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
     if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
-    // Three columns on a desktop (portfolio, income, tiles over "לטפל היום"), stacked on a phone without a sideways scroll.
+    // Three columns on a desktop (portfolio, tiles over the income card, "לטפל היום"), stacked on a phone without a sideways scroll.
     const hero = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
     const bars = await chart.boundingBox();
     const income = await kpi("שכר דירה צפוי החודש").boundingBox();
@@ -96,15 +96,17 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     const last = await tile(page, "דירות פנויות").root.boundingBox();
     const work = await section(page, "לטפל היום").boundingBox();
     expect(bars!.y).toBeGreaterThan(income!.y + income!.height - 1);
-    expect(work!.y).toBeGreaterThan(last!.y + last!.height - 1);
+    expect(hero!.y).toBeGreaterThan(last!.y + last!.height - 1);
     if (isMobile) {
-      expect(first!.y).toBeGreaterThan(hero!.y + hero!.height - 1);
+      expect(work!.y).toBeGreaterThan(hero!.y + hero!.height - 1);
       expect(last!.y).toBeGreaterThan(first!.y + first!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     } else {
       const portfolioBox = await portfolio.boundingBox();
       expect(portfolioBox!.x).toBeGreaterThan(hero!.x + hero!.width - 1);
-      expect(first!.x + first!.width).toBeLessThan(hero!.x + 1);
+      expect(work!.x + work!.width).toBeLessThan(hero!.x + 1);
+      expect(Math.abs(first!.x + first!.width - hero!.x - hero!.width)).toBeLessThan(2);
+      expect(Math.abs(last!.x - hero!.x)).toBeLessThan(2);
       expect(Math.abs(first!.y - last!.y)).toBeLessThan(2);
     }
 
