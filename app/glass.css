@@ -1,0 +1,782 @@
+/*
+ * The glass look (Itay, 22.12.2026): the whole app is one sheet of smoked glass over a gray living room, with
+ * lighter glass cards on it. Our own room picture and code; only the look follows his reference.
+ * Loaded after globals.css. Colors stay black, gray and lime, with the red alert light.
+ */
+
+:root {
+  --room: url("/brand/room-day.webp");
+  --frame: rgb(244 245 247 / 0.6);
+  --frame-rim: rgb(255 255 255 / 0.75);
+  --frame-shadow:
+    0 30px 80px rgb(20 22 26 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --pane: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 0.78),
+    rgb(255 255 255 / 0.52)
+  );
+  --pane-rim: rgb(255 255 255 / 0.85);
+  --pane-shadow:
+    0 10px 26px rgb(20 22 26 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --pane-inner: rgb(255 255 255 / 0.55); /* a control or a row inside a card */
+  --pop: rgb(
+    250 250 251 / 0.97
+  ); /* menus and lists over the page: read first, glass second */
+  --bar-fill: linear-gradient(
+    180deg,
+    rgb(60 63 69 / 0.72),
+    rgb(60 63 69 / 0.4)
+  );
+  --bar-now: linear-gradient(180deg, #c8f36e, #93d62c);
+  --grid-line: rgb(17 17 17 / 0.08);
+  --dial-track: rgb(17 17 17 / 0.12);
+  --dial-tick: rgb(17 17 17 / 0.45);
+  --dial-arc: #8fd326;
+  --color-text-muted: #474c54;
+  --color-border: rgb(17 17 17 / 0.12);
+  --color-surface-muted: rgb(255 255 255 / 0.7);
+  --rail-width: 104px;
+  --frame-y: clamp(12px, 2.4vh, 26px);
+  --frame-x: clamp(12px, 4.6vw, 110px);
+}
+:root[data-theme="dark"] {
+  --room: url("/brand/room-night.webp");
+  --frame: rgb(64 64 66 / 0.52);
+  --frame-rim: rgb(255 255 255 / 0.22);
+  --frame-shadow:
+    0 30px 90px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  --pane: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 0.13),
+    rgb(255 255 255 / 0.055)
+  );
+  --pane-rim: rgb(255 255 255 / 0.17);
+  --pane-shadow:
+    0 12px 30px rgb(0 0 0 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.13);
+  --pane-inner: rgb(255 255 255 / 0.08);
+  --pop: rgb(56 57 60 / 0.98);
+  --bar-fill: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0.2)
+  );
+  --bar-now: linear-gradient(180deg, #d6fb85, #a5de3c);
+  --grid-line: rgb(255 255 255 / 0.09);
+  --dial-track: rgb(255 255 255 / 0.16);
+  --dial-tick: rgb(255 255 255 / 0.55);
+  --dial-arc: #c8f36e;
+  --color-accent: #58595c;
+  --color-accent-soft: rgb(255 255 255 / 0.12);
+  --color-accent-hover: #646568;
+  --color-glass: rgb(255 255 255 / 0.08);
+  --color-glass-strong: rgb(255 255 255 / 0.11);
+  --color-text: #f3f3f4;
+  --color-heading: #ffffff;
+  --color-text-muted: #d2d3d6;
+  --color-surface: #46474a;
+  --color-surface-muted: rgb(255 255 255 / 0.12);
+  --color-border: rgb(255 255 255 / 0.15);
+  --color-border-strong: rgb(255 255 255 / 0.42);
+}
+
+/* ---------- The room, behind everything ---------- */
+body {
+  background: var(--color-bg);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--room) center / cover no-repeat;
+}
+
+/* ---------- Glass on every card, on every screen ---------- */
+.card,
+.hero,
+.pop-tile-button {
+  background: var(--pane);
+  border: 1px solid var(--pane-rim);
+  box-shadow: var(--pane-shadow);
+}
+.input,
+.select,
+.textarea {
+  background-color: var(--pane-inner);
+}
+.select option {
+  background: var(--pop);
+  color: var(--color-text);
+}
+.btn-secondary {
+  background: var(--pane-inner);
+  border-color: var(--pane-rim);
+  box-shadow: none;
+}
+.btn-secondary:hover {
+  background: var(--color-surface-muted);
+}
+.new-menu,
+.pop-panel {
+  background: var(--pop);
+  border-color: var(--pane-rim);
+}
+.pop-tile-button:hover,
+.pop-tile-button[aria-expanded="true"] {
+  background: var(--color-surface-muted);
+}
+
+/* ---------- The dashboard's cards ---------- */
+.dash-cols,
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.dash-pair {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (max-width: 1099px) {
+  .dash-tal .dash-col-money {
+    order: 1;
+  }
+  .dash-tal .dash-col-portfolio {
+    order: 2;
+  }
+}
+.dash-panel-head .card-title,
+.hero-title {
+  font-size: 1.0625rem;
+}
+
+/* Income: the number, and a bar for each month */
+.hero-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+.hero .kpi-hero {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+.hero .dash-kpis,
+.hero .kpi-hero {
+  container-type: normal;
+}
+.hero .kpi-hero .kpi-label {
+  flex-basis: 100%;
+}
+.hero .kpi-hero .kpi-value {
+  font-size: clamp(2.75rem, 4vw, 4.25rem);
+}
+.bar-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(4px, 1cqi, 16px);
+  margin: 0;
+  padding: var(--space-6) 0 0;
+  list-style: none;
+  direction: ltr; /* months run oldest to newest from the left; labels stay Hebrew */
+}
+.bar-chart li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 0;
+}
+.bar-track {
+  flex: 1;
+  position: relative;
+  inline-size: 100%;
+  min-block-size: 150px;
+}
+/* Four faint lines behind the bars, across the whole chart. */
+.bar-chart {
+  position: relative;
+}
+.bar-chart::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-6) 0 28px;
+  background:
+    linear-gradient(var(--grid-line), var(--grid-line)) 0 0 / 100% 1px no-repeat,
+    repeating-linear-gradient(
+      to top,
+      var(--grid-line) 0 1px,
+      transparent 1px 25%
+    );
+}
+.bar {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: min(100%, 34px);
+  border-radius: 9px 9px 3px 3px;
+  background: var(--bar-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.bar-chart .is-current .bar {
+  background: var(--bar-now);
+  box-shadow: 0 0 22px rgb(200 243 110 / 0.45);
+}
+.bar-tag {
+  position: absolute;
+  inset-block-end: calc(100% + 6px);
+  /* From the bar's outer edge inwards, so a six-digit amount stays in the card. */
+  right: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.bar-chart .is-current {
+  z-index: 1;
+}
+.bar-chart .income-month {
+  direction: rtl;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+.bar-chart .is-current .income-month {
+  color: var(--color-heading);
+  font-weight: var(--weight-bold);
+}
+
+.promo-card {
+  flex-direction: row;
+  align-items: center;
+}
+.promo-card .dash-item-main {
+  flex: 1;
+}
+.promo-card .card-title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+/* The occupancy dial */
+.dial {
+  position: relative;
+  inline-size: min(100%, 220px);
+  margin-inline: auto;
+}
+.dial svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+.dial circle {
+  fill: none;
+}
+.dial-track {
+  stroke: var(--dial-track);
+  stroke-width: 7;
+}
+.dial-ticks {
+  stroke: var(--dial-tick);
+  stroke-width: 7;
+  stroke-dasharray: 0.9 3.1;
+}
+.dial-arc {
+  stroke: var(--dial-arc);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 7px rgb(200 243 110 / 0.55));
+}
+.dial .dial-knob {
+  fill: #ffffff;
+  stroke: var(--dial-arc);
+  stroke-width: 4;
+}
+.dial-number {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  color: var(--color-text-muted);
+}
+.dial-number b {
+  font-size: 3rem;
+  font-weight: var(--weight-light);
+  line-height: 1;
+  color: var(--color-heading);
+}
+.dial-foot {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+.dial-foot b {
+  color: var(--color-heading);
+}
+#home-portfolio .portfolio-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+#home-portfolio .donut-legend {
+  flex: none;
+}
+
+/* ---------- Desktop: the frame, the rail and the columns ---------- */
+@media (min-width: 1024px) {
+  body {
+    padding: var(--frame-y) var(--frame-x);
+    block-size: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-shell,
+  .app-shell[data-menu-collapsed] {
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    gap: 0;
+    block-size: 100%;
+    min-height: 0;
+    padding: 12px;
+    border: 1px solid var(--frame-rim);
+    border-radius: 34px;
+    background: var(--frame);
+    -webkit-backdrop-filter: blur(26px) saturate(1.1);
+    backdrop-filter: blur(26px) saturate(1.1);
+    box-shadow: var(--frame-shadow);
+    transition: none;
+  }
+
+  /* The rail: an icon with its word under it. */
+  .app-menu,
+  .app-shell[data-menu-collapsed] .app-menu {
+    position: static;
+    align-items: stretch;
+    gap: 2px;
+    block-size: 100%;
+    height: auto;
+    min-block-size: 0;
+    padding: var(--space-4) var(--space-2) var(--space-2);
+    border: 1px solid var(--pane-rim);
+    border-radius: 24px;
+    background: var(--pane);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--pane-shadow);
+    scrollbar-width: none;
+  }
+  .app-menu .brand-mark {
+    margin: 0 auto var(--space-3) !important;
+  }
+  /* The full logo keeps its name for screen readers; the house alone shows. */
+  .app-menu .brand-mark img:first-child {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+  }
+  .app-menu .brand-mark .brand-mark-icon {
+    display: block !important;
+    inline-size: 38px;
+  }
+  .app-menu .menu-link,
+  .app-menu .menu-toggle,
+  .app-shell[data-menu-collapsed] .menu-link,
+  .app-shell[data-menu-collapsed] .menu-toggle {
+    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 60px;
+    padding: 6px 2px;
+    border-radius: 16px;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--color-text);
+  }
+  .app-menu .menu-link .icon,
+  .app-menu .menu-toggle .icon {
+    inline-size: 22px;
+    block-size: 22px;
+    color: inherit;
+  }
+  .app-shell[data-menu-collapsed] .app-menu .nav-label {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip: auto;
+    white-space: normal;
+  }
+  .app-menu .nav-indicator {
+    border-radius: 16px;
+    border: 1px solid var(--pane-rim);
+  }
+  .app-menu .menu-link .nav-badge,
+  .app-shell[data-menu-collapsed] .menu-link .nav-badge {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-start: 18px;
+    margin: 0;
+    min-inline-size: 20px;
+    block-size: 20px;
+    font-size: 0.75rem;
+  }
+  .app-menu .menu-link .menu-count,
+  .app-menu .menu-live,
+  .app-menu .menu-toggle:has(+ .menu-toggle) {
+    display: none; /* the numbers are on the dashboard; the rail has one width */
+  }
+  .app-menu .menu-toggle {
+    margin-block-start: auto;
+  }
+  .app-menu .menu-footer,
+  .app-shell[data-menu-collapsed] .menu-footer {
+    align-items: center;
+    margin: 0;
+    padding: var(--space-2) 0 0;
+    border: 0;
+    background: none;
+  }
+  .app-menu .menu-user {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.8125rem;
+  }
+  .app-menu .menu-footer-actions {
+    flex-direction: column;
+    gap: 4px;
+    inline-size: 100%;
+  }
+  .app-menu .menu-footer .btn {
+    text-align: center;
+  }
+  .app-menu .menu-footer .btn,
+  .app-shell[data-menu-collapsed] .menu-footer .btn,
+  .app-shell[data-menu-collapsed] .menu-footer a.btn {
+    display: inline-flex;
+    flex: none;
+    inline-size: 100%;
+    min-height: 34px;
+    padding: 4px 6px;
+    font-size: 0.8125rem;
+    font-weight: var(--weight-medium);
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  .app-body {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dial-track) transparent;
+    border-radius: 24px;
+  }
+  .topbar {
+    flex-wrap: nowrap;
+    min-block-size: 0;
+    padding: var(--space-1) var(--space-5) 0;
+  }
+  .topbar-actions,
+  .topbar-search {
+    flex-wrap: nowrap;
+  }
+  .topbar-search .input {
+    inline-size: clamp(140px, 17vw, 320px);
+  }
+  .topbar .btn,
+  .topbar .input {
+    min-height: 44px;
+  }
+  .app-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    padding: var(--space-3) var(--space-5) var(--space-1);
+  }
+  .page-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .page-content > * {
+    flex: none;
+  }
+
+  .dash-header {
+    margin-block-end: var(--space-3);
+  }
+  .dash-header .eyebrow {
+    display: none;
+  }
+  .dash-header > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+  }
+  .dash-header h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+  }
+  .dash-header .btn {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .topbar {
+    flex: none;
+  }
+  .app-main:has(.dash-cols) {
+    min-block-size: 0;
+  }
+  .page-content > .dash {
+    flex: 1;
+    gap: var(--space-4);
+    min-block-size: 560px;
+  }
+  .dash-cols {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(230px, 0.72fr) minmax(0, 1.45fr) minmax(
+        340px,
+        1.15fr
+      );
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .dash-tal .dash-cols {
+    min-block-size: 620px;
+  }
+  .dash-col {
+    min-block-size: 0;
+  }
+  .dash-col-portfolio {
+    order: -1;
+  }
+  .dash-col .card,
+  .dash-col .hero {
+    padding: var(--space-4) var(--space-5);
+    border-radius: 24px;
+  }
+  .dash-pair {
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .hero-head {
+    margin-block-end: var(--space-2);
+  }
+  .hero-body,
+  .bar-chart {
+    flex: 1;
+    min-block-size: 0;
+  }
+  .bar-chart,
+  .bar-track {
+    min-block-size: 60px;
+  }
+
+  /* Three small panes: the light and the number, then the words. */
+  .dash-col-work .dash-tiles {
+    flex: none;
+    gap: var(--space-3);
+  }
+  /* The tiles sit at the page's end edge, so their lists open away from it. */
+  .dash-col-work .pop-tile .pop-panel {
+    inset-inline: auto 0;
+  }
+  .dash-col-work .pop-tile-button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "count go" "title title" "detail detail";
+    gap: 2px var(--space-2);
+    align-content: start;
+    min-block-size: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: 22px;
+  }
+  .dash-col-work .pop-tile-count {
+    flex-direction: row-reverse;
+    justify-self: start;
+    font-size: 2.5rem;
+  }
+  .dash-col-work .pop-tile-title {
+    font-size: var(--text-sm);
+    line-height: 1.2;
+  }
+  .dash-col-work .pop-tile-detail {
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+  .pop-panel {
+    inline-size: 440px;
+  }
+  .pop-tile:nth-child(2) .pop-panel {
+    inset-inline: auto;
+    left: 50%;
+    translate: -50% 0;
+    inline-size: min(440px, 34vw);
+  }
+
+  #home-todo {
+    flex: 1;
+    gap: var(--space-2);
+    min-block-size: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dial-track) transparent;
+  }
+  .diary-form {
+    grid-template-columns: minmax(0, 1fr) calc(50% - 108px) 96px;
+    gap: var(--space-2) var(--space-3);
+  }
+  .diary-form .diary-text {
+    grid-column: 1 / 3;
+  }
+  .diary-form .btn {
+    grid-area: 1 / 3;
+    min-height: 40px;
+    padding-inline: var(--space-2);
+  }
+  .diary-form .field:nth-child(odd):not(.diary-text) {
+    grid-column: 2 / 4;
+  }
+  .diary-form label {
+    margin-block-end: 2px;
+    font-size: var(--text-xs);
+  }
+  .diary-form :is(.input, .select) {
+    min-height: 40px;
+    block-size: 40px;
+    padding-block: 0;
+    padding-inline: var(--space-3);
+    border-width: 1px;
+    border-radius: 12px;
+    font-size: var(--text-sm);
+  }
+
+  #home-activity {
+    flex: 1;
+    min-block-size: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* Narrow or low laptop screens: smaller type and dial, one-line cards. */
+@media (min-width: 1100px) and (max-width: 1600px),
+  (min-width: 1100px) and (max-height: 800px) {
+  .dial {
+    inline-size: min(100%, 164px);
+  }
+  .dial-number b {
+    font-size: 2.25rem;
+  }
+  .dash-col .card,
+  .dash-col .hero {
+    padding: var(--space-3) var(--space-4);
+  }
+  #home-portfolio .donut-legend {
+    font-size: 0.9375rem;
+  }
+  #home-portfolio .donut-legend li {
+    padding-block: 2px;
+  }
+  #home-portfolio .portfolio-body {
+    gap: var(--space-2);
+  }
+  .hero-legend span:last-child,
+  .promo-card .muted,
+  .dash-col-work .pop-tile-detail {
+    display: none;
+  }
+  .hero .kpi-hero .kpi-value {
+    font-size: 2.75rem;
+  }
+  .dash-pair .dash-panel {
+    gap: var(--space-2);
+  }
+  .dash-pair p {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .dash-header h1 {
+    font-size: 1.75rem;
+  }
+  .dash-header .btn,
+  .topbar .btn,
+  .topbar .input {
+    min-height: 40px;
+    font-size: var(--text-sm);
+  }
+  .dash-col-work .pop-tile-button {
+    padding: var(--space-2) var(--space-3);
+    border-radius: 18px;
+  }
+  .dash-col-work .pop-tile-count {
+    font-size: 2rem;
+  }
+  .dash-col-work .pop-tile-title {
+    font-size: 0.9375rem;
+  }
+}
+@media (min-width: 1100px) and (max-height: 700px) {
+  .page-content > .dash {
+    min-block-size: 440px;
+  }
+  .dash-col-portfolio #home-activity {
+    display: none; /* no room for it on the lowest screens; every fault keeps its own history */
+  }
+  .dash-col-portfolio #home-portfolio {
+    flex: 1;
+  }
+  .app-menu .menu-link,
+  .app-menu .menu-toggle,
+  .app-shell[data-menu-collapsed] .menu-link,
+  .app-shell[data-menu-collapsed] .menu-toggle {
+    min-height: 50px;
+    font-size: 0.75rem;
+  }
+  .app-menu .menu-user .avatar {
+    display: none;
+  }
+}
+
+/* ---------- Phone and tablet: the cards are the glass, straight over the room ---------- */
+@media (max-width: 1023px) {
+  .card,
+  .hero,
+  .pop-tile-button {
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--frame);
+  }
+}

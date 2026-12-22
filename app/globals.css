@@ -2499,7 +2499,8 @@ a {
 }
 .hero-body {
   display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  /* The first column is as wide as the number, so the chart's tag never touches it. */
+  grid-template-columns: minmax(260px, max-content) minmax(0, 1fr);
   gap: var(--space-6);
   align-items: end;
 }
@@ -3036,4 +3037,73 @@ button.sheet-link {
 .promo-text {
   margin: 0;
   white-space: pre-line;
+}
+
+/* ---------- The dashboard on a laptop screen: the same cards, a little lower, so "לטפל היום" shows ---------- */
+.hero .dash-kpis,
+.hero .kpi-hero {
+  container-type: normal; /* the column takes the number's width */
+}
+@media (min-width: 1024px) and (max-height: 1000px) {
+  .app-main:has(.dash-header) {
+    padding-block-start: var(--space-4);
+  }
+  .dash-header {
+    margin-block-end: var(--space-4);
+  }
+  .dash-header .eyebrow {
+    display: none;
+  }
+  .dash-header > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+  }
+  .dash-header h1 {
+    font-size: 2.25rem;
+    line-height: 1.2;
+  }
+  .dash {
+    gap: var(--space-4);
+  }
+  .hero {
+    padding-block: var(--space-4);
+  }
+  .hero-head {
+    margin-block-end: var(--space-2);
+  }
+  .hero .dash-kpis {
+    gap: var(--space-3);
+  }
+  .hero .kpi-hero .kpi-value {
+    font-size: clamp(3rem, 5vw, 4.5rem);
+  }
+  .hero .kpi-stat {
+    min-height: 52px;
+    padding-block: var(--space-1);
+  }
+  .dot-col {
+    gap: 4px;
+  }
+  .hero-strip {
+    margin-block-start: var(--space-3);
+    padding-block: var(--space-1);
+  }
+  .pop-tile-button {
+    min-block-size: 80px;
+    padding-block: var(--space-2);
+  }
+  .pop-tile-count {
+    font-size: 2.5rem;
+  }
+  #home-todo {
+    gap: var(--space-2);
+    padding-block: var(--space-4);
+  }
+  #home-todo .dash-list li {
+    padding-block: var(--space-2);
+  }
+  #home-todo .diary-group h3 {
+    margin-block-start: var(--space-1);
+  }
 }

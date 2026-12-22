@@ -8,7 +8,7 @@ import { ROW_COUNTS_LOCK, withLock } from "./helpers/lock";
 
 const db = serviceClient();
 
-test("Tal sets a target and sees it against what there is; Li's screen has no target", async ({ page }) => {
+test("Tal sets a target and sees it against what there is; Li's screen has no target", async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   await withLock("monthly-target", async () => {
     const clear = () => db.from("monthly_targets").delete().gte("month", "2000-01-01");
@@ -18,10 +18,10 @@ test("Tal sets a target and sees it against what there is; Li's screen has no ta
       await page.goto("/");
       const panel = page.getByRole("region", { name: "יעד מול ביצוע החודש" });
       await expect(panel).toContainText("עוד לא נקבע יעד");
-      // The target comes first, then the work, then the income chart.
+      // The target comes first, then the work and the income chart (side by side on a desktop).
       const top = async (name: string) => (await page.getByRole("region", { name }).boundingBox())!.y;
       expect(await top("לטפל היום")).toBeGreaterThan((await panel.boundingBox())!.y);
-      expect(await top("הכנסה צפויה לפי חודש")).toBeGreaterThan(await top("לטפל היום"));
+      if (isMobile) expect(await top("הכנסה צפויה לפי חודש")).toBeGreaterThan(await top("לטפל היום"));
       await panel.getByRole("link", { name: "קביעת יעד" }).click();
 
       await page.getByLabel("שכר דירה צפוי").fill("הרבה");
