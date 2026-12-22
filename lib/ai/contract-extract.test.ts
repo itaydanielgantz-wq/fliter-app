@@ -69,6 +69,28 @@ describe("extractContract", () => {
     await expect(extractContract(PDF, client)).resolves.toEqual(notLease);
   });
 
+  it("works out the option notice date from a period before the end, and keeps the period", async () => {
+    const before = { amount: 60, unit: "days" };
+    const { client } = mockClient(() => ok({ ...FIELDS, optionMonths: 12, optionNoticeBefore: before }));
+    expect(await extractContract(PDF, client)).toMatchObject({ optionNoticeDate: "2027-11-01", optionNoticeBefore: before });
+  });
+
+  it("a notice date written in the contract wins; a period with no end date gives nothing", async () => {
+    const optionNoticeBefore = { amount: 60, unit: "days" };
+    const written = mockClient(() => ok({ ...FIELDS, optionNoticeDate: "2027-10-15", optionNoticeBefore }));
+    expect(await extractContract(PDF, written.client)).toEqual({ ...FIELDS, optionNoticeDate: "2027-10-15" });
+    const noEnd = mockClient(() => ok({ ...FIELDS, endDate: null, optionNoticeBefore }));
+    expect(await extractContract(PDF, noEnd.client)).toEqual({ ...FIELDS, endDate: null });
+  });
+
+  it("asks for every field, the notice period included", async () => {
+    const { client, parse } = mockClient(() => ok(FIELDS));
+    await extractContract(PDF, client);
+    const format = (parse.mock.calls[0][0] as Params).output_config.format as unknown as { schema: { required: string[]; properties: object } };
+    expect([...format.schema.required].sort()).toEqual(Object.keys(format.schema.properties).sort());
+    expect(format.schema.required).toContain("optionNoticeBefore");
+  });
+
   it("sends claude-opus-5-5, effort low, fallbacks default and the fallback beta", async () => {
     const { client, parse } = mockClient(() => ok(FIELDS));
     await extractContract(PDF, client);

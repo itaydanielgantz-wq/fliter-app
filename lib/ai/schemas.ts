@@ -11,6 +11,11 @@ export const GUARANTEE_KINDS = ["cheque", "bank", "promissory", "deposit", "othe
 const text = (description: string) => z.string().nullable().describe(description);
 const isoDate = (description: string) => z.string().nullable().describe(`${description}. YYYY-MM-DD, or null`);
 
+const NoticePeriodSchema = z.object({
+  amount: z.number().describe("The number, as written"),
+  unit: z.enum(["days", "weeks", "months"]),
+});
+
 export const ContractFieldsSchema = z.object({
   isLease: z.boolean().describe("true only if the document is a residential lease (חוזה שכירות)"),
   address: text("Street and house number of the rented apartment, without the city"),
@@ -31,7 +36,9 @@ export const ContractFieldsSchema = z.object({
   endDate: isoDate("Lease end date"),
   rent: z.number().nullable().describe("Monthly rent in shekels, a number only"),
   optionMonths: z.number().nullable().describe("Length of the extension option in months, if there is an option clause"),
-  optionNoticeDate: isoDate("Last date to give notice of using the option"),
+  optionNoticeDate: isoDate("Last date to give notice of using the option, only if the contract writes a date"),
+  /** Set only when optionNoticeDate was worked out from it (lib/leases/option-notice.ts); older drafts don't have it. */
+  optionNoticeBefore: NoticePeriodSchema.nullable().optional(),
   guarantees: z
     .array(
       z.object({
@@ -43,6 +50,13 @@ export const ContractFieldsSchema = z.object({
       }),
     )
     .describe("Every security / guarantee in the contract; empty if none"),
+});
+
+/** What Claude is asked for: the same fields, with every one required. */
+export const ContractReadSchema = ContractFieldsSchema.extend({
+  optionNoticeBefore: NoticePeriodSchema.nullable().describe(
+    "How long before the end of the lease the notice must be given, when the contract writes a period and not a date",
+  ),
 });
 
 export type ContractFields = z.infer<typeof ContractFieldsSchema>;
