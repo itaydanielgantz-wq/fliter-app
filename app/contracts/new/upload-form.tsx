@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { NEW_APARTMENT, apartmentLabel, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
 import {
+  CONTRACT_ACCEPT,
   CONTRACT_CONCURRENCY,
   MAX_CONTRACTS_PER_UPLOAD,
   checkContractFile,
@@ -97,7 +98,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
     if (rows.length === 0) return setError("בחרו לפחות קובץ אחד.");
     if (rows.length > MAX_CONTRACTS_PER_UPLOAD) return setError(`אפשר להעלות עד ${MAX_CONTRACTS_PER_UPLOAD} קבצים בכל פעם.`);
     const valid = rows.map((r, i) => ({ ...r, i })).filter((r) => !r.error);
-    if (valid.length === 0) return setError("אף אחד מהקבצים אינו PDF או תמונה עד 20 מגה.");
+    if (valid.length === 0) return setError("אף אחד מהקבצים אינו PDF, Word או תמונה עד 20 מגה.");
     const errors = apartmentErrors();
     const firstBad = errors.findIndex(Boolean);
     if (firstBad !== -1) {
@@ -114,7 +115,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
     const uploaded: DraftItem[] = [];
     await runPool(valid, CONTRACT_CONCURRENCY, async ({ file, apartment, i }) => {
       setPhase(i, "uploading");
-      const ext = contractExtension(file.type)!;
+      const ext = contractExtension(file)!;
       const path = `contracts/${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await storage
         .upload(path, file, { contentType: contentTypeOf(ext), upsert: false })
@@ -177,7 +178,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
             name="files"
             type="file"
             className="visually-hidden file-pick-input"
-            accept="application/pdf,image/jpeg,image/png"
+            accept={CONTRACT_ACCEPT}
             multiple
             aria-label="קובצי חוזה"
             disabled={busy}
@@ -189,7 +190,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
           </label>
           <p id="contract-files-hint" className="field-hint">
             {rows.length > 0 ? `נבחרו ${rows.length} קבצים. ` : ""}
-            <bdi dir="ltr">PDF, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה לקובץ. אפשר לבחור הרבה קבצים יחד.
+            <bdi dir="ltr">PDF, Word, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה לקובץ. אפשר לבחור הרבה קבצים יחד.
           </p>
         </div>
 

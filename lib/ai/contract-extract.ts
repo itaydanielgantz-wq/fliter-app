@@ -1,11 +1,15 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { isWord, type ContractMediaType, type WordMediaType } from "@/lib/contracts/drafts";
+import { readWordText } from "@/lib/contracts/word";
 import { getAiClient, type AiClient } from "./client";
 import { shrinkForReading } from "./image-resize";
 import { ContractFieldsSchema, type ContractFields } from "./schemas";
 
-export type ContractFile = { bytes: Uint8Array; mediaType: "application/pdf" | "image/jpeg" | "image/png" };
+/** A Word file is read as text (lib/contracts/word.ts): Claude takes PDFs and pictures as they are, not Word. */
+export type ContractFile = { bytes: Uint8Array; mediaType: ContractMediaType };
+type ReadableFile = { bytes: Uint8Array; mediaType: Exclude<ContractMediaType, WordMediaType> } | { text: string };
 
 export const EXTRACT_MODEL = "claude-opus-5-5";
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -26,7 +30,8 @@ const SYSTEM_PROMPT = `אתה קורא חוזי שכירות של דירות מ�
 
 const INSTRUCTION = "חלץ את פרטי החוזה מהמסמך המצורף לפי הכללים.";
 
-function fileBlock(file: ContractFile): Anthropic.Beta.BetaContentBlockParam {
+function fileBlock(file: ReadableFile): Anthropic.Beta.BetaContentBlockParam {
+  if ("text" in file) return { type: "document", source: { type: "text", media_type: "text/plain", data: file.text } };
   const data = Buffer.from(file.bytes).toString("base64");
   if (file.mediaType === "application/pdf") {
     return { type: "document", source: { type: "base64", media_type: "application/pdf", data } };
@@ -43,14 +48,24 @@ function logFailure(reason: string, error?: unknown) {
 }
 
 /**
- * Reads a contract (PDF or photo) with Claude and returns the fields it found, or `null` on any failure.
+ * Reads a contract (PDF, photo or Word file) with Claude and returns the fields it found, or `null` on any failure.
  * Never throws. Saves nothing: the result only prefills the review form Li approves.
  */
 export async function extractContract(file: ContractFile, client?: AiClient): Promise<ContractFields | null> {
   try {
     const ai = client ?? getAiClient();
     // Phone photos are read from a reduced copy (the API caps images at ~5 MB); the original stays in storage.
-    const readable = await shrinkForReading(file);
+    let readable: ReadableFile;
+    if (isWord(file.mediaType)) {
+      const text = await readWordText(file.bytes);
+      if (!text) {
+        logFailure("no text in the Word file");
+        return null;
+      }
+      readable = { text };
+    } else {
+      readable = await shrinkForReading({ bytes: file.bytes, mediaType: file.mediaType });
+    }
     const response = await ai.beta.messages.parse({
       model: EXTRACT_MODEL,
       max_tokens: 16000,

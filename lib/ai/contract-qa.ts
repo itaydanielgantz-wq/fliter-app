@@ -3,9 +3,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { getAiClient, type AiClient } from "./client";
 import { EXTRACT_MODEL, FALLBACK_BETA } from "./contract-extract";
 
-/** One PDF of the lease (contract or addendum). Images can't carry page citations, so they are not sent. */
-export type ContractDoc = { bytes: Uint8Array; docId: string; title: string };
-export type ContractCitation = { docId: string; page: number; quote: string };
+/** One document of the lease (contract or addendum): a PDF, or the text of a Word file. Photos can't be cited, so they are not sent. */
+export type ContractDoc = { docId: string; title: string } & ({ bytes: Uint8Array } | { text: string });
+/** `page` is null for a Word file, which has no fixed pages. */
+export type ContractCitation = { docId: string; page: number | null; quote: string };
 export type ContractAnswer = { answer: string; citations: ContractCitation[] } | { notFound: true } | null;
 
 export const NOT_FOUND = "NOT_FOUND";
@@ -30,15 +31,18 @@ function logFailure(reason: string, error?: unknown) {
 function documentBlock(doc: ContractDoc): Anthropic.Beta.BetaRequestDocumentBlock {
   return {
     type: "document",
-    source: { type: "base64", media_type: "application/pdf", data: Buffer.from(doc.bytes).toString("base64") },
+    source:
+      "text" in doc
+        ? { type: "text", media_type: "text/plain", data: doc.text }
+        : { type: "base64", media_type: "application/pdf", data: Buffer.from(doc.bytes).toString("base64") },
     title: doc.title,
     citations: { enabled: true },
   };
 }
 
 /**
- * Answers a question about a lease from its PDFs, with the cited text and page of each source.
- * The answer holds only the text blocks that carry a page citation; uncited blocks are dropped.
+ * Answers a question about a lease from its documents, with the cited text of each source, and its page in a PDF.
+ * The answer holds only the text blocks that carry a citation; uncited blocks are dropped.
  * `{notFound: true}` when the model says NOT_FOUND or gives no citation (never an uncited answer).
  * `null` on refusal, any other stop reason, or any error. Never throws.
  */
@@ -63,7 +67,7 @@ export async function askContract(docs: ContractDoc[], question: string, client?
       return null;
     }
 
-    // The answer is built only from text blocks that carry a page citation into a known document:
+    // The answer is built only from text blocks that carry a citation into a known document:
     // an uncited sentence is never shown (Global Constraints). NOT_FOUND anywhere in the reply wins.
     let answer = "";
     let fullText = "";
@@ -74,10 +78,10 @@ export async function askContract(docs: ContractDoc[], question: string, client?
       fullText += block.text;
       const blockCites: ContractCitation[] = [];
       for (const c of block.citations ?? []) {
-        if (c.type !== "page_location") continue;
+        if (c.type !== "page_location" && c.type !== "char_location") continue;
         const doc = docs[c.document_index];
         if (!doc) continue;
-        blockCites.push({ docId: doc.docId, page: c.start_page_number, quote: c.cited_text.trim() });
+        blockCites.push({ docId: doc.docId, page: c.type === "page_location" ? c.start_page_number : null, quote: c.cited_text.trim() });
       }
       if (blockCites.length === 0) continue;
       answer += block.text;

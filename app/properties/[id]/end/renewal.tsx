@@ -1,16 +1,10 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
+import { CONTRACT_ACCEPT, checkContractFile, contentTypeOf, contractExtension } from "@/lib/contracts/drafts";
 import { createClient } from "@/lib/supabase/browser";
 import { approveRenewal, cancelRenewal, readRenewal, type RenewalFields } from "./actions";
 
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const EXT_BY_TYPE: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/png": "png",
-};
 
 /** The current lease values, already formatted for display ("כרגע: …"). */
 export type CurrentLeaseValues = Record<keyof RenewalFields, string | null>;
@@ -64,16 +58,15 @@ export function RenewalForm({
     setError(null);
     const file = inputRef.current?.files?.[0];
     if (!file) return setError("בחרו קובץ.");
-    const ext = EXT_BY_TYPE[file.type.toLowerCase()];
-    if (!ext) return setError(`הקובץ "${file.name}" אינו PDF או תמונה (JPEG או PNG).`);
-    if (file.size > MAX_FILE_BYTES) return setError(`הקובץ "${file.name}" גדול מ-20 מגה.`);
+    const problem = checkContractFile(file);
+    if (problem) return setError(problem);
+    const ext = contractExtension(file)!;
 
     setPhase("uploading");
     const path = `contracts/${crypto.randomUUID()}.${ext}`;
-    const contentType = ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg";
     const { error: uploadError } = await createClient()
       .storage.from("private")
-      .upload(path, file, { contentType, upsert: false });
+      .upload(path, file, { contentType: contentTypeOf(ext), upsert: false });
     if (uploadError) {
       setPhase("idle");
       return setError("ההעלאה נכשלה. בדקו את החיבור ונסו שוב.");
@@ -134,7 +127,7 @@ export function RenewalForm({
             id={`${uid}-file`}
             className="visually-hidden file-pick-input"
             type="file"
-            accept="application/pdf,image/jpeg,image/png"
+            accept={CONTRACT_ACCEPT}
             aria-label="קובץ הנספח או החוזה החדש"
             disabled={busy}
             aria-describedby={`${uid}-file-hint`}
@@ -152,7 +145,7 @@ export function RenewalForm({
                 נבחר: <bdi>{pickedName}</bdi>.{" "}
               </>
             ) : null}
-            <bdi dir="ltr">PDF, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה.
+            <bdi dir="ltr">PDF, Word, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה.
           </p>
         </div>
         {error && (

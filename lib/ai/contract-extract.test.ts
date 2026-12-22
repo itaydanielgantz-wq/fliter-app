@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DOCX_TYPE } from "@/lib/contracts/drafts";
 import type { AiClient } from "./client";
 import { extractContract } from "./contract-extract";
 import type { ContractFields } from "./schemas";
@@ -155,5 +158,17 @@ describe("extractContract", () => {
     const logged = JSON.stringify(errorSpy.mock.calls);
     expect(logged).not.toContain(Buffer.from(PDF.bytes).toString("base64"));
     expect(logged).not.toContain("המייסדים");
+  });
+
+  it("sends a Word file as its text; one that can't be read never reaches Claude", async () => {
+    const { client, parse } = mockClient(() => ({ stop_reason: "end_turn", stop_details: null, content: [], parsed_output: FIELDS }));
+    const bytes = new Uint8Array(readFileSync(path.join(process.cwd(), "e2e", "fixtures", "word-contract.docx")));
+    expect(await extractContract({ bytes, mediaType: DOCX_TYPE }, client)).toEqual(FIELDS);
+    const [block] = (parse.mock.calls[0][0] as Params).messages[0].content as { type: string; source: { type: string; data: string } }[];
+    expect(block).toMatchObject({ type: "document", source: { type: "text", media_type: "text/plain" } });
+    expect(block.source.data).toContain("המייסדים 7");
+
+    expect(await extractContract({ bytes: new TextEncoder().encode("junk"), mediaType: DOCX_TYPE }, client)).toBeNull();
+    expect(parse).toHaveBeenCalledTimes(1);
   });
 });

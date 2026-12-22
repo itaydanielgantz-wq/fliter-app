@@ -61,6 +61,7 @@ function attachedBytes(params: unknown): string {
   for (const m of messages) {
     if (!Array.isArray(m.content)) continue;
     for (const block of m.content as { type?: string; source?: { type?: string; data?: string } }[]) {
+      if (block.type === "document" && block.source?.type === "text") return block.source.data ?? ""; // a Word file's text
       if ((block.type === "document" || block.type === "image") && block.source?.type === "base64" && block.source.data) {
         return Buffer.from(block.source.data, "base64").toString("latin1");
       }
@@ -120,6 +121,12 @@ function questionText(params: unknown): string {
   return texts.map((b) => b.text ?? "").join(" ");
 }
 
+/** Is the first document sent as text (a Word file)? Then the API cites characters, not pages. */
+function firstIsText(params: unknown): boolean {
+  const content = (params as { messages?: { content?: { source?: { type?: string } }[] }[] }).messages?.at(-1)?.content;
+  return Array.isArray(content) && content[0]?.source?.type === "text";
+}
+
 const mockCreate = async (params: unknown) => {
   const question = questionText(params);
   if (question.includes(MOCK_QA_FAIL_MARKER)) {
@@ -137,13 +144,13 @@ const mockCreate = async (params: unknown) => {
           text: MOCK_QA_ANSWER,
           citations: [
             {
-              type: "page_location",
               cited_text: MOCK_QA_QUOTE,
               document_index: 0,
               document_title: null,
-              start_page_number: 1,
-              end_page_number: 2,
               file_id: null,
+              ...(firstIsText(params)
+                ? { type: "char_location", start_char_index: 0, end_char_index: MOCK_QA_QUOTE.length }
+                : { type: "page_location", start_page_number: 1, end_page_number: 2 }),
             },
           ],
         },
