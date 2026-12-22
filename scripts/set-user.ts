@@ -1,6 +1,6 @@
-// Creates a staff user (Tal or Li), or gives an existing one a new password.
+// Creates a staff user (Tal, Li or an admin), or gives an existing one a new password.
 //
-//   npm run user:set -- <username> --name <name> --role <tal|li> [--allow-remote]
+//   npm run user:set -- <username> --name <name> --role <tal|li|admin> [--allow-remote]
 //
 // Prints a new random password once. It is not saved anywhere: pass it on, and the user changes it under "החלפת סיסמה".
 import { randomInt } from "node:crypto";
@@ -14,8 +14,8 @@ const { values, positionals } = parseArgs({
 });
 const [username] = positionals;
 const email = username ? usernameToEmail(username) : null;
-if (!email || !values.name || (values.role !== "tal" && values.role !== "li")) {
-  console.error("usage: npm run user:set -- <username> --name <name> --role <tal|li> [--allow-remote]");
+if (!email || !values.name || !["tal", "li", "admin"].includes(values.role ?? "")) {
+  console.error("usage: npm run user:set -- <username> --name <name> --role <tal|li|admin> [--allow-remote]");
   process.exit(2);
 }
 
