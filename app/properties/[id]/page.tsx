@@ -8,7 +8,8 @@ import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { inBedek, leaseReminders, todayInIsrael } from "@/lib/leases/reminders";
 import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, type RenewalStatus } from "@/lib/leases/renewal";
-import { renewalMessage } from "@/lib/messages/templates";
+import { renewalMessage, tenantGreetingMessage } from "@/lib/messages/templates";
+import { waLink } from "@/lib/whatsapp/link";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
@@ -353,17 +354,30 @@ export default async function PropertyCardPage({
           <Section id="tenants" title="דיירים">
             {tenants.length ? (
               <ul className="stack" style={{ margin: 0, paddingInlineStart: "var(--space-5)" }}>
-                {tenants.map((t) => (
-                  <li key={t.id}>
-                    {t.name}
-                    {t.phone ? (
-                      <>
-                        {" · "}
-                        <span className="ltr">{t.phone}</span>
-                      </>
-                    ) : null}
-                  </li>
-                ))}
+                {tenants.map((t) => {
+                  const wa = t.phone ? waLink(t.phone, tenantGreetingMessage({ tenantName: t.name.split(" ")[0] })) : null;
+                  return (
+                    <li key={t.id}>
+                      {t.name}
+                      {t.phone ? (
+                        <>
+                          {" · "}
+                          <span className="ltr">{t.phone}</span>
+                        </>
+                      ) : (
+                        <span className="muted"> · חסר טלפון</span>
+                      )}
+                      {wa ? (
+                        <>
+                          {" "}
+                          <a className="btn btn-whatsapp" href={wa} target="_blank" rel="noopener noreferrer">
+                            וואטסאפ ל{t.name}
+                          </a>
+                        </>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="muted">אין דיירים פעילים.</p>
@@ -468,7 +482,14 @@ export default async function PropertyCardPage({
             <p className="muted" style={{ margin: 0 }}>
               בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו.
             </p>
-            <TenantLink leaseId={lease.id} origin={origin} token={lease.token} />
+            <TenantLink
+              leaseId={lease.id}
+              origin={origin}
+              token={lease.token}
+              address={property.address as string}
+              unit={(property.unit as string | null) ?? null}
+              tenants={tenants.map((t) => ({ name: t.name, phone: t.phone }))}
+            />
           </Section>
         )}
 

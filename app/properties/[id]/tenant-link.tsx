@@ -1,13 +1,30 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { tenantLinkMessage } from "@/lib/messages/templates";
+import { waLink } from "@/lib/whatsapp/link";
 import { regenerateTenantToken } from "./actions";
 
 /**
  * The tenant link `/t/<token>` with "העתק קישור" and "צור קישור חדש".
  * A new link makes the old one stop working, so Li confirms first (inline, in words).
+ * "שלח את הקישור בוואטסאפ ל<tenant>" opens WhatsApp on Li's or Tal's phone with the link in the message.
  */
-export function TenantLink({ leaseId, origin, token: initialToken }: { leaseId: string; origin: string; token: string }) {
+export function TenantLink({
+  leaseId,
+  origin,
+  token: initialToken,
+  address,
+  unit,
+  tenants = [],
+}: {
+  leaseId: string;
+  origin: string;
+  token: string;
+  address: string;
+  unit: string | null;
+  tenants?: { name: string; phone: string | null }[];
+}) {
   const [token, setToken] = useState(initialToken);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -41,6 +58,21 @@ export function TenantLink({ leaseId, origin, token: initialToken }: { leaseId: 
       <p className="ltr" data-testid="tenant-link" style={{ overflowWrap: "anywhere", margin: 0 }}>
         {url}
       </p>
+      {tenants.some((t) => t.phone) && (
+        <div className="btn-row" style={{ alignItems: "center" }}>
+          {tenants.map((t) => {
+            const href = t.phone
+              ? waLink(t.phone, tenantLinkMessage({ tenantName: t.name.split(" ")[0], address, unit, url }))
+              : null;
+            return href ? (
+              <a key={t.name} className="btn btn-whatsapp" href={href} target="_blank" rel="noopener noreferrer">
+                שלח את הקישור בוואטסאפ ל{t.name}
+              </a>
+            ) : null;
+          })}
+          <span className="muted">נפתח בוואטסאפ</span>
+        </div>
+      )}
       <div className="btn-row">
         <button type="button" className="btn btn-secondary" onClick={copy}>
           העתק קישור

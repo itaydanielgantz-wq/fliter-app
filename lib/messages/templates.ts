@@ -123,3 +123,30 @@ export function renewalMessage({
     SIGNATURE,
   );
 }
+
+/** A short hello to the tenant, for a quick WhatsApp from the apartment card. */
+export function tenantGreetingMessage({ tenantName }: { tenantName: string }): string {
+  return lines(`היי ${tenantName}, מה שלומך?`, SIGNATURE);
+}
+
+/** The tenant's own link, where they report a fault and follow their faults. */
+export function tenantLinkMessage({
+  tenantName,
+  address,
+  unit,
+  url,
+}: {
+  tenantName: string;
+  address: string;
+  unit?: string | null;
+  url: string;
+}): string {
+  return lines(
+    `היי ${tenantName}, מה שלומך?`,
+    `זה הקישור האישי שלך לדירה ב${addressWithUnit(address, unit)}:`,
+    url,
+    "דרכו אפשר לפתוח תקלה, לצרף תמונה ולראות מה קורה איתה.",
+    "שמרו אותו אצלכם. תודה!",
+    SIGNATURE,
+  );
+}

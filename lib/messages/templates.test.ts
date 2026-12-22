@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { bedekContractorMessage, ownerApprovalMessage, renewalMessage, tenantArrivalMessage, vendorGreetingMessage, vendorMessage } from "./templates";
+import {
+  bedekContractorMessage,
+  ownerApprovalMessage,
+  renewalMessage,
+  tenantArrivalMessage,
+  tenantGreetingMessage,
+  tenantLinkMessage,
+  vendorGreetingMessage,
+  vendorMessage,
+} from "./templates";
 
 const SIGNATURE = "טל ולי";
 
@@ -85,6 +94,25 @@ describe("renewalMessage", () => {
     expect(msg).toContain("ביאליק 15, דירה 3");
     expect(msg).toContain("06/03/2027");
     expect(msg).toContain("לחדש");
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+});
+
+describe("tenantLinkMessage", () => {
+  const msg = tenantLinkMessage({ tenantName: "רוני", address: "ביאליק 15", unit: "3", url: "https://fliter.example/t/abc" });
+  it("names the tenant and the apartment, gives the link for reporting a fault, is signed טל ולי", () => {
+    expect(msg).toContain("רוני");
+    expect(msg).toContain("ביאליק 15, דירה 3");
+    expect(msg).toContain("https://fliter.example/t/abc");
+    expect(msg).toContain("תקלה");
+    expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
+  });
+});
+
+describe("tenantGreetingMessage", () => {
+  it("is a short hello by first name, signed טל ולי", () => {
+    const msg = tenantGreetingMessage({ tenantName: "רוני" });
+    expect(msg.startsWith("היי רוני")).toBe(true);
     expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
   });
 });
