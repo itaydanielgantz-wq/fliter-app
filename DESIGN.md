@@ -224,13 +224,6 @@ main cards of a page (KPI cards, section cards, result groups), not on rows, but
 The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartments that bring in money.
 Only figures derived from existing data (no collection or invoices). Order, top to bottom:
 
-**One screen** (`.dash-first.dash-fit`, Li's screen from 1280px wide and 560px high): the header, the hero, the tiles and
-"לטפל היום" fill exactly the visible height, with the diary beside the hero and the tiles. Nothing is cut at the
-bottom: the dots stretch with the height, a long diary scrolls inside its card, and the tile lists open upwards. The
-income number follows the card's width and never touches the chart. The last row comes under the fold. Low screens
-(720px and less) get a tighter version. The top bar and the content share one width (1600px), so their edges line up.
-On a phone and a tablet the page scrolls as usual.
-
 1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
    time in mono; "חוזה שכירות חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
@@ -239,7 +232,7 @@ On a phone and a tablet the page scrolls as usual.
      bordered button (`.kpi-stat`): תפוסה. Faults and ending leases are not repeated here, they have tiles.
    - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
      its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
-     6 months on a phone and in the narrow card of a small laptop. Each month keeps its amount for screen readers.
+     6 months on a phone. Each month keeps its amount for screen readers.
    - under both, the **strip** (`.hero-strip`): "קידום העסק", with a lime "לקידום" button to `/promotion`. This is about
      marketing the Fliter company itself, not an apartment.
      `/promotion` lists the month's posts by week, a card for each network with "טיוטה" and a lime "העתקה". It never

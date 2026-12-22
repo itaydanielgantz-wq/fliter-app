@@ -61,14 +61,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
 
     // Income by month: 12 bars (the last 6 on a phone), this month last.
     const chart = section(page, "הכנסה צפויה לפי חודש").getByRole("list");
-    // Six months on a phone and in the narrow card of a small laptop, the whole year on a wider screen.
-    await expect(chart.getByRole("listitem")).toHaveCount(6);
-    if (!isMobile) {
-      const small = page.viewportSize()!;
-      await page.setViewportSize({ width: 1600, height: 900 });
-      await expect(chart.getByRole("listitem")).toHaveCount(12);
-      await page.setViewportSize(small);
-    }
+    await expect(chart.getByRole("listitem")).toHaveCount(isMobile ? 6 : 12);
     await expect(chart.getByRole("listitem").last()).toHaveClass(/is-current/);
 
     // Leases ending: bialik, nobody asked the tenant yet; dizengoff (355 days) is not there.
@@ -98,7 +91,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
     if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
-    // Under the hero: the tiles; "לטפל היום" beside them. Side by side on a desktop, stacked on a phone without a sideways scroll.
+    // Under the hero: the tiles, then "לטפל היום". Side by side on a desktop, stacked on a phone without a sideways scroll.
     const hero = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
     const dots = await chart.boundingBox();
     const income = await kpi("שכר דירה צפוי החודש").boundingBox();
@@ -106,15 +99,12 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     const last = await tile(page, "דירות פנויות").root.boundingBox();
     const work = await section(page, "לטפל היום").boundingBox();
     expect(first!.y).toBeGreaterThan(hero!.y + hero!.height - 1);
+    expect(work!.y).toBeGreaterThan(last!.y + last!.height - 1);
     if (isMobile) {
-      expect(work!.y).toBeGreaterThan(last!.y + last!.height - 1);
       expect(dots!.y).toBeGreaterThan(income!.y + income!.height - 1);
       expect(last!.y).toBeGreaterThan(first!.y + first!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     } else {
-      // The diary stands beside the income card, on the same line.
-      expect(Math.abs(work!.y - hero!.y)).toBeLessThanOrEqual(1);
-      expect(work!.x + work!.width).toBeLessThanOrEqual(hero!.x);
       expect(dots!.x + dots!.width).toBeLessThan(income!.x + 1); // the chart sits to the left of the numbers (RTL)
       expect(Math.abs(first!.y - last!.y)).toBeLessThan(2);
     }
@@ -161,44 +151,6 @@ test("resting the mouse on a tile opens its list, leaving closes it, a click kee
   await expect(list).toBeVisible();
   await page.getByRole("heading", { level: 1 }).click();
   await expect(list).toBeHidden();
-});
-
-test("the first screen fits whole on common computer screens", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the phone scrolls");
-  for (const [width, height] of [
-    [1280, 585],
-    [1366, 633],
-    [1440, 789],
-    [1536, 730],
-    [1891, 907],
-    [2560, 1300],
-  ]) {
-    await page.setViewportSize({ width, height });
-    await page.goto("/");
-    await page.waitForLoadState("networkidle"); // the edits below must come after React has taken over
-    // The income of the real portfolio has six digits; the seed's has five.
-    await page.locator(".kpi-hero .kpi-value .ltr").evaluate((el) => (el.textContent = "235,610 ₪"));
-    await page.locator(".dot-tag").evaluate((el) => (el.textContent = "235,610 ₪"));
-    const seen = await page.evaluate(() => {
-      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-      const cut = (selector: string) => {
-        const el = document.querySelector(selector)!;
-        return el.scrollHeight - el.clientHeight;
-      };
-      const [number, tag] = [box(".kpi-hero .kpi-value"), box(".dot-tag")];
-      return {
-        bottom: Math.max(box(".dash-tiles").bottom, box("#home-todo").bottom),
-        cut: Math.max(cut(".hero"), cut(".hero-body"), document.documentElement.scrollWidth - window.innerWidth),
-        apart: number.left >= tag.right || number.right <= tag.left,
-        edges: Math.round(Math.abs(box(".topbar-greeting").right - box(".hero").right)),
-      };
-    });
-    const size = `${width}x${height}`;
-    expect(seen.bottom, `${size}: the cards end inside the screen`).toBeLessThanOrEqual(height);
-    expect(seen.cut, `${size}: nothing is cut`).toBeLessThanOrEqual(1);
-    expect(seen.apart, `${size}: the chart's tag is clear of the number`).toBe(true);
-    expect(seen.edges, `${size}: the top bar lines up with the cards`).toBeLessThanOrEqual(1);
-  }
 });
 
 test("the diary: a task, a meeting and a conference, each in its place until it is done; the other one sees them", async ({ page, browser, isMobile }, testInfo) => {
