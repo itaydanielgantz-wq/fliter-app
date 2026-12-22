@@ -1,4 +1,7 @@
 import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { NOT_MOVED, TABLES, USER_COLUMNS } from "@/lib/transfer/tables";
 import { serviceClient } from "./env";
@@ -21,9 +24,14 @@ describe("lib/transfer/tables", () => {
   it("refuses to load into a database that already has data", async () => {
     const before = await serviceClient().from("properties").select("id", { count: "exact", head: true });
     expect(before.count).toBeGreaterThan(0);
-    const dir = execSync("mktemp -d", { encoding: "utf8" }).trim();
-    execSync(`npx tsx scripts/move-data.ts export ${dir}/out`, { stdio: "pipe" });
-    expect(() => execSync(`npx tsx scripts/move-data.ts import ${dir}/out`, { stdio: "pipe" })).toThrow(/not empty/);
+    // An empty dump is enough: the refusal comes before anything in it is used. No copy of the database is made.
+    const dir = mkdtempSync(path.join(tmpdir(), "transfer-"));
+    try {
+      writeFileSync(path.join(dir, "data.json"), JSON.stringify({ users: [], tables: {}, files: [] }));
+      expect(() => execSync(`npx tsx scripts/move-data.ts import ${dir}`, { stdio: "pipe" })).toThrow(/not empty/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
     const after = await serviceClient().from("properties").select("id", { count: "exact", head: true });
     expect(after.count).toBe(before.count);
   }, 60_000);

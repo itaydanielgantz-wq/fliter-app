@@ -189,7 +189,7 @@ a {
 }
 
 :focus-visible {
-  outline: none;
+  outline: 2px solid transparent; /* shown in the system color where box-shadow is off (Windows high contrast) */
   box-shadow: var(--focus-ring);
 }
 
@@ -238,6 +238,14 @@ a {
   color: var(--color-on-primary);
   border-color: var(--color-lime-border);
   box-shadow: var(--lime-glow);
+}
+/* Its text ends with a person's name, so on a phone it can need a second line. */
+.btn-whatsapp {
+  max-width: 100%;
+  padding-block: var(--space-2);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
 }
 .btn-primary:hover,
 .btn-whatsapp:hover {
@@ -375,7 +383,7 @@ a {
 .textarea:focus {
   border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .field-hint {
@@ -861,6 +869,7 @@ a {
   outline: none;
 }
 .tab:focus-visible .tab-icon {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1192,6 +1201,7 @@ a {
   border-color: var(--color-accent);
 }
 .chip-choice:has(input:focus-visible) {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1236,6 +1246,7 @@ a {
   cursor: pointer;
 }
 .file-pick-input:focus-visible + .file-pick {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 

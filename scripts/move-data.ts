@@ -89,19 +89,21 @@ async function importData(client: SupabaseClient) {
   const uploaded: string[] = [];
   const written: { table: Table; keys: unknown[] }[] = [];
   try {
+    // Each path and key is noted before it is sent: a write can succeed with its answer lost on the way. The target
+    // was empty, so removing something that never arrived is harmless.
     for (const [i, f] of dump.files.entries()) {
+      uploaded.push(f.path);
       const { error } = await client.storage
         .from(BUCKET)
         .upload(f.path, readFileSync(path.join(dir, "files", String(i))), { contentType: f.type, upsert: false });
       if (error) throw new Error(`file ${i + 1}: ${error.message}`);
-      uploaded.push(f.path);
     }
     for (const t of TABLES) {
       for (let i = 0; i < tables[t].length; i += PAGE) {
         const rows = tables[t].slice(i, i + PAGE);
+        written.push({ table: t, keys: rows.map((r) => r[keyOf(t)]) });
         const { error } = await client.from(t).insert(rows);
         if (error) throw new Error(`${t}: ${error.message}`);
-        written.push({ table: t, keys: rows.map((r) => r[keyOf(t)]) });
       }
     }
     const sizes = new Map((await listFiles(client)).map((f) => [f.path, f.size]));

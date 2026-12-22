@@ -182,6 +182,17 @@ test.describe("desktop (Li)", () => {
 test.describe("mobile (Tal)", () => {
   test.skip(({ isMobile }) => !isMobile, "Tal's photo upload is tested at 375px");
 
+  test("the WhatsApp buttons stay inside their cards, also with a long tenant name", async ({ page }) => {
+    await page.goto("/properties/00000000-0000-4000-8000-0000000000c1");
+    const buttons = page.locator(".btn-whatsapp");
+    expect(await buttons.count()).toBeGreaterThan(0);
+    for (const button of await buttons.all()) {
+      const [b, card] = await button.evaluate((el) => [el, el.closest(".card")!].map((e) => e.getBoundingClientRect().toJSON()));
+      expect(b.left).toBeGreaterThanOrEqual(card.left);
+      expect(b.right).toBeLessThanOrEqual(card.right);
+    }
+  });
+
   test("upload a handover photo from the phone, and it appears on the card", async ({ page }) => {
     const propertyId = SEED_PROPERTIES.herzl.id;
     const svc = serviceClient();
