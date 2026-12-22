@@ -37,8 +37,9 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
 
   // The export (a download) and the contract reads (called with fetch) check the session themselves and answer
-  // 401: signed-out callers get that, not a redirect to the login page.
-  const answers401 = pathname === "/api/export" || pathname.startsWith("/api/contracts/");
+  // 401: signed-out callers get that, not a redirect to the login page. The backup has no session: it checks its token.
+  const answers401 =
+    pathname === "/api/export" || pathname === "/api/backup" || pathname.startsWith("/api/contracts/");
   if (!signedIn && !isPublic(pathname) && !answers401) {
     const redirect = NextResponse.redirect(new URL("/login", request.url));
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
