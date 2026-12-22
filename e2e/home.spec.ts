@@ -231,11 +231,21 @@ test("an urgent fault is under דחוף ולא טופל", async ({ page }) => {
   }
 });
 
-test("לקידום opens the page for promoting the company", async ({ page }) => {
+test("לקידום opens the company's posts, and העתקה copies one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   await page.getByRole("link", { name: "לקידום" }).click();
   await expect(page).toHaveURL(/\/promotion$/);
   await expect(page.getByRole("heading", { name: "קידום העסק", level: 1 })).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect(page.getByText("טיוטה", { exact: true })).toHaveCount(8);
+  const post = page.getByRole("article", { name: "לינקדין: התיקון החמישי" });
+  await post.getByRole("button", { name: /העתקה/ }).click();
+  await expect(post.getByRole("status")).toHaveText("הטקסט הועתק.");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.startsWith("מתי מפסיקים לתקן ומתחילים להחליף?")).toBe(true);
+  expect(copied).not.toContain("תמונה:");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("every status is the same gray glass pill, a red light marks what needs attention, and every action is lime", async ({ page }) => {
