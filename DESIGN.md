@@ -224,10 +224,13 @@ main cards of a page (KPI cards, section cards, result groups), not on rows, but
 The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartments that bring in money.
 Only figures derived from existing data (no collection or invoices). Order, top to bottom:
 
-On a laptop screen (from 1024px wide, up to 1000px high) the same cards in the same order get a little lower: the title
-and the date on one line without the eyebrow, a smaller income number, tighter hero, tiles and rows. At about 1900x900 the
-diary's form and today's rows show without scrolling; "בהמשך" and the last row may be under the fold. Itay rejected a
-side-by-side one-screen layout (22.12), so cards keep their place and full width.
+**Glass look (22.12, `app/glass.css`, loaded after `globals.css` and winning over it):** the page is one large smoked-glass
+frame over a gray living room (`public/brand/room-day.webp`, `room-night.webp`, rendered by us). The layout idea comes from
+a paid component Itay pointed to; its code and pictures are not used. From 1024px the menu is a rail with each word under
+its icon (no counts list, no collapse) and only the frame's inside scrolls. From 1100px the dashboard has three columns:
+portfolio dial (`Dial`) and recent activity at the start, income as **bars** with promotion and repeating faults under it,
+the three tiles over the diary at the end. It fits the window; the diary and the activity scroll inside their cards.
+Below 1024px the cards stack in the order below. Where the list below says dots, donut or strip, read bars, dial and card.
 
 1. **Page header** (`.dash-header`): a small eyebrow "פליטר / לוח בקרה", "לוח בקרה" big (44px), today's date and the
    time in mono; "חוזה שכירות חדש" (secondary pill) and "+ פתיחת תקלה" (lime pill).

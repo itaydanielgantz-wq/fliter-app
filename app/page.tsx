@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { DiaryForm } from "@/components/DiaryForm";
+import { Dial } from "@/components/Dial";
 import { Icon } from "@/components/Icon";
 import { PopTile } from "@/components/PopTile";
 import { finishReminder } from "@/app/voice/actions";
@@ -43,10 +44,7 @@ import {
 } from "@/lib/leases/renewal";
 import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
-import {
-  RECURRING_WINDOW_DAYS,
-  recurringFaults,
-} from "@/lib/tickets/flags";
+import { RECURRING_WINDOW_DAYS, recurringFaults } from "@/lib/tickets/flags";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { isNeglected } from "@/lib/tickets/stage";
@@ -173,8 +171,6 @@ function Panel({
   );
 }
 
-/** The hero chart: each month is a column of dots, filled up to its share of the best month. */
-const DOT_ROWS = 10;
 /** An ISO time → "21/12/2026 14:05" in Israel time. */
 function when(iso: string): string {
   const local = isoToIsraelLocal(iso); // YYYY-MM-DDTHH:mm
@@ -398,16 +394,6 @@ export default async function HomePage() {
     },
     { label: "פנויות", count: stats.vacant, cls: "tone-vacant" },
   ];
-  let acc = 0;
-  const stops = donut
-    .map((d) => {
-      const from = stats.total ? (acc / stats.total) * 100 : 0;
-      acc += d.count;
-      const to = stats.total ? (acc / stats.total) * 100 : 0;
-      return `var(--${d.cls}) ${from}% ${to}%`;
-    })
-    .join(", ");
-
   const todayLabel = new Intl.DateTimeFormat("he-IL", {
     timeZone: "Asia/Jerusalem",
     weekday: "long",
@@ -468,7 +454,9 @@ export default async function HomePage() {
         <span className={`status ${late ? "status-attention" : "status-todo"}`}>
           {late ? "היה ל-" : null}
           {e.due_date === today ? "היום" : null}
-          {day && e.due_date !== today ? <span className="ltr">{day}</span> : null}
+          {day && e.due_date !== today ? (
+            <span className="ltr">{day}</span>
+          ) : null}
           {day ? null : "בלי תאריך"}
           {time ? (
             <>
@@ -538,43 +526,27 @@ export default async function HomePage() {
               )}
             </span>
           </Link>
-          <div className="hero-stats">
-            <Link
-              className="kpi kpi-stat"
-              href="/properties?status=occupied"
-            >
-              <span className="kpi-label">תפוסה</span>
-              <span className="kpi-value">{occupancy}%</span>
-              <span className="kpi-sub">
-                {stats.occupied} מתוך {stats.total} דירות מושכרות
-              </span>
-              <Icon name="chevron" className="kpi-go" />
-            </Link>
-          </div>
         </nav>
         <ol
-          className="income-chart dot-chart"
+          className="income-chart bar-chart"
           aria-label="הכנסה צפויה לפי חודש"
         >
           {months.map((m) => {
-            const n =
-              m.total > 0
-                ? Math.max(1, Math.round((m.total / peak) * DOT_ROWS))
-                : 0;
+            const share =
+              m.total > 0 ? Math.max(3, Math.round((m.total / peak) * 100)) : 0;
             return (
               <li
                 key={m.month}
                 className={m.current ? "is-current" : undefined}
               >
-                {m.current ? (
-                  <span className="dot-tag ltr" aria-hidden="true">
-                    {formatShekels(m.total)}
+                <span className="bar-track" aria-hidden="true">
+                  <span className="bar" style={{ blockSize: `${share}%` }}>
+                    {m.current ? (
+                      <span className="bar-tag ltr">
+                        {formatShekels(m.total)}
+                      </span>
+                    ) : null}
                   </span>
-                ) : null}
-                <span className="dot-col" aria-hidden="true">
-                  {Array.from({ length: DOT_ROWS }, (_, i) => (
-                    <span key={i} className={i < n ? "is-on" : undefined} />
-                  ))}
                 </span>
                 <span className="income-month">{shortMonth(m.month)}</span>
                 <span className="visually-hidden">
@@ -585,17 +557,28 @@ export default async function HomePage() {
           })}
         </ol>
       </div>
-      <div className="hero-strip">
-        <span className="hero-strip-icon" aria-hidden="true">
-          <Icon name="megaphone" />
-        </span>
-        <p>
-          <b>קידום העסק</b>: שיווק חברת פליטר בפייסבוק ובלינקדין.
-        </p>
-        <Link className="btn btn-primary btn-sm" href="/promotion">
-          לקידום
-        </Link>
+    </section>
+  );
+
+  const promotion = (
+    <section
+      id="home-promotion"
+      className="card dash-panel promo-card reveal"
+      style={order(1)}
+      aria-labelledby="home-promotion-title"
+    >
+      <span className="hero-strip-icon" aria-hidden="true">
+        <Icon name="megaphone" />
+      </span>
+      <div className="dash-item-main">
+        <h2 id="home-promotion-title" className="card-title">
+          קידום העסק
+        </h2>
+        <span className="muted">שיווק פליטר בפייסבוק ובלינקדין</span>
       </div>
+      <Link className="btn btn-primary btn-sm" href="/promotion">
+        לקידום
+      </Link>
     </section>
   );
 
@@ -622,7 +605,7 @@ export default async function HomePage() {
         </div>
       </header>
 
-      <div className="dash">
+      <div className={user.role === "tal" ? "dash dash-tal" : "dash"}>
         {user.role === "tal" ? (
           <Panel
             id="home-target"
@@ -688,298 +671,299 @@ export default async function HomePage() {
           </Panel>
         ) : null}
 
-        {user.role === "li" ? hero : null}
-
-        <div className="dash-tiles reveal" style={order(1)}>
-          <PopTile
-            id="home-faults"
-            title="תקלות"
-            detail={
-              fresh.length === 0
-                ? "תקלות פתוחות"
-                : fresh.length === 1
-                  ? "פתוחות, מהן אחת חדשה"
-                  : `פתוחות, מהן ${fresh.length} חדשות`
-            }
-            count={faults.length}
-            alert={faults.some(needsAttention)}
-          >
-            {faults.length === 0 ? (
-              <Empty>אין תקלות פתוחות</Empty>
-            ) : (
-              <ul className="dash-list">
-                {faults.map((t) => faultRow(t, faultLabel(t), needsAttention(t)))}
-              </ul>
-            )}
-            <Link href="/tickets">לכל התקלות</Link>
-          </PopTile>
-
-          <PopTile
-            id="home-ending"
-            title="דירות לפני סיום חוזה"
-            detail={`ב-${END_REMINDER_DAYS} הימים הקרובים`}
-            count={ending.length}
-            alert={ending.some(
-              (l) =>
-                leaseAlerts.has(l.lease.id) ||
-                l.reminders.some((r) => r.overdue),
-            )}
-          >
-            {ending.length === 0 ? (
-              <Empty>אין חוזים שמסתיימים בקרוב</Empty>
-            ) : (
-              <ul className="dash-list">
-                {ending.map(({ lease, reminders }) => {
-                  const p = one(lease.properties);
-                  const rent = toMoney(lease.rent);
-                  const alert = leaseAlerts.get(lease.id);
-                  return (
-                    <li key={lease.id}>
-                      <div className="dash-item-main">
-                        <b>{apartment(p)}</b>
-                        <span className="muted">
-                          {p?.city}
-                          {rent ? (
-                            <>
-                              {" · "}
-                              <span className="ltr">{formatShekels(rent)}</span>
-                            </>
-                          ) : null}
+        <div className="dash-cols">
+          <div className="dash-col dash-col-money">
+            {hero}
+            <div className="dash-pair">
+              {promotion}
+              <Panel
+                id="home-recurring"
+                title="תקלות חוזרות"
+                index={4}
+                count={recurring.length}
+              >
+                {recurring.length === 0 ? (
+                  <Empty>
+                    אין תקלות שחזרו שלוש פעמים ב-{RECURRING_WINDOW_DAYS} יום
+                  </Empty>
+                ) : (
+                  <ul className="dash-list">
+                    {recurring.map(({ last, count }) => (
+                      <li key={last.id}>
+                        <div className="dash-item-main">
+                          <b>{apartment(one(last.properties))}</b>
+                          <span className="muted">{last.category}</span>
+                        </div>
+                        <span className="status status-attention">
+                          {count} פעמים ב-{RECURRING_WINDOW_DAYS} יום
                         </span>
-                      </div>
-                      {p ? (
                         <Link
                           className="btn btn-primary btn-sm"
-                          href={`/properties/${p.id}${alert ? "#renewal" : ""}`}
+                          href={`/tickets/${last.id}`}
+                        >
+                          לתקלה האחרונה
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            </div>
+          </div>
+          <div className="dash-col dash-col-work">
+            <div className="dash-tiles reveal" style={order(1)}>
+              <PopTile
+                id="home-faults"
+                title="תקלות"
+                detail={
+                  fresh.length === 0
+                    ? "תקלות פתוחות"
+                    : fresh.length === 1
+                      ? "פתוחות, מהן אחת חדשה"
+                      : `פתוחות, מהן ${fresh.length} חדשות`
+                }
+                count={faults.length}
+                alert={faults.some(needsAttention)}
+              >
+                {faults.length === 0 ? (
+                  <Empty>אין תקלות פתוחות</Empty>
+                ) : (
+                  <ul className="dash-list">
+                    {faults.map((t) =>
+                      faultRow(t, faultLabel(t), needsAttention(t)),
+                    )}
+                  </ul>
+                )}
+                <Link href="/tickets">לכל התקלות</Link>
+              </PopTile>
+
+              <PopTile
+                id="home-ending"
+                title="דירות לפני סיום חוזה"
+                detail={`ב-${END_REMINDER_DAYS} הימים הקרובים`}
+                count={ending.length}
+                alert={ending.some(
+                  (l) =>
+                    leaseAlerts.has(l.lease.id) ||
+                    l.reminders.some((r) => r.overdue),
+                )}
+              >
+                {ending.length === 0 ? (
+                  <Empty>אין חוזים שמסתיימים בקרוב</Empty>
+                ) : (
+                  <ul className="dash-list">
+                    {ending.map(({ lease, reminders }) => {
+                      const p = one(lease.properties);
+                      const rent = toMoney(lease.rent);
+                      const alert = leaseAlerts.get(lease.id);
+                      return (
+                        <li key={lease.id}>
+                          <div className="dash-item-main">
+                            <b>{apartment(p)}</b>
+                            <span className="muted">
+                              {p?.city}
+                              {rent ? (
+                                <>
+                                  {" · "}
+                                  <span className="ltr">
+                                    {formatShekels(rent)}
+                                  </span>
+                                </>
+                              ) : null}
+                            </span>
+                          </div>
+                          {p ? (
+                            <Link
+                              className="btn btn-primary btn-sm"
+                              href={`/properties/${p.id}${alert ? "#renewal" : ""}`}
+                            >
+                              לכרטיס הדירה
+                            </Link>
+                          ) : null}
+                          <span className="status-row">
+                            {reminders.map((r) => (
+                              <span
+                                key={r.kind}
+                                className={`status ${r.overdue ? "status-reminder-overdue" : "status-reminder"}`}
+                              >
+                                {reminderLabel(r)}
+                              </span>
+                            ))}
+                            {alert ? (
+                              <span className="status status-attention">
+                                {alert}
+                              </span>
+                            ) : lease.renewal_status ? (
+                              <span
+                                className={`status status-renewal-${lease.renewal_status}`}
+                              >
+                                {RENEWAL_LABELS[lease.renewal_status]}
+                              </span>
+                            ) : null}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <Link href="/properties?reminders=1">לכל התזכורות</Link>
+              </PopTile>
+
+              <PopTile
+                id="home-vacant"
+                title="דירות פנויות"
+                detail="בחיפוש שוכרים"
+                count={vacant.length}
+                alert={vacant.length > 0}
+              >
+                {vacant.length === 0 ? (
+                  <Empty>כל הדירות מושכרות</Empty>
+                ) : (
+                  <ul className="dash-list">
+                    {vacant.map(({ p, lastRent }) => (
+                      <li key={p.id}>
+                        <div className="dash-item-main">
+                          <b>{apartment(p)}</b>
+                          <span className="muted">
+                            {p.city} ·{" "}
+                            {lastRent ? (
+                              <>
+                                שכר אחרון{" "}
+                                <span className="ltr">
+                                  {formatShekels(lastRent)}
+                                </span>
+                              </>
+                            ) : (
+                              "אין חוזה קודם"
+                            )}
+                          </span>
+                        </div>
+                        <span className="status status-vacant">
+                          {PROPERTY_STATUS_LABELS.vacant}
+                        </span>
+                        <Link
+                          className="btn btn-primary btn-sm"
+                          href={`/properties/${p.id}`}
                         >
                           לכרטיס הדירה
                         </Link>
-                      ) : null}
-                      <span className="status-row">
-                        {reminders.map((r) => (
-                          <span
-                            key={r.kind}
-                            className={`status ${r.overdue ? "status-reminder-overdue" : "status-reminder"}`}
-                          >
-                            {reminderLabel(r)}
-                          </span>
-                        ))}
-                        {alert ? (
-                          <span className="status status-attention">
-                            {alert}
-                          </span>
-                        ) : lease.renewal_status ? (
-                          <span
-                            className={`status status-renewal-${lease.renewal_status}`}
-                          >
-                            {RENEWAL_LABELS[lease.renewal_status]}
-                          </span>
-                        ) : null}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <Link href="/properties?reminders=1">לכל התזכורות</Link>
-          </PopTile>
-
-          <PopTile
-            id="home-vacant"
-            title="דירות פנויות"
-            detail="בחיפוש שוכרים"
-            count={vacant.length}
-            alert={vacant.length > 0}
-          >
-            {vacant.length === 0 ? (
-              <Empty>כל הדירות מושכרות</Empty>
-            ) : (
-              <ul className="dash-list">
-                {vacant.map(({ p, lastRent }) => (
-                  <li key={p.id}>
-                    <div className="dash-item-main">
-                      <b>{apartment(p)}</b>
-                      <span className="muted">
-                        {p.city} ·{" "}
-                        {lastRent ? (
-                          <>
-                            שכר אחרון{" "}
-                            <span className="ltr">
-                              {formatShekels(lastRent)}
-                            </span>
-                          </>
-                        ) : (
-                          "אין חוזה קודם"
-                        )}
-                      </span>
-                    </div>
-                    <span className="status status-vacant">
-                      {PROPERTY_STATUS_LABELS.vacant}
-                    </span>
-                    <Link
-                      className="btn btn-primary btn-sm"
-                      href={`/properties/${p.id}`}
-                    >
-                      לכרטיס הדירה
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Link href="/properties?status=vacant">לכל הדירות הפנויות</Link>
-          </PopTile>
-        </div>
-
-        <Panel
-          id="home-todo"
-          title="לטפל היום"
-          index={2}
-          count={lateCount + todayItems.length}
-        >
-          <DiaryForm today={today} />
-          {lateCount > 0 ? (
-            <div className="diary-group">
-              <h3>דחוף ולא טופל</h3>
-              <ul className="dash-list">
-                {urgentFaults.map((t) => faultRow(t, "תקלה דחופה", true))}
-                {diary.overdue.map(entryRow)}
-              </ul>
-            </div>
-          ) : null}
-          <div className="diary-group">
-            <h3>היום</h3>
-            {todayItems.length === 0 ? (
-              <Empty>אין משימות או פגישות להיום</Empty>
-            ) : (
-              <ul className="dash-list">
-                {todayItems.map((i) =>
-                  "entry" in i
-                    ? entryRow(i.entry)
-                    : faultRow(
-                        i.visit,
-                        <>
-                          ביקור היום בשעה <span className="ltr">{i.at}</span>
-                        </>,
-                        false,
-                      ),
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </ul>
-            )}
-          </div>
-          {diary.later.length > 0 ? (
-            <div className="diary-group">
-              <h3>בהמשך</h3>
-              <ul className="dash-list">{diary.later.map(entryRow)}</ul>
+                <Link href="/properties?status=vacant">לכל הדירות הפנויות</Link>
+              </PopTile>
             </div>
-          ) : null}
-        </Panel>
 
-        {user.role === "tal" ? hero : null}
-
-        <div className="dash-row dash-row-3">
-          <Panel
-            id="home-portfolio"
-            title={
-              stats.total === 1
-                ? "התיק שלך: דירה אחת"
-                : `התיק שלך: ${stats.total} דירות`
-            }
-            index={3}
-            more={{ href: "/properties", label: "לכל הדירות" }}
-          >
-            <div className="portfolio-body">
-              <div
-                className="donut"
-                role="img"
-                aria-label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות עם חוזה בתוקף, ${stats.ending} מושכרות לקראת סיום חוזה, ${stats.vacant} פנויות`}
-                style={{
-                  background: stats.total
-                    ? `conic-gradient(${stops})`
-                    : undefined,
-                }}
-              >
-                <span className="donut-hole">
-                  <b className="ltr">{occupancy}%</b>
-                  <span>תפוסה</span>
-                </span>
-              </div>
-              <ul className="donut-legend">
-                {donut.map((d) => (
-                  <li key={d.label}>
-                    <span className={`kpi-dot ${d.cls}`} aria-hidden="true" />
-                    {d.label}
-                    <b>{d.count}</b>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Panel>
-          <Panel
-            id="home-recurring"
-            title="תקלות חוזרות"
-            index={4}
-            count={recurring.length}
-          >
-            {recurring.length === 0 ? (
-              <Empty>
-                אין תקלות שחזרו שלוש פעמים ב-{RECURRING_WINDOW_DAYS} יום
-              </Empty>
-            ) : (
-              <ul className="dash-list">
-                {recurring.map(({ last, count }) => (
-                  <li key={last.id}>
-                    <div className="dash-item-main">
-                      <b>{apartment(one(last.properties))}</b>
-                      <span className="muted">{last.category}</span>
-                    </div>
-                    <span className="status status-attention">
-                      {count} פעמים ב-{RECURRING_WINDOW_DAYS} יום
-                    </span>
-                    <Link
-                      className="btn btn-primary btn-sm"
-                      href={`/tickets/${last.id}`}
-                    >
-                      לתקלה האחרונה
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel id="home-activity" title="פעילות אחרונה" index={5}>
-            {events.length === 0 ? (
-              <Empty>עוד אין פעילות</Empty>
-            ) : (
-              <ol className="timeline">
-                {events.map((e) => {
-                  const t = one(e.tickets);
-                  return (
-                    <li key={e.id}>
-                      <span className="timeline-dot" aria-hidden="true" />
-                      <div className="dash-item-main">
-                        <span>
-                          {e.text ?? e.kind}
-                          {t ? (
+            <Panel
+              id="home-todo"
+              title="לטפל היום"
+              index={2}
+              count={lateCount + todayItems.length}
+            >
+              <DiaryForm today={today} />
+              {lateCount > 0 ? (
+                <div className="diary-group">
+                  <h3>דחוף ולא טופל</h3>
+                  <ul className="dash-list">
+                    {urgentFaults.map((t) => faultRow(t, "תקלה דחופה", true))}
+                    {diary.overdue.map(entryRow)}
+                  </ul>
+                </div>
+              ) : null}
+              <div className="diary-group">
+                <h3>היום</h3>
+                {todayItems.length === 0 ? (
+                  <Empty>אין משימות או פגישות להיום</Empty>
+                ) : (
+                  <ul className="dash-list">
+                    {todayItems.map((i) =>
+                      "entry" in i
+                        ? entryRow(i.entry)
+                        : faultRow(
+                            i.visit,
                             <>
-                              {" · "}
-                              <Link href={`/tickets/${t.id}`}>
-                                {t.category}
-                              </Link>
-                            </>
-                          ) : null}
-                        </span>
-                        <span className="muted">
-                          {t ? `${apartment(one(t.properties))} · ` : ""}
-                          <span className="ltr">{when(e.at)}</span>
-                        </span>
-                      </div>
+                              ביקור היום בשעה{" "}
+                              <span className="ltr">{i.at}</span>
+                            </>,
+                            false,
+                          ),
+                    )}
+                  </ul>
+                )}
+              </div>
+              {diary.later.length > 0 ? (
+                <div className="diary-group">
+                  <h3>בהמשך</h3>
+                  <ul className="dash-list">{diary.later.map(entryRow)}</ul>
+                </div>
+              ) : null}
+            </Panel>
+          </div>
+          <div className="dash-col dash-col-portfolio">
+            <Panel
+              id="home-portfolio"
+              title={
+                stats.total === 1
+                  ? "התיק שלך: דירה אחת"
+                  : `התיק שלך: ${stats.total} דירות`
+              }
+              index={3}
+              more={{ href: "/properties", label: "לכל הדירות" }}
+            >
+              <div className="portfolio-body">
+                <Dial
+                  percent={occupancy}
+                  label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות עם חוזה בתוקף, ${stats.ending} מושכרות לקראת סיום חוזה, ${stats.vacant} פנויות`}
+                />
+                <p className="dial-foot">
+                  <b>{stats.occupied}</b> מתוך {stats.total} דירות מושכרות
+                </p>
+                <ul className="donut-legend">
+                  {donut.map((d) => (
+                    <li key={d.label}>
+                      <span className={`kpi-dot ${d.cls}`} aria-hidden="true" />
+                      {d.label}
+                      <b>{d.count}</b>
                     </li>
-                  );
-                })}
-              </ol>
-            )}
-          </Panel>
+                  ))}
+                </ul>
+              </div>
+            </Panel>
+            <Panel id="home-activity" title="פעילות אחרונה" index={5}>
+              {events.length === 0 ? (
+                <Empty>עוד אין פעילות</Empty>
+              ) : (
+                <ol className="timeline">
+                  {events.map((e) => {
+                    const t = one(e.tickets);
+                    return (
+                      <li key={e.id}>
+                        <span className="timeline-dot" aria-hidden="true" />
+                        <div className="dash-item-main">
+                          <span>
+                            {e.text ?? e.kind}
+                            {t ? (
+                              <>
+                                {" · "}
+                                <Link href={`/tickets/${t.id}`}>
+                                  {t.category}
+                                </Link>
+                              </>
+                            ) : null}
+                          </span>
+                          <span className="muted">
+                            {t ? `${apartment(one(t.properties))} · ` : ""}
+                            <span className="ltr">{when(e.at)}</span>
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </Panel>
+          </div>
         </div>
       </div>
     </AppShell>

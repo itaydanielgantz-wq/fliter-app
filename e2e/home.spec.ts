@@ -41,20 +41,17 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
       await expect(kpi(label)).toHaveCount(1);
       return Number((await kpi(label).locator(".kpi-value").innerText()).replace(/[^\d.]/g, ""));
     };
-    expect(await kpiNumber("תפוסה")).toBeGreaterThan(0); // dizengoff and bialik are rented
-    await expect(kpi("תפוסה")).toContainText("דירות מושכרות");
     // This month's expected rent from the active leases (dizengoff 7,200 + bialik 5,800 in the seed, at least).
     expect(await kpiNumber("שכר דירה צפוי החודש")).toBeGreaterThanOrEqual(13000);
-    await expect(kpi("תפוסה")).toHaveAttribute("href", "/properties?status=occupied");
-    // The lease-end and fault counts moved to the tiles.
-    await expect(kpis.getByRole("link")).toHaveCount(2);
+    // The occupancy is in the dial, the lease-end and fault counts in the tiles.
+    await expect(kpis.getByRole("link")).toHaveCount(1);
     expect(await tileNumber(page, "תקלות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
     expect(await tileNumber(page, "דירות לפני סיום חוזה")).toBeGreaterThanOrEqual(1); // bialik (under the lock)
     expect(await tileNumber(page, "דירות פנויות")).toBeGreaterThanOrEqual(1); // herzl
     for (const name of ["תקלות", "דירות לפני סיום חוזה", "דירות פנויות"]) await expect(tile(page, name).list).toBeHidden();
     await expect(section(page, "דורש טיפול עכשיו")).toHaveCount(0);
 
-    // The portfolio: a donut with the occupancy, and the counts in words.
+    // The portfolio: a dial with the occupancy, and the counts in words.
     const portfolio = section(page, "התיק שלך", false);
     await expect(portfolio.getByRole("img", { name: /תפוסה/ })).toBeVisible();
     await expect(portfolio.getByRole("listitem").filter({ hasText: "פנויות" })).toBeVisible();
@@ -91,21 +88,23 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
     if (isMobile) await page.getByRole("button", { name: "סגירה" }).click();
 
-    // Under the hero: the tiles, then "לטפל היום". Side by side on a desktop, stacked on a phone without a sideways scroll.
+    // Three columns on a desktop (portfolio, income, tiles over "לטפל היום"), stacked on a phone without a sideways scroll.
     const hero = await section(page, "הכנסה צפויה לפי חודש").boundingBox();
-    const dots = await chart.boundingBox();
+    const bars = await chart.boundingBox();
     const income = await kpi("שכר דירה צפוי החודש").boundingBox();
     const first = await tile(page, "תקלות").root.boundingBox();
     const last = await tile(page, "דירות פנויות").root.boundingBox();
     const work = await section(page, "לטפל היום").boundingBox();
-    expect(first!.y).toBeGreaterThan(hero!.y + hero!.height - 1);
+    expect(bars!.y).toBeGreaterThan(income!.y + income!.height - 1);
     expect(work!.y).toBeGreaterThan(last!.y + last!.height - 1);
     if (isMobile) {
-      expect(dots!.y).toBeGreaterThan(income!.y + income!.height - 1);
+      expect(first!.y).toBeGreaterThan(hero!.y + hero!.height - 1);
       expect(last!.y).toBeGreaterThan(first!.y + first!.height - 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     } else {
-      expect(dots!.x + dots!.width).toBeLessThan(income!.x + 1); // the chart sits to the left of the numbers (RTL)
+      const portfolioBox = await portfolio.boundingBox();
+      expect(portfolioBox!.x).toBeGreaterThan(hero!.x + hero!.width - 1);
+      expect(first!.x + first!.width).toBeLessThan(hero!.x + 1);
       expect(Math.abs(first!.y - last!.y)).toBeLessThan(2);
     }
 
@@ -162,11 +161,14 @@ test("on a laptop screen the diary's form shows without scrolling, and the chart
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.waitForLoadState("networkidle"); // the edits below must come after React has taken over
-    await page.locator(".kpi-hero .kpi-value .ltr").evaluate((el) => (el.textContent = "₪ 235,610"));
-    await page.locator(".dot-tag").evaluate((el) => (el.textContent = "₪ 235,610"));
+    await page.locator(".kpi-hero .kpi-value .ltr").evaluate((el) => (el.textContent = "235,610 ₪"));
+    await page.locator(".bar-tag").evaluate((el) => (el.textContent = "235,610 ₪"));
     const number = (await page.locator(".kpi-hero .kpi-value").boundingBox())!;
-    const tag = (await page.locator(".dot-tag").boundingBox())!;
-    expect(tag.x + tag.width).toBeLessThan(number.x);
+    const tag = (await page.locator(".bar-tag").boundingBox())!;
+    const card = (await section(page, "הכנסה צפויה לפי חודש").boundingBox())!;
+    expect(tag.y).toBeGreaterThanOrEqual(number.y + number.height - 1);
+    expect(tag.x + tag.width).toBeLessThan(card.x + card.width);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     const form = (await page.getByRole("form", { name: "רישום ביומן" }).boundingBox())!;
     expect(form.y + form.height).toBeLessThan(height);
   }

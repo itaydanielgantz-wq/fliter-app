@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import { THEME_COLOR, THEME_COOKIE, themeFrom } from "@/lib/theme/theme";
 import "./globals.css";
+import "./glass.css";
 
 // Open Sans Hebrew for everything, the font of fliter.co.il, self-hosted from the files Itay sent (21.12.2026,
 // Apache 2.0, app/fonts/open-sans-hebrew/LICENSE.txt). Weights: 300, 400, 700, 800.
