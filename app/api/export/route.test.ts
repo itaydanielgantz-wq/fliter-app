@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { createServerClient } from "@supabase/ssr";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { EXPORT_TABLES } from "@/lib/export/tables";
 import { localSupabaseEnv, serviceClient } from "@/tests/db/env";
 import { PRIVATE_BUCKET, SEED_PROPERTIES, SEED_USERS } from "@/tests/fixtures/seed";
 
@@ -112,5 +113,14 @@ describe("GET /api/export", () => {
     expect(rows.some((r) => r.includes(SEED_PROPERTIES.bialik.id) && r.includes(SEED_PROPERTIES.bialik.address))).toBe(true);
 
     expect(strFromU8(zip[`files/${filePath}`])).toBe(fileBody);
+  });
+
+  it("sends the zip in pieces, without a fixed length (Vercel refuses more than 4.5 MB in one piece)", async () => {
+    await signIn("tal");
+    const res = await GET(fetchRequest());
+    expect(res.headers.get("content-length")).toBeNull();
+    let chunks = 0;
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) if (chunk.length) chunks++;
+    expect(chunks).toBeGreaterThan(EXPORT_TABLES.length);
   });
 });

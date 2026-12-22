@@ -1,4 +1,4 @@
-import { zipSync, strToU8, type Zippable } from "fflate";
+import { strToU8, Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { EXPORT_TABLES, toCsv } from "@/lib/export/tables";
 import { hebrewErrorPage, wantsHtml } from "@/lib/http/hebrew-page";
 import { createClient } from "@/lib/supabase/server";
@@ -8,8 +8,10 @@ import { createClient } from "@/lib/supabase/server";
 // (or /no-access when signed in as someone else); a fetch or download manager gets 401 with a Hebrew JSON error.
 // Everything is read with the RLS client as the signed-in user, never the service role.
 //
-// Stage A size (100+ apartments): the zip is built in memory. That is fine for tens of MB of contracts and
-// photos; if the bucket grows past a few hundred MB this should stream (fflate's async Zip) instead.
+// The zip is streamed, file by file: Vercel refuses a response over 4.5 MB that is sent in one piece, and the
+// contracts are far more than that. Only a few files are in memory at any moment.
+
+export const maxDuration = 300;
 
 const BUCKET = "private";
 const PAGE = 1000; // PostgREST's default max rows per request
@@ -65,38 +67,76 @@ export async function GET(request: Request): Promise<Response> {
   const { data: isAppUser } = await supabase.rpc("is_app_user");
   if (isAppUser !== true) return unauthorized(request, true);
 
-  const zip: Zippable = {};
+  // Tables and the list of files are read before the answer starts, so a failure here still gets an error page.
+  const tables: [name: string, csv: Uint8Array][] = [];
+  let paths: string[];
   try {
     for (const table of EXPORT_TABLES) {
       const rows = await readAll(supabase, table.name, table.columns.map(([c]) => c));
-      zip[`${table.name}.csv`] = strToU8(toCsv(table, rows));
+      tables.push([`${table.name}.csv`, strToU8(toCsv(table, rows))]);
     }
-
-    const paths = await listFiles(supabase);
-    for (let i = 0; i < paths.length; i += DOWNLOADS_AT_ONCE) {
-      await Promise.all(
-        paths.slice(i, i + DOWNLOADS_AT_ONCE).map(async (path) => {
-          const { data, error } = await supabase.storage.from(BUCKET).download(path);
-          if (error || !data) throw new Error(`export download failed: ${path}`);
-          // Photos and PDFs are already compressed: store them as they are.
-          zip[`files/${path}`] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }];
-        }),
-      );
-    }
+    paths = await listFiles(supabase);
   } catch (e) {
     console.error("[export] failed:", e instanceof Error ? e.message : "unknown");
     return hebrewErrorPage("הייצוא נכשל. נסו שוב.", 500);
   }
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
-  const body = zipSync(zip, { level: 6 });
-  return new Response(body, {
+  return new Response(zipStream(supabase, tables, paths), {
     status: 200,
     headers: {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="fliter-export-${today}.zip"`,
-      "Content-Length": String(body.byteLength),
       "Cache-Control": "no-store",
+    },
+  });
+}
+
+async function download(supabase: Client, path: string): Promise<Uint8Array> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path);
+  if (error || !data) throw new Error(`export download failed: ${path}`);
+  return new Uint8Array(await data.arrayBuffer());
+}
+
+/**
+ * The zip as a stream: the tables, then the files, a few at a time and only as fast as the browser takes them.
+ * A file that can't be read breaks the download off, so a partial zip never looks like a complete one.
+ */
+function zipStream(supabase: Client, tables: [string, Uint8Array][], paths: string[]): ReadableStream<Uint8Array> {
+  let next = 0;
+  let zip: Zip;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      zip = new Zip((error, chunk, final) => {
+        if (error) return controller.error(error);
+        controller.enqueue(chunk);
+        if (final) controller.close();
+      });
+      for (const [name, csv] of tables) {
+        const entry = new ZipDeflate(name, { level: 6 });
+        zip.add(entry);
+        entry.push(csv, true);
+      }
+    },
+    async pull() {
+      if (next >= paths.length) return zip.end();
+      const batch = paths.slice(next, next + DOWNLOADS_AT_ONCE);
+      next += batch.length;
+      try {
+        const files = await Promise.all(batch.map((path) => download(supabase, path)));
+        files.forEach((bytes, i) => {
+          // Photos and PDFs are already compressed: store them as they are.
+          const entry = new ZipPassThrough(`files/${batch[i]}`);
+          zip.add(entry);
+          entry.push(bytes, true);
+        });
+      } catch (e) {
+        console.error("[export] failed:", e instanceof Error ? e.message : "unknown");
+        throw e;
+      }
+    },
+    cancel() {
+      zip.terminate();
     },
   });
 }

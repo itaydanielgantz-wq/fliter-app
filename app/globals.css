@@ -189,7 +189,7 @@ a {
 }
 
 :focus-visible {
-  outline: none;
+  outline: 2px solid transparent; /* shown in the system color where box-shadow is off (Windows high contrast) */
   box-shadow: var(--focus-ring);
 }
 
@@ -375,7 +375,7 @@ a {
 .textarea:focus {
   border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .field-hint {
@@ -861,6 +861,7 @@ a {
   outline: none;
 }
 .tab:focus-visible .tab-icon {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1192,6 +1193,7 @@ a {
   border-color: var(--color-accent);
 }
 .chip-choice:has(input:focus-visible) {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1236,6 +1238,7 @@ a {
   cursor: pointer;
 }
 .file-pick-input:focus-visible + .file-pick {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
