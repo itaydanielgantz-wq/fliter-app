@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NOT_MOVED, TABLES, USER_COLUMNS } from "@/lib/transfer/tables";
 import { serviceClient } from "./env";
@@ -22,8 +23,12 @@ describe("lib/transfer/tables", () => {
     const before = await serviceClient().from("properties").select("id", { count: "exact", head: true });
     expect(before.count).toBeGreaterThan(0);
     const dir = execSync("mktemp -d", { encoding: "utf8" }).trim();
-    execSync(`npx tsx scripts/move-data.ts export ${dir}/out`, { stdio: "pipe" });
-    expect(() => execSync(`npx tsx scripts/move-data.ts import ${dir}/out`, { stdio: "pipe" })).toThrow(/not empty/);
+    try {
+      execSync(`npx tsx scripts/move-data.ts export ${dir}/out`, { stdio: "pipe" });
+      expect(() => execSync(`npx tsx scripts/move-data.ts import ${dir}/out`, { stdio: "pipe" })).toThrow(/not empty/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true }); // a full copy of the database must not stay in the temp folder
+    }
     const after = await serviceClient().from("properties").select("id", { count: "exact", head: true });
     expect(after.count).toBe(before.count);
   }, 60_000);
