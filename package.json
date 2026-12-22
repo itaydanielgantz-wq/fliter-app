@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "eval:extract": "tsx --conditions=react-server scripts/eval-extract.ts",
     "eval:qa": "tsx --conditions=react-server scripts/eval-qa.ts",
-    "import:apartments": "tsx scripts/import-apartments.ts"
+    "import:apartments": "tsx scripts/import-apartments.ts",
+    "attach:contracts": "tsx scripts/attach-contracts.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
