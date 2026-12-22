@@ -15,6 +15,14 @@ export function SectionTabs({ tabs, label }: { tabs: readonly { id: string; labe
     const sections = tabs.map((t) => document.getElementById(t.id)).filter((el): el is HTMLElement => el !== null);
     const observer = new IntersectionObserver(
       (entries) => {
+        // A short last section never reaches the middle of the screen: at the end of the page it is the one shown.
+        // This also covers a tap that landed before the page's scripts were ready.
+        const { scrollHeight, clientHeight, scrollTop } = document.documentElement;
+        const last = sections.at(-1);
+        if (last && scrollTop > 0 && scrollTop + clientHeight >= scrollHeight - 2) {
+          setActive(last.id);
+          return;
+        }
         const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (seen[0]) setActive(seen[0].target.id);
       },

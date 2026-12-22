@@ -9,6 +9,7 @@ import { inBedek, todayInIsrael } from "@/lib/leases/reminders";
 import { daysOpen, isRecurring, needsOwnerApproval, profit, RECURRING_WINDOW_DAYS } from "@/lib/tickets/flags";
 import { formatShekels, OPENED_BY_LABELS, PAYER_LABELS, toMoney, type Payer } from "@/lib/tickets/format";
 import { formatArrival, isoToIsraelLocal } from "@/lib/tickets/israel-time";
+import { isNeglected } from "@/lib/tickets/stage";
 import { isTicketStatus, TICKET_STATUS_LABELS, type TicketStatus } from "@/lib/tickets/status";
 import { formatIsraelDate } from "@/lib/tenant/format";
 import { createClient } from "@/lib/supabase/server";
@@ -50,6 +51,7 @@ type Ticket = {
   vendor_cost: number | string | null;
   payer: Payer | null;
   owner_charge: number | string | null;
+  commission: number | string | null;
   opened_by: "tenant" | "staff";
   urgency: Urgency | null;
   triage: unknown;
@@ -98,7 +100,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { data: row } = await supabase
     .from("tickets")
     .select(
-      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
+      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -112,7 +114,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       supabase.from("ticket_photos").select("id, path").eq("ticket_id", id),
       supabase.from("ticket_events").select("id, kind, text, at, by_user").eq("ticket_id", id).order("at", { ascending: true }),
       supabase.from("app_users").select("user_id, name"),
-      supabase.from("vendors").select("id, name, phone, trades").order("name"),
+      supabase.from("vendors").select("id, name, phone, trades, commission_percent").order("name"),
       supabase
         .from("tickets")
         .select("id, category, status, created_at, vendor_cost")
@@ -130,7 +132,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const createdOn = todayInIsrael(new Date(ticket.created_at));
   const address = property.unit ? `${property.address}, ${property.city}, דירה ${property.unit}` : `${property.address}, ${property.city}`;
   const description = ticket.description ?? "";
-  const vendors = (vendorRows ?? []) as VendorOption[];
+  const vendors = (vendorRows ?? []) as (VendorOption & { commission_percent: number | string | null })[];
   const vendor = vendors.find((v) => v.id === ticket.vendor_id) ?? null;
   // AI triage: a stored suggestion (only applied once Li confirms it).
   const parsedTriage = TriageSchema.safeParse(ticket.triage);
@@ -139,6 +141,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const triageVendor = triage?.vendorId ? (vendors.find((v) => v.id === triage.vendorId) ?? null) : null;
   const names = new Map(((userRows ?? []) as { user_id: string; name: string }[]).map((u) => [u.user_id, u.name]));
   const events = (eventRows ?? []) as Event[];
+
+  const neglected = isNeglected(ticket, events.at(-1)?.at ?? null, new Date());
 
   // 1. Bedek: on the day the fault was opened.
   const bedek = inBedek(property, createdOn);
@@ -167,7 +171,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const limit = toMoney(property.approval_limit) ?? DEFAULT_APPROVAL_LIMIT;
   const vendorCost = toMoney(ticket.vendor_cost);
   const ownerCharge = toMoney(ticket.owner_charge);
-  const finalProfit = profit(ownerCharge, vendorCost);
+  const commission = toMoney(ticket.commission);
+  const finalProfit = profit(ownerCharge, vendorCost, commission);
 
   return (
     <AppShell current="/tickets" user={user}>
@@ -179,6 +184,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <p className="status-row" style={{ margin: 0 }}>
             <StatusLabel status={status} />
             {!closed && <span className="muted">פתוחה {daysOpen(ticket.created_at, now)} ימים</span>}
+            {neglected && <span className="status status-attention">לא טופלה שבוע</span>}
             {recurring && <span className="status status-attention">תקלה חוזרת</span>}
             {ticket.urgency && <span className={`status status-urgency-${ticket.urgency}`}>{URGENCY_LABELS[ticket.urgency]}</span>}
           </p>
@@ -385,11 +391,13 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               <dd>{ticket.payer ? PAYER_LABELS[ticket.payer] : "לא נרשם"}</dd>
               <dt>חיוב בעל הדירה</dt>
               <dd>{ownerCharge !== null ? <span className="ltr">{formatShekels(ownerCharge)}</span> : "לא נרשם"}</dd>
+              <dt>עמלה מהספק</dt>
+              <dd>{commission !== null ? <span className="ltr">{formatShekels(commission)}</span> : "לא נרשמה"}</dd>
               <dt>רווח</dt>
               <dd>{finalProfit !== null ? <strong>רווח: {formatShekels(finalProfit)}</strong> : "לא ידוע"}</dd>
             </dl>
           ) : (
-            <CloseStep ticketId={ticket.id} />
+            <CloseStep key={vendor?.id ?? "none"} ticketId={ticket.id} commissionPercent={toMoney(vendor?.commission_percent)} />
           )}
         </Section>
 

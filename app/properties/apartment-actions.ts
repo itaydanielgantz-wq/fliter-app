@@ -7,6 +7,7 @@ import { requireAppUser } from "@/lib/auth";
 import { APARTMENT_FORM_FIELDS, readApartmentForm, type ApartmentFormValues } from "@/lib/properties/form";
 import { apartmentForEdit } from "@/lib/properties/form-server";
 import { createClient } from "@/lib/supabase/server";
+import { restageApartment } from "@/lib/tickets/stage-server";
 
 export type ApartmentFormState = { status: "idle" } | { status: "error"; message: string; values: ApartmentFormValues };
 
@@ -47,6 +48,7 @@ export async function saveApartment(_prev: ApartmentFormState, formData: FormDat
   }
   const { data, error } = await supabase.rpc("save_apartment", { p_property_id: id ? id.data : null, p_fields: read.fields });
   if (error || typeof data !== "string") return fail("לא הצלחנו לשמור את הדירה. נסו שוב.");
+  if (id) await restageApartment(supabase, data);
 
   revalidatePath("/", "layout"); // the address, the rent and the limit show on many screens
   redirect(`/properties/${data}?updated=${id ? "1" : "new"}`);

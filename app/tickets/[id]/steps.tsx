@@ -4,7 +4,7 @@ import { useActionState, useId, useMemo, useState } from "react";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { useRequiredCheck } from "@/lib/forms/required";
 import { ownerApprovalMessage, tenantArrivalMessage, vendorMessage } from "@/lib/messages/templates";
-import { profit } from "@/lib/tickets/flags";
+import { profit, usualCommission } from "@/lib/tickets/flags";
 import { formatShekels, PAYER_LABELS } from "@/lib/tickets/format";
 import {
   closeTicket,
@@ -166,7 +166,7 @@ export function VendorStep({
   );
 }
 
-/** 6. Estimated cost; above the apartment's limit a (non-blocking) warning, the owner message and the approval. */
+/** 6. Estimated cost; above the apartment's limit the fault waits for the owner: the owner message and the approval. */
 export function CostStep({
   ticketId,
   estimatedCost,
@@ -226,8 +226,8 @@ export function CostStep({
       {needsApproval && estimatedCost !== null && (
         <div className="stack">
           <p className="notice notice-warning" role="note">
-            העלות מעל סף האישור של הדירה (<span className="ltr">{formatShekels(approvalLimit)}</span>). כדאי לקבל את
-            אישורו לפני שממשיכים, אבל אפשר להמשיך גם בלי.
+            העלות מעל סף האישור של הדירה (<span className="ltr">{formatShekels(approvalLimit)}</span>). התקלה
+            ממתינה לאישור בעלים עד שמסמנים כאן שהוא אישר.
           </p>
           {owner && (
             <LoggedWhatsApp
@@ -343,14 +343,20 @@ function toNumber(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** 8. Close: vendor cost, who pays, the owner charge, and the profit shown as they type. */
-export function CloseStep({ ticketId }: { ticketId: string }) {
+/**
+ * 8. Close: vendor cost, who pays, the owner charge, the vendor's commission, and the profit shown as they type.
+ * A vendor with a usual commission fills the amount in from the cost, until Li writes another one.
+ */
+export function CloseStep({ ticketId, commissionPercent }: { ticketId: string; commissionPercent: number | null }) {
   const uid = useId();
   const [state, action, pending] = useActionState(closeTicket, IDLE);
   const required = useRequiredCheck();
   const [vendorCost, setVendorCost] = useState("");
   const [ownerCharge, setOwnerCharge] = useState("");
-  const p = profit(toNumber(ownerCharge), toNumber(vendorCost));
+  const [typedCommission, setTypedCommission] = useState<string | null>(null);
+  const usual = usualCommission(toNumber(vendorCost), commissionPercent);
+  const commission = typedCommission ?? (usual === null ? "" : String(usual));
+  const p = profit(toNumber(ownerCharge), toNumber(vendorCost), toNumber(commission));
 
   return (
     <form action={action} onSubmit={required.onSubmit} noValidate className="stack">
@@ -391,9 +397,25 @@ export function CloseStep({ ticketId }: { ticketId: string }) {
             onChange={(e) => setOwnerCharge(e.target.value)}
           />
         </div>
+        <div className="field">
+          <label htmlFor={`${uid}-commission`}>עמלה מהספק (₪)</label>
+          <input
+            id={`${uid}-commission`}
+            name="commission"
+            className="input"
+            inputMode="decimal"
+            value={commission}
+            onChange={(e) => setTypedCommission(e.target.value)}
+          />
+          {commissionPercent !== null ? (
+            <p className="field-hint">
+              העמלה הרגילה של הספק: <span className="ltr">{commissionPercent}%</span>
+            </p>
+          ) : null}
+        </div>
       </div>
       <p aria-live="polite" style={{ margin: 0 }}>
-        {p !== null ? <strong>רווח: {formatShekels(p)}</strong> : <span className="muted">הרווח יופיע כשיהיו שני הסכומים.</span>}
+        {p !== null ? <strong>רווח: {formatShekels(p)}</strong> : <span className="muted">הרווח יופיע כשיהיו חיוב לבעל הדירה או עמלה.</span>}
       </p>
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>

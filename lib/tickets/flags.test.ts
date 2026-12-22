@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysOpen, isRecurring, needsOwnerApproval, profit } from "./flags";
+import { daysOpen, isRecurring, needsOwnerApproval, profit, usualCommission } from "./flags";
 
 const DAY = 86_400_000;
 const NOW = "2026-12-20T10:00:00.000Z";
@@ -76,5 +76,19 @@ describe("profit", () => {
     expect(profit(null, 450)).toBeNull();
     expect(profit(550, null)).toBeNull();
     expect(profit(null, null)).toBeNull();
+  });
+  it("adds the vendor's commission, which is the whole profit when the owner was not charged", () => {
+    expect(profit(550, 450, 45)).toBe(145);
+    expect(profit(null, 450, 45)).toBe(45);
+    expect(profit(550, null, 45)).toBeNull();
+  });
+});
+
+describe("usualCommission", () => {
+  it("is the vendor's percent of the cost, to the agora", () => {
+    expect(usualCommission(450, 10)).toBe(45);
+    expect(usualCommission(333.33, 7.5)).toBe(25);
+    expect(usualCommission(null, 10)).toBeNull();
+    expect(usualCommission(450, null)).toBeNull();
   });
 });

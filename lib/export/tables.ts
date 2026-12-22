@@ -7,7 +7,7 @@ const ID: [string, string] = ["id", "מזהה"];
 const CREATED: [string, string] = ["created_at", "נוצר"];
 
 export const EXPORT_TABLES: ExportTable[] = [
-  { name: "app_users", columns: [["user_id", "מזהה משתמש"], ["name", "שם"]] },
+  { name: "app_users", columns: [["user_id", "מזהה משתמש"], ["name", "שם"], ["role", "תפקיד"]] },
   {
     name: "owners",
     columns: [ID, ["name", "שם"], ["phone", "טלפון"], CREATED],
@@ -62,7 +62,7 @@ export const EXPORT_TABLES: ExportTable[] = [
     name: "property_photos",
     columns: [ID, ["property_id", "מזהה דירה"], ["path", "קובץ"], ["kind", "סוג"], ["taken_at", "צולמה"]],
   },
-  { name: "vendors", columns: [ID, ["name", "שם"], ["phone", "טלפון"], ["trades", "תחומים"], CREATED] },
+  { name: "vendors", columns: [ID, ["name", "שם"], ["phone", "טלפון"], ["trades", "תחומים"], ["commission_percent", "עמלה (%)"], CREATED] },
   {
     name: "tickets",
     columns: [
@@ -80,6 +80,7 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["vendor_cost", "עלות ספק"],
       ["payer", "משלם"],
       ["owner_charge", "חיוב בעל הדירה"],
+      ["commission", "עמלה מהספק"],
       ["opened_by", "נפתחה על ידי"],
       ["created_at", "נפתחה"],
       ["closed_at", "נסגרה"],

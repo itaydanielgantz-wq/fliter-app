@@ -13,6 +13,7 @@ const region = (page: Page, name: string) => page.getByRole("region", { name });
 async function removeApartment(address: string) {
   const { data } = await db.from("properties").select("id, owner_id").eq("address", address);
   for (const p of data ?? []) {
+    await db.from("tickets").delete().eq("property_id", p.id);
     await db.from("leases").delete().eq("property_id", p.id);
     await db.from("properties").delete().eq("id", p.id);
   }
@@ -58,6 +59,12 @@ test("adding an apartment by hand, then editing its limit, warranty and rent", a
 
       // It gets a lease, and then the same field is the rent in the lease.
       await db.from("leases").insert({ property_id: id, rent: 5000, start_date: "2026-01-01", end_date: "2030-01-01" });
+      // A fault of 700 waits for the owner at 500, and no longer once the limit is 900.
+      const { data: fault } = await db
+        .from("tickets")
+        .insert({ property_id: id, category: "אחר", description: `תקלה ${tag}`, status: "awaiting_owner", estimated_cost: 700, opened_by: "staff" })
+        .select("id")
+        .single();
       await page.getByRole("link", { name: "עריכת הדירה" }).click();
       await expect(page.getByLabel("שכר דירה (₪ לחודש)")).toHaveValue("5000");
       await page.getByLabel("שכר דירה (₪ לחודש)").fill("5,500");
@@ -74,6 +81,8 @@ test("adding an apartment by hand, then editing its limit, warranty and rent", a
       await expect(region(page, "בעל הדירה")).toContainText("900");
       await expect(region(page, "בעל הדירה")).toContainText("350");
       await expect(page.getByRole("note", { name: "תקופת בדק" })).toContainText("קבלן הבדיקה");
+      const { data: after } = await db.from("tickets").select("status").eq("id", fault!.id).single();
+      expect(after!.status).toBe("new");
     } finally {
       await removeApartment(address);
     }

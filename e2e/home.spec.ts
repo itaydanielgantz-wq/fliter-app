@@ -65,7 +65,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
 
     // Needs attention now: bialik is 75 days from its end and nobody asked the tenant yet.
     const urgent = section(page, "דורש טיפול עכשיו");
-    const urgentBialik = urgent.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address });
+    const urgentBialik = urgent.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.bialik.address }).filter({ hasText: "חידוש חוזה" });
     await expect(urgentBialik).toContainText(`החוזה מסתיים בעוד ${daysLeft} ימים`);
     await expect(urgentBialik).toContainText("עוד לא פנו לשוכר");
     await expect(urgentBialik).not.toContainText("90 יום");

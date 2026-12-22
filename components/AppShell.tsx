@@ -7,6 +7,7 @@ import { greetingFor } from "@/lib/greeting";
 import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, type MenuHref } from "@/lib/nav/menu";
 import { createClient } from "@/lib/supabase/server";
 import { Icon } from "./Icon";
+import { LiveRefresh } from "./LiveRefresh";
 import { NavigatedFlag } from "./NavigatedFlag";
 import { MenuToggle } from "./MenuToggle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -16,12 +17,14 @@ import { BrandMark } from "./BrandMark";
 
 export { MENU_ITEMS, type MenuHref };
 
-type ShellCounts = { faults: number | null; apartments: number | null; byStatus: Record<LiveStatus, number> | null };
+type ShellCounts = { faults: number | null; apartments: number | null; byStatus: Record<LiveStatus, number> | null; open: OpenFault[] | null };
 const LIVE = [
   { status: "new", label: "תקלות חדשות" },
+  { status: "awaiting_owner", label: "ממתין לאישור בעלים" },
   { status: "with_vendor", label: "אצל ספק" },
   { status: "scheduled", label: "נקבע מועד" },
 ] as const;
+type OpenFault = { id: string; status: string };
 type LiveStatus = (typeof LIVE)[number]["status"];
 
 /**
@@ -31,10 +34,10 @@ async function shellCounts(): Promise<ShellCounts> {
   try {
     const supabase = await createClient();
     const [tickets, apartments] = await Promise.all([
-      supabase.from("tickets").select("status").neq("status", "closed"),
+      supabase.from("tickets").select("id, status").neq("status", "closed").order("created_at"),
       supabase.from("properties").select("id", { count: "exact", head: true }),
     ]);
-    const rows = tickets.error ? null : ((tickets.data ?? []) as { status: string }[]);
+    const rows = tickets.error ? null : ((tickets.data ?? []) as OpenFault[]);
     const byStatus = rows
       ? (Object.fromEntries(LIVE.map((l) => [l.status, rows.filter((r) => r.status === l.status).length])) as Record<LiveStatus, number>)
       : null;
@@ -42,15 +45,22 @@ async function shellCounts(): Promise<ShellCounts> {
       faults: byStatus ? byStatus.new : null,
       apartments: apartments.error ? null : (apartments.count ?? 0),
       byStatus,
+      open: rows,
     };
   } catch {
-    return { faults: null, apartments: null, byStatus: null };
+    return { faults: null, apartments: null, byStatus: null, open: null };
   }
 }
 
 function faultWords(count: number): string {
   return count === 1 ? "תקלה חדשה אחת" : `${count} תקלות חדשות`;
 }
+
+/** The bell. Li is told about new faults; Tal about faults over the limit, waiting for the owner's approval. */
+const ALERTS = {
+  li: { status: "new", label: "תקלות חדשות", message: "נכנסה תקלה חדשה" },
+  tal: { status: "awaiting_owner", label: "תקלות שמחכות לאישור בעל הדירה", message: "תקלה מחכה לאישור בעל הדירה" },
+} as const;
 
 /** A plain count beside a menu word (apartments, open faults); the words around it say what it counts. */
 function MenuCount({ n }: { n: number }) {
@@ -91,6 +101,10 @@ export async function AppShell({
 }) {
   const counts = await shellCounts();
   const faults = counts.faults;
+  const alert = ALERTS[user.role];
+  const alertIds = counts.open?.filter((t) => t.status === alert.status).map((t) => t.id) ?? null;
+  const alertCount = alertIds?.length ?? null;
+  const alertHref = `/tickets?status=${alert.status}`;
   const jar = await cookies();
   const collapsed = jar.get("fliter-menu")?.value === "collapsed";
   const theme = themeFrom(jar.get(THEME_COOKIE)?.value);
@@ -101,6 +115,7 @@ export async function AppShell({
   return (
     <div className="app-shell" data-menu-collapsed={collapsed ? "" : undefined}>
       <NavigatedFlag />
+      <LiveRefresh ids={alertIds} href={alertHref} message={alert.message} />
       {faults ? (
         <>
           <span id="menu-faults-count" className="visually-hidden">
@@ -213,12 +228,14 @@ export async function AppShell({
                 שאלה על חוזה
               </Link>
             </div>
-            <Link className="topbar-bell" href="/tickets?status=new" aria-describedby={faults ? "menu-faults-count" : undefined}>
+            <Link className="topbar-bell" href={alertHref}>
               <Icon name="bell" />
-              <span className="visually-hidden">תקלות חדשות</span>
-              {faults ? (
+              <span className="visually-hidden">
+                {alert.label}: {alertCount ?? "לא ידוע"}
+              </span>
+              {alertCount ? (
                 <span className="nav-badge" aria-hidden="true">
-                  {faults}
+                  {alertCount}
                 </span>
               ) : null}
             </Link>

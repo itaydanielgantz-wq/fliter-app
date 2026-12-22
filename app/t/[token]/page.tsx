@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatIsraelDate } from "@/lib/tenant/format";
-import { TICKET_STATUS_LABELS, isTicketStatus } from "@/lib/tickets/status";
+import { isTicketStatus, tenantStatus } from "@/lib/tickets/status";
 import { TENANT_TABS } from "@/lib/nav/menu";
 import { SectionTabs } from "@/components/SectionTabs";
 import { findLeaseByToken } from "./lease";
@@ -87,7 +87,7 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
                     <div className="tenant-ticket-head">
                       <strong>{t.category as string}</strong>
                       {isTicketStatus(t.status) && (
-                        <span className={`status status-${t.status}`}>{TICKET_STATUS_LABELS[t.status]}</span>
+                        <span className={`status ${tenantStatus(t.status).className}`}>{tenantStatus(t.status).label}</span>
                       )}
                     </div>
                     {t.description ? <p>{t.description as string}</p> : null}

@@ -81,7 +81,7 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
   cancelling a contract draft.
 - **Loading:** `app/loading.tsx` shows `.skeleton` blocks in the shape of the screen (soft shimmer, off under reduced motion).
 - **Views:** `.segmented` (a "תצוגה" nav with two links, `aria-current` on the chosen one). Faults: טבלה / לוח לפי שלבים
-  (`?view=board`, `.board`: 4 status columns, cards link to the fault; no drag and drop, because each stage has its own
+  (`?view=board`, `.board`: 5 status columns, a long status wraps inside its pill, cards link to the fault; no drag and drop, because each stage has its own
   step). Apartments: טבלה / כרטיסים (`?view=cards`, `.property-cards`). Table headers are sticky.
 - **Card:** `.card`, title `.card-title`.
 - **Table:** `<div class="table-wrap"><table class="table">`. Add `.table-stack` to turn rows into stacked cards under 768px;
@@ -111,11 +111,11 @@ night. The words carry the meaning; only the small light before them changes. No
 
 | Light | Token | Statuses |
 |---|---|---|
-| Red, glowing: needs attention | `--color-alert`, `--alert-glow` | `new`, `vacant` (no income), `attention`, `todo-new`, `todo-owner`, `reminder-overdue`, `renewal-not_renewing`, `urgency-urgent`, `draft-failed` |
+| Red, glowing: needs attention | `--color-alert`, `--alert-glow` | `new`, `awaiting_owner`, `vacant` (no income), `attention`, `todo-new`, `todo-owner`, `reminder-overdue`, `renewal-not_renewing`, `urgency-urgent`, `draft-failed` |
 | Lime: good | `--color-lime-dot` | `closed`, `occupied`, `renewal-signed` |
 | White: everything else | `--color-lamp` | `with_vendor`, `scheduled`, `reminder`, `todo-today`, `todo-open`, `renewal-asked`, `renewal-renewing`, `urgency-normal`, `urgency-low`, other drafts |
 
-`.status-attention` is for a reason to act that is not a database status: "עוד לא פנו לשוכר", "אין תשובה מהשוכר", "תקלה חוזרת".
+`.status-attention` is for a reason to act that is not a database status: "עוד לא פנו לשוכר", "אין תשובה מהשוכר", "תקלה חוזרת", "לא טופלה שבוע".
 The light is steady, it does not blink. Beside a count of zero (`.is-empty`: a board column, the menu) it stays white. The menu's "עכשיו" dots follow the same colors.
 
 The apartment card's "חידוש חוזה" section (`#renewal`) shows from 90 days before the end: the drafted WhatsApp message per
@@ -152,15 +152,20 @@ Repeatable form rows (tenants, guarantees): `<fieldset class="repeat-row"><legen
 The menu is a **floating frosted panel** (260px, 16px from the window edges, `--radius-xl`). Words are ink with gray
 icons; the current page's link has `aria-current="page"` and a white pill with a soft shadow behind it. "דירות" shows
 the number of apartments and "תקלות" the red badge of new faults. Under the links, **"עכשיו"** lists the open faults by
-status (תקלות חדשות, אצל ספק, נקבע מועד), each with its status dot and count, linking to the filtered fault list. "כיווץ התפריט"
+status (תקלות חדשות, ממתין לאישור בעלים, אצל ספק, נקבע מועד), each with its status dot and count, linking to the filtered fault list. "כיווץ התפריט"
 (`MenuToggle`) collapses it to 72px (icons only, the house icon in place of the logo; every link keeps its word for
 screen readers) and remembers the choice in the `fliter-menu` cookie. The avatar with the user's initial, the name and
 "יציאה" sit at the bottom. Content is capped at 1440px.
 
 **Top bar** (`.topbar`, transparent over the background, 64px): breadcrumbs on the start side (`nav aria-label="מיקום"`:
 לוח בקרה › current screen, not on the dashboard itself); on the end side the search form (`role="search"`, GET to
-`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה חדש, שאלה על חוזה) and the bell (a link to the new faults,
-with the number). The page title is below it, in the page header. Breadcrumbs, "+ חדש" and the bell are desktop only.
+`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה חדש, שאלה על חוזה) and the bell with a number.
+The bell is per person: Li's counts new faults, Tal's counts faults waiting for the owner's approval. The page title is
+below it, in the page header. Breadcrumbs and "+ חדש" are desktop only; on the phone the bell sits beside the search.
+
+**Live screen** (`LiveRefresh`): the open screen refreshes every 30 seconds and when the user comes back to it, never while
+a field is in use. When something new joins the user's bell, a small notice (`.alert-toast`, a red-light status, "לרשימה"
+and "סגירה") appears. It works only while the app is open; nothing is pushed to a closed phone.
 
 **Mobile (Tal, under 768px; must work at 375px):** the side menu gives way to a **tab bar fixed at the bottom**
 (`.tabbar`, in thumb reach, above the iPhone home bar via `env(safe-area-inset-bottom)`). The top bar keeps the brand

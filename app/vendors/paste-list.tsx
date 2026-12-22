@@ -43,7 +43,7 @@ export function PasteList() {
           }}
         />
         <span id="paste-list-hint" className="field-hint">
-          ספק בכל שורה, למשל: יוסי – אינסטלציה – 050-1234567
+          ספק בכל שורה, למשל: יוסי – אינסטלציה – 050-1234567 – 10%
         </span>
       </div>
       <div className="btn-row">
@@ -81,6 +81,7 @@ export function PasteList() {
                     <th scope="col">שם</th>
                     <th scope="col">תחומים</th>
                     <th scope="col">טלפון</th>
+                    <th scope="col">עמלה</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -97,6 +98,9 @@ export function PasteList() {
                             {!toWaNumber(v.phone) && <span className="field-error"> (מספר לא תקין)</span>}
                           </>
                         )}
+                      </td>
+                      <td data-label="עמלה">
+                        {v.commission === null ? <span className="muted">—</span> : <span className="ltr">{v.commission}%</span>}
                       </td>
                     </tr>
                   ))}

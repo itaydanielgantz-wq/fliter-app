@@ -40,6 +40,13 @@ describe("attentionItems", () => {
     expect(attentionItems([f], [f], [], TODAY, NOW)).toHaveLength(1);
   });
 
+  it("a fault nobody touched for a week comes after the owner's, once", () => {
+    const f1 = fault("f1", "awaiting_owner", 300);
+    const f2 = fault("f2", "with_vendor", 300);
+    const items = attentionItems([f1, f2], [f1], [], TODAY, NOW, [f1, f2]);
+    expect(items).toEqual([{ kind: "owner", fault: f1 }, { kind: "neglected", fault: f2 }]);
+  });
+
   it("leaves out settled renewals, leases far from the end and ended leases", () => {
     const items = attentionItems(
       [],
