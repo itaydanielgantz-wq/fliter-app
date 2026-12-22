@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -41,7 +42,7 @@ function row(values: VendorFormValues) {
   };
 }
 
-/** "הוספת ספק" form. RLS client: only Tal and Li can write vendors. */
+/** "ספק חדש", from "+ חדש". A saved vendor goes back to the vendor book. RLS client: only Tal and Li can write vendors. */
 export async function addVendor(_prev: VendorFormState, formData: FormData): Promise<VendorFormState> {
   await requireAppUser();
   const values = readForm(formData);
@@ -54,7 +55,7 @@ export async function addVendor(_prev: VendorFormState, formData: FormData): Pro
     .insert(row(values));
   if (error) return { status: "error", message: "לא הצלחנו לשמור את הספק. נסו שוב.", values };
   revalidatePath("/vendors");
-  return { status: "ok", savedAt: Date.now() };
+  redirect("/vendors?added=1");
 }
 
 /** Edit one row. The vendor id comes from a hidden field. */

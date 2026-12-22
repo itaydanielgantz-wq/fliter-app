@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { serviceClient } from "../tests/db/env";
-import { SEED_LEASES } from "../tests/fixtures/seed";
+
+import { openTenantLink } from "./helpers/tenant";
 import { signInAs } from "./helpers/auth";
 import { withLock } from "./helpers/lock";
 
@@ -36,7 +37,7 @@ test.describe("staff", () => {
   test("desktop: the side menu shows every screen, with an icon and its word", async ({ page, isMobile }) => {
     test.skip(isMobile, "desktop layout");
     await page.goto("/");
-    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה חדש", "שאלה על חוזה"]) {
+    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה"]) {
       const link = menu(page).getByRole("link", { name: item, exact: true });
       await expect(link).toBeVisible();
       await expect(link.locator("svg")).toHaveCount(1);
@@ -75,7 +76,7 @@ test.describe("staff", () => {
 test("tenant link: the same tab bar, with its two sections", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the tenant is on a phone");
   await withLock("dizengoff-token", async () => {
-    await page.goto(`/t/${SEED_LEASES.dizengoffActive.token}`);
+    await openTenantLink(page);
     const tabs = page.getByRole("navigation", { name: "ניווט בדף" });
     await expect(tabs.getByRole("link", { name: "פתיחת תקלה" })).toHaveAttribute("aria-current", "location");
     await tabs.getByRole("link", { name: "התקלות שלי" }).click();

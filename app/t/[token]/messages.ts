@@ -3,6 +3,12 @@ import type { UploadCheck } from "@/lib/tenant/limits";
 
 export const LINK_INVALID = "הקישור לא תקין";
 export const LINK_ENDED = "הקישור כבר לא פעיל, דברו עם טל ולי";
+export const PHONE_MESSAGES = {
+  mismatch: "המספר לא מתאים לקישור הזה. בדקו אותו, או דברו עם טל ולי",
+  rate: "יותר מדי ניסיונות. נסו שוב בעוד שעה או התקשרו לטל ולי",
+  ended: LINK_ENDED,
+  error: "משהו השתבש. נסו שוב או התקשרו לטל ולי",
+} as const;
 export const SENT = "התקלה נשלחה לטל ולי";
 
 export const FILE_MESSAGES: Record<Exclude<UploadCheck, "ok">, string> = {
@@ -16,6 +22,7 @@ export const PHOTOS_TOO_BIG_TOGETHER = "התמונות כבדות מדי לשל�
 
 export const SUBMIT_MESSAGES = {
   token: LINK_INVALID,
+  phone: "צריך להקליד שוב את מספר הטלפון. רעננו את הדף",
   ended: LINK_ENDED,
   rate: "שלחתם הרבה תקלות בשעה האחרונה, נסו שוב מאוחר יותר או התקשרו לטל ולי",
   form: "בחרו סוג תקלה וכתבו מה קרה",

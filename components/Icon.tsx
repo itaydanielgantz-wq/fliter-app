@@ -23,6 +23,9 @@ const PATHS: Record<IconName, string> = {
   expand: "M4 4h16v16H4zM15 4v16M11 9.5 8.5 12l2.5 2.5",
   plus: "M12 5v14M5 12h14",
   bell: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0",
+  calendar: "M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8",
+  check: "M4 4h16v16H4zM8 12.2l2.8 2.8L16.2 9.4",
+  megaphone: "M4 10v4.5h3.5L17 19V5.5L7.5 10zM8 14.5l1.4 5h2.4l-1.3-4M20 10.3v4",
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3",
   // Breadcrumb separator, mirrored for RTL: points left (the reading direction).
   chevron: "M14.5 6 8.5 12l6 6",

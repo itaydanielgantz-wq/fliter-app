@@ -32,6 +32,11 @@ test("add a vendor, filter by חשמל, see it and open a WhatsApp message to it
 
   await page.goto("/vendors");
   await expect(page.getByRole("heading", { name: "ספקים", level: 1 })).toBeVisible();
+  // The add form is not on this screen: it opens from "+ חדש" in the top bar.
+  await expect(page.getByRole("form", { name: "הוספת ספק" })).toHaveCount(0);
+  await page.getByRole("button", { name: "חדש", exact: true }).click();
+  await page.getByRole("link", { name: "ספק חדש" }).click();
+  await expect(page.getByRole("heading", { name: "ספק חדש", level: 1 })).toBeVisible();
 
   const addForm = page.getByRole("form", { name: "הוספת ספק" });
   await addForm.getByLabel("שם").fill(name);
@@ -39,6 +44,7 @@ test("add a vendor, filter by חשמל, see it and open a WhatsApp message to it
   await addForm.getByLabel("תחומים").fill("חשמל, מזגנים");
   await addForm.getByRole("button", { name: "הוספת ספק" }).click();
 
+  await expect(page.getByRole("status").filter({ hasText: "הספק נשמר." })).toBeVisible();
   const table = page.getByRole("table");
   await expect(table.getByRole("row").filter({ hasText: name })).toBeVisible();
 
@@ -96,7 +102,7 @@ test("paste a list, preview it, then save all", async ({ page }) => {
 });
 
 test("adding a vendor with no name shows a Hebrew message and keeps the phone", async ({ page }) => {
-  await page.goto("/vendors");
+  await page.goto("/vendors/new");
   const addForm = page.getByRole("form", { name: "הוספת ספק" });
   await expect(addForm).toHaveAttribute("novalidate", "");
   await addForm.getByLabel("טלפון").fill("050-1112233");

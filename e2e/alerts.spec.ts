@@ -73,6 +73,6 @@ test("a fault nobody touched for a week is marked in the list, on its page and o
   await page.goto(`/tickets/${SEED_TICKETS.bialikElectric.id}`);
   await expect(page.locator("main header")).toContainText("לא טופלה שבוע");
   await page.goto("/");
-  const urgent = page.getByRole("region", { name: "דורש טיפול עכשיו" });
-  await expect(urgent.getByRole("listitem").filter({ hasText: "שקע בסלון לא עובד" })).toContainText("לא טופלה שבוע");
+  await page.locator("#home-faults").getByRole("button").first().click();
+  await expect(page.locator("#home-faults").getByRole("listitem").filter({ hasText: "שקע בסלון לא עובד" })).toContainText("לא טופלה שבוע");
 });

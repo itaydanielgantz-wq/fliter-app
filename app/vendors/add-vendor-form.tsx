@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { useRequiredCheck } from "@/lib/forms/required";
 import { addVendor, type VendorFormState } from "./actions";
@@ -9,15 +10,12 @@ export function AddVendorForm() {
   const [state, action, pending] = useActionState<VendorFormState, FormData>(addVendor, { status: "idle" });
   const required = useRequiredCheck();
   const values = state.status === "error" ? state.values : undefined;
-  // A new key after each result: a saved form starts empty, a failed one keeps what Li typed.
-  const key = state.status === "ok" ? `ok-${state.savedAt}` : state.status === "error" ? `err-${JSON.stringify(values)}` : "idle";
+  // A new key after a failed save, so the form keeps what Li typed.
+  const key = state.status === "error" ? `err-${JSON.stringify(values)}` : "idle";
 
   return (
-    <section className="card" aria-labelledby="add-vendor-title">
-      <h2 id="add-vendor-title" className="card-title">
-        הוספת ספק
-      </h2>
-      <form key={key} action={action} onSubmit={required.onSubmit} noValidate aria-labelledby="add-vendor-title">
+    <section className="card" aria-label="פרטי הספק">
+      <form key={key} action={action} onSubmit={required.onSubmit} noValidate aria-label="הוספת ספק">
         <VendorFormFields idPrefix="add-vendor" values={values} />
         {required.message ? (
           <p className="field-error" role="alert">
@@ -30,15 +28,13 @@ export function AddVendorForm() {
             </p>
           )
         )}
-        {state.status === "ok" && (
-          <p className="muted" role="status">
-            הספק נשמר.
-          </p>
-        )}
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             הוספת ספק
           </button>
+          <Link className="btn btn-secondary" href="/vendors">
+            ביטול
+          </Link>
         </div>
       </form>
     </section>

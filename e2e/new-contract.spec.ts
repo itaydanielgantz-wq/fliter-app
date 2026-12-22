@@ -65,7 +65,7 @@ const apartmentOf = (page: Page, name: string) => pickedFile(page, name).getByRo
 
 async function pick(page: Page, files: PickedFile[]) {
   await page.goto("/contracts/new");
-  await expect(page.getByRole("heading", { name: "חוזה חדש", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "חוזה שכירות חדש", level: 1 })).toBeVisible();
   await setFiles(
     page,
     files.map((f) => ({ name: f.name, buffer: f.buffer, mimeType: f.mimeType ?? "application/pdf" })),

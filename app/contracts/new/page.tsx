@@ -5,12 +5,12 @@ import { contractApartments } from "@/lib/contracts/apartments-server";
 import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "./upload-form";
 
-export const metadata = { title: "חוזה חדש · פליטר" };
+export const metadata = { title: "חוזה שכירות חדש · פליטר" };
 // The files go straight from the browser to storage and each contract is read in its own request
 // (app/api/contracts/drafts/[id]/read), so the one Server Action here (createDrafts) only adds rows.
 export const maxDuration = 60;
 
-// "חוזה חדש": upload one or many contracts (PDF or photo), each for its own apartment. Each goes to the review queue.
+// "חוזה שכירות חדש": upload one or many contracts (PDF or photo), each for its own apartment. Each goes to the review queue.
 // The apartment card links here with ?property=<id>, and that apartment is picked already.
 export default async function NewContractPage({
   searchParams,
@@ -24,7 +24,7 @@ export default async function NewContractPage({
   return (
     <AppShell current="/contracts/new" user={user}>
       <header className="page-header">
-        <h1>חוזה חדש</h1>
+        <h1>חוזה שכירות חדש</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/contracts/queue">
             חוזים לבדיקה

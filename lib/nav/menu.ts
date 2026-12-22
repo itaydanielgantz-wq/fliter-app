@@ -21,6 +21,9 @@ export type IconName =
   | "expand"
   | "plus"
   | "bell"
+  | "calendar"
+  | "check"
+  | "megaphone"
   | "mic"
   | "chevron"
   | "grid"
@@ -34,7 +37,7 @@ export const MENU_ITEMS = [
   { href: "/properties", label: "דירות", icon: "building" },
   { href: "/tickets", label: "תקלות", icon: "wrench" },
   { href: "/vendors", label: "ספקים", icon: "people" },
-  { href: "/contracts/new", label: "חוזה חדש", icon: "file-plus" },
+  { href: "/contracts/new", label: "חוזה שכירות חדש", icon: "file-plus" },
   { href: "/ask", label: "שאלה על חוזה", icon: "question" },
 ] as const satisfies readonly { href: string; label: string; icon: IconName }[];
 

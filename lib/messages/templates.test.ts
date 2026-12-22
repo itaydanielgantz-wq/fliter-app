@@ -105,6 +105,7 @@ describe("tenantLinkMessage", () => {
     expect(msg).toContain("ביאליק 15, דירה 3");
     expect(msg).toContain("https://fliter.example/t/abc");
     expect(msg).toContain("תקלה");
+    expect(msg).toContain("מספר הטלפון שלך");
     expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
   });
 });

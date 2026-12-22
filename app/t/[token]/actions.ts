@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { isTenantCategory } from "@/lib/tenant/categories";
 import {
   MAX_DESCRIPTION_LENGTH,
+  MAX_PHONE_TRIES_PER_HOUR,
   MAX_PHOTOS,
   MAX_SUBMISSIONS_PER_HOUR,
   PHOTO_EXTENSIONS,
@@ -13,15 +14,41 @@ import {
   type UploadCheck,
 } from "@/lib/tenant/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isVerified, verifyPhone } from "./access";
 import { findLeaseByToken, type TenantLease } from "./lease";
 
 const BUCKET = "private";
 
 export type SubmitResult =
   | { ok: true }
-  | { ok: false; reason: "token" | "ended" | "rate" }
+  | { ok: false; reason: "token" | "ended" | "phone" | "rate" }
   | { ok: false; reason: "file"; file: Exclude<UploadCheck, "ok"> }
   | { ok: false; reason: "form" | "error" };
+
+export type PhoneState = { problem: "mismatch" | "rate" | "ended" | "error" | null; phone: string };
+
+/**
+ * "כניסה" on the tenant link's first screen: the typed phone must be a tenant's of this lease.
+ * A wrong number, a tenant with no number and a number of another apartment all get the same answer.
+ */
+export async function checkTenantPhone(token: string, _prev: PhoneState, formData: FormData): Promise<PhoneState> {
+  const phone = String(formData.get("phone") ?? "").slice(0, 30);
+  const admin = createAdminClient();
+  const lease = await findLeaseByToken(admin, String(token));
+  if (!lease || lease.status !== "active") return { problem: "ended", phone };
+
+  // Wrong tries are counted per link, apart from the submissions, by the same locked counter.
+  const { data: tryId, error } = await admin.rpc("claim_tenant_submission", {
+    p_token: `phone:${String(token)}`,
+    p_limit: MAX_PHONE_TRIES_PER_HOUR,
+  });
+  if (error) return { problem: "error", phone };
+  if (typeof tryId !== "string") return { problem: "rate", phone };
+
+  if (!(await verifyPhone(admin, lease, String(token), phone))) return { problem: "mismatch", phone };
+  await admin.from("tenant_submissions").delete().eq("id", tryId);
+  return { problem: null, phone: "" };
+}
 
 /**
  * "שליחה" on the tenant link. The tenant is anonymous, so this uses the service role (RLS can't scope a
@@ -34,6 +61,8 @@ export async function submitTenantTicket(token: string, formData: FormData): Pro
   const lease = await findLeaseByToken(admin, String(token));
   if (!lease) return { ok: false, reason: "token" };
   if (lease.status !== "active") return { ok: false, reason: "ended" };
+  // The page hides the form until the phone matches; this is the real check.
+  if (!(await isVerified(admin, lease, String(token)))) return { ok: false, reason: "phone" };
 
   // Count and claim one of the hour's submissions in one locked step (no race between two quick submits).
   const { data: claimId, error: claimError } = await admin.rpc("claim_tenant_submission", {
