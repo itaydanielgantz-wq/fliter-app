@@ -50,6 +50,8 @@ describe("row-level security", () => {
       .from("vendors")
       .insert({ name: "פורץ", phone: "050-0000000", trades: [] });
     expect(insertError).not.toBeNull();
+    const { error: targetError } = await stranger.from("monthly_targets").insert({ month: "2020-01-01", rent: 1 });
+    expect(targetError).not.toBeNull();
   });
 
   it("an app user can insert and select a ticket", async () => {

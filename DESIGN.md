@@ -243,7 +243,12 @@ Only figures derived from existing data (no collection or invoices). Order, top 
      pill and one lime button. Items come from `lib/dashboard/attention.ts`; "לטפל היום" skips the faults listed here.
 4. **Row 3** (`.dash-row-3`): "לקראת סיום חוזה", "בחיפוש שוכרים", "התיק שלך: N דירות" (a donut, `role="img"`, with a
    legend in words; donut and legend side by side when the card is 520px or wider).
-5. **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
+5. **Row 4** (`.dash-row-2`): "תקלות חוזרות" (3 faults in the same field in 90 days, linking to the last one) and
+   **פעילות אחרונה** (`.timeline`): the last 6 fault events with date and time.
+
+**Tal's screen** (`user.role === "tal"`) opens with "יעד מול ביצוע החודש" (`.target-list`): expected rent, management fees
+and vendor commissions, each with a lime bar against its target and the percent in words. Then the work row, then the
+hero without its strip. The target is set at `/target` and holds until it is changed. Li's screen has no target.
 
 The dashboard is built from separate cards so more can be added later (for example tenant leads
-from the posting module, or management fees once a lease has that field).
+from the posting module).

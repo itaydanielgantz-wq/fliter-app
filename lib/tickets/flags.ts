@@ -25,6 +25,26 @@ export function isRecurring(ticket: TicketRef, history: TicketRef[]): boolean {
   return earlier.length >= RECURRING_MIN_EARLIER;
 }
 
+/**
+ * The recurring faults right now, most frequent first: for each apartment and category, its last fault when that one is
+ * recurring and was opened in the last 90 days. `count` includes it. `tickets` should reach 180 days back.
+ */
+export function recurringFaults<T extends TicketRef & { property_id: string }>(tickets: T[], now: Date): { last: T; count: number }[] {
+  const groups = new Map<string, T[]>();
+  for (const t of tickets) {
+    const key = `${t.property_id}|${t.category}`;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  const windowMs = RECURRING_WINDOW_DAYS * DAY_MS;
+  return [...groups.values()]
+    .map((group) => {
+      const last = group.reduce((a, b) => (Date.parse(b.created_at) > Date.parse(a.created_at) ? b : a));
+      return { last, count: group.filter((t) => Date.parse(last.created_at) - Date.parse(t.created_at) <= windowMs).length };
+    })
+    .filter(({ last, count }) => count > RECURRING_MIN_EARLIER && now.getTime() - Date.parse(last.created_at) <= windowMs)
+    .sort((a, b) => b.count - a.count || Date.parse(b.last.created_at) - Date.parse(a.last.created_at));
+}
+
 /** The owner must approve when the estimate is above their limit (at the limit is fine). No estimate: no. */
 export function needsOwnerApproval(estimatedCost: number | null, limit: number): boolean {
   if (estimatedCost === null || !Number.isFinite(estimatedCost)) return false;

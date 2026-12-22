@@ -1408,6 +1408,9 @@ a {
 .dash-row-2-1 {
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
 }
+.dash-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .dash-row-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -1420,10 +1423,72 @@ a {
   }
 }
 @media (max-width: 1023px) {
+  .dash-row-2,
   .dash-row-2-1,
   .dash-row-3 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* "יעד מול ביצוע" (Tal): three lines, what there is against the target. */
+.target-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.target-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.target-value {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+.target-track {
+  inline-size: 100%;
+  block-size: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  overflow: hidden;
+}
+.target-track span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-lime);
+}
+/* The phone: the name and the amount on one row, so the work below is close. */
+@media (max-width: 767px) {
+  .target-list {
+    gap: var(--space-4);
+  }
+  .target-list li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .target-list li > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+  .target-value {
+    font-size: var(--text-lg);
+  }
+  .target-hint {
+    display: none;
+  }
+}
+.target-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
 }
 
 /* KPI cards: an icon in a soft circle, the label, a big number, a detail or trend. 4 across, 2×2, then 1. */
