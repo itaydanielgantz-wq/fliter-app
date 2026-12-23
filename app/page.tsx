@@ -26,6 +26,7 @@ import {
   faultCounts,
   faultsDetail,
   vacancies,
+  vacantBasis,
   vacantDetail,
 } from "@/lib/dashboard/tiles";
 import { incomeBreakdown, incomeMonths } from "@/lib/dashboard/income";
@@ -72,6 +73,8 @@ export const metadata = { title: "לוח בקרה · פליטר" };
 
 /** How many lines "פעילות אחרונה" shows. */
 const ACTIVITY_MAX = 5;
+/** How many vacant apartments show on Tal's first card; the link under them opens the rest. */
+const EMPTY_ROWS = 3;
 /** The posting app: a separate app with its own sign-in, until the two are connected. */
 const POSTING_URL = "https://fliter-posting.vercel.app";
 
@@ -251,6 +254,7 @@ function monthYear(month: string): string {
 // The dashboard (לוח בקרה): Li's portfolio at a glance (occupancy, income, leases ending, faults), then what needs her today.
 export default async function HomePage() {
   const user = await requireAppUser();
+  const isTal = user.role === "tal";
 
   // RLS client (signed-in app user).
   const supabase = await createClient();
@@ -311,7 +315,7 @@ export default async function HomePage() {
     supabase
       .from("monthly_targets")
       .select("month, rent, management, commission"),
-    user.role === "tal"
+    isTal
       ? supabase
           .from("tickets")
           .select("closed_at, commission")
@@ -429,7 +433,18 @@ export default async function HomePage() {
   const ended = endedLeases(leases, today);
 
   // "לטפל היום": one list of actions, the most pressing first.
-  const todo = todoList({ faults: open, attention, ended, diary, today });
+  // On Tal's screen the owner approvals have a card of their own, so they are not repeated in the list.
+  const isApproval = (t: TicketRow) => isTal && t.status === "awaiting_owner";
+  const approvals = [...awaitingOwner].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at),
+  );
+  const todo = todoList({
+    faults: open.filter((t) => !isApproval(t)),
+    attention: attention.filter((a) => a.kind === "renewal" || !isApproval(a.fault)),
+    ended,
+    diary,
+    today,
+  });
   const daysToEnd = ending.flatMap((l) =>
     l.reminders.filter((r) => r.kind !== "option").map((r) => r.daysLeft),
   );
@@ -641,6 +656,58 @@ export default async function HomePage() {
     return faultRow(t, label, true, ownerMessage(t));
   };
 
+  /** A vacant apartment: how long, how much, and the next step. */
+  const vacantRow = ({
+    property: p,
+    days,
+    rent,
+  }: (typeof vacant.rows)[number]) => (
+    <li key={p.id}>
+      <div className="dash-item-main">
+        <b>
+          <Link href={`/properties/${p.id}`}>
+            {apartment(p)}
+          </Link>
+        </b>
+        <span className="muted">
+          {p.city} ·{" "}
+          {rent === null ? (
+            "חסר שכר מבוקש"
+          ) : (
+            <>
+              <span className="ltr">{formatShekels(rent)}</span>{" "}
+              בחודש
+            </>
+          )}
+        </span>
+      </div>
+      <span className="status status-vacant">
+        {days === null
+          ? "חסר תאריך פינוי"
+          : days === 0
+            ? "התפנתה היום"
+            : `ריקה ${countLabel(days)}`}
+      </span>
+      {days === null || rent === null ? (
+        <Link
+          className="btn btn-primary btn-sm"
+          href={`/properties/${p.id}/edit`}
+        >
+          השלמת פרטים
+        </Link>
+      ) : (
+        <a
+          className="btn btn-primary btn-sm"
+          href={POSTING_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          לפרסום
+        </a>
+      )}
+    </li>
+  );
+
   // Li's screen opens with it. Tal's opens with the target and the work, and it comes after them.
   const hero = (
     <section
@@ -794,70 +861,122 @@ export default async function HomePage() {
         </div>
       </header>
 
-      <div className={user.role === "tal" ? "dash dash-tal" : "dash"}>
-        {user.role === "tal" ? (
-          <Panel
-            id="home-target"
-            title="יעד מול ביצוע החודש"
-            index={0}
-            className="dash-target"
-          >
-            <ul className="target-list">
-              {TARGET_LINES.map((l) => {
-                const goal = target ? toMoney(target.row[l.key]) : null;
-                const percent = percentOf(actuals[l.key], goal);
-                return (
-                  <li key={l.key}>
-                    <span className="kpi-label">{l.label}</span>
-                    <b className="target-value ltr">
-                      {formatShekels(actuals[l.key])}
+      <div className={isTal ? "dash dash-tal" : "dash"}>
+        {isTal ? (
+          <div className="dash-top">
+            <Panel
+              id="home-empty"
+              title="דירות פנויות"
+              index={0}
+              count={vacant.rows.length}
+            >
+              {vacant.rows.length === 0 ? (
+                <Empty>כל הדירות מושכרות</Empty>
+              ) : (
+                <>
+                  <p className="empty-rent">
+                    <b className="empty-amount ltr">
+                      {vacant.priced > 0 ? formatShekels(vacant.total) : "?"}
                     </b>
-                    <span className="target-track" aria-hidden="true">
-                      <span
-                        style={{
-                          inlineSize: `${Math.min(100, percent ?? 0)}%`,
-                        }}
-                      />
+                    <span>עומדים ריקים בכל חודש</span>
+                    <span className="muted empty-basis">
+                      {vacantBasis(vacant)}
                     </span>
-                    <span className="muted">
-                      {goal === null ? (
-                        "עוד לא נקבע יעד"
-                      ) : (
-                        <>
-                          {percent === null ? null : (
-                            <>
-                              <b className="ltr">{percent}%</b>{" "}
-                            </>
-                          )}
-                          מתוך יעד של{" "}
-                          <span className="ltr">{formatShekels(goal)}</span>
-                        </>
+                  </p>
+                  <ul className="dash-list">
+                    {vacant.rows.slice(0, EMPTY_ROWS).map(vacantRow)}
+                  </ul>
+                  {vacant.rows.length > EMPTY_ROWS ? (
+                    <Link href="/properties?status=vacant">
+                      לכל {vacant.rows.length} הדירות הפנויות
+                    </Link>
+                  ) : (
+                    <Link href="/properties?status=vacant">
+                      לכל הדירות הפנויות
+                    </Link>
+                  )}
+                </>
+              )}
+            </Panel>
+            <Panel
+              id="home-target"
+              title="יעד מול ביצוע החודש"
+              index={0}
+              className="dash-target"
+            >
+              <ul className="target-list">
+                {TARGET_LINES.map((l) => {
+                  const goal = target ? toMoney(target.row[l.key]) : null;
+                  const percent = percentOf(actuals[l.key], goal);
+                  return (
+                    <li key={l.key}>
+                      <span className="kpi-label">{l.label}</span>
+                      <b className="target-value ltr">
+                        {formatShekels(actuals[l.key])}
+                      </b>
+                      {goal === null ? null : (
+                        <span className="target-track" aria-hidden="true">
+                          <span
+                            style={{
+                              inlineSize: `${Math.min(100, percent ?? 0)}%`,
+                            }}
+                          />
+                        </span>
                       )}
-                    </span>
-                    <span
-                      className={`muted${l.key === "management" && actuals.feesMissing > 0 ? "" : " target-hint"}`}
-                    >
-                      {l.key === "management" && actuals.feesMissing > 0
-                        ? actuals.feesMissing === 1
-                          ? "בדירה מושכרת אחת עוד לא הוזנו דמי ניהול"
-                          : `ב-${actuals.feesMissing} דירות מושכרות עוד לא הוזנו דמי ניהול`
-                        : l.hint}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="target-foot">
-              {target?.carried ? (
-                <span className="muted">
-                  היעד מחודש {shortMonth(target.row.month.slice(0, 7))}
-                </span>
-              ) : null}
-              <Link className="btn btn-primary btn-sm" href="/target">
-                {target ? "עדכון היעד" : "קביעת יעד"}
-              </Link>
-            </div>
-          </Panel>
+                      <span className="muted">
+                        {goal === null ? (
+                          "עוד לא נקבע יעד"
+                        ) : (
+                          <>
+                            {percent === null ? null : (
+                              <>
+                                <b className="ltr">{percent}%</b>{" "}
+                              </>
+                            )}
+                            מתוך יעד של{" "}
+                            <span className="ltr">{formatShekels(goal)}</span>
+                          </>
+                        )}
+                      </span>
+                      <span
+                        className={`muted${l.key === "management" && actuals.feesMissing > 0 ? "" : " target-hint"}`}
+                      >
+                        {l.key === "management" && actuals.feesMissing > 0
+                          ? actuals.feesMissing === 1
+                            ? "בדירה מושכרת אחת עוד לא הוזנו דמי ניהול"
+                            : `ב-${actuals.feesMissing} דירות מושכרות עוד לא הוזנו דמי ניהול`
+                          : l.hint}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="target-foot">
+                {target?.carried ? (
+                  <span className="muted">
+                    היעד מחודש {shortMonth(target.row.month.slice(0, 7))}
+                  </span>
+                ) : null}
+                <Link className="btn btn-primary btn-sm" href="/target">
+                  {target ? "עדכון היעד" : "קביעת יעד"}
+                </Link>
+              </div>
+            </Panel>
+            {approvals.length > 0 ? (
+              <Panel
+                id="home-approvals"
+                title="מחכים לאישור בעל הדירה"
+                index={1}
+                count={approvals.length}
+              >
+                <ul className="dash-list">
+                  {approvals.map((t) =>
+                    faultRow(t, faultLabel(t), true, ownerMessage(t)),
+                  )}
+                </ul>
+              </Panel>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="dash-cols">
@@ -1002,67 +1121,24 @@ export default async function HomePage() {
               <Link href="/properties?reminders=1">לכל התזכורות</Link>
             </PopTile>
 
-            <PopTile
-              id="home-vacant"
-              title="דירות פנויות"
-              detail={vacantDetail(vacant)}
-              count={vacant.rows.length}
-              alert={vacant.rows.length > 0}
-            >
-              {vacant.rows.length === 0 ? (
-                <Empty>כל הדירות מושכרות</Empty>
-              ) : (
-                <ul className="dash-list">
-                  {vacant.rows.map(({ property: p, days, rent }) => (
-                    <li key={p.id}>
-                      <div className="dash-item-main">
-                        <b>
-                          <Link href={`/properties/${p.id}`}>
-                            {apartment(p)}
-                          </Link>
-                        </b>
-                        <span className="muted">
-                          {p.city} ·{" "}
-                          {rent === null ? (
-                            "חסר שכר מבוקש"
-                          ) : (
-                            <>
-                              <span className="ltr">{formatShekels(rent)}</span>{" "}
-                              בחודש
-                            </>
-                          )}
-                        </span>
-                      </div>
-                      <span className="status status-vacant">
-                        {days === null
-                          ? "חסר תאריך פינוי"
-                          : days === 0
-                            ? "התפנתה היום"
-                            : `ריקה ${countLabel(days)}`}
-                      </span>
-                      {days === null || rent === null ? (
-                        <Link
-                          className="btn btn-primary btn-sm"
-                          href={`/properties/${p.id}/edit`}
-                        >
-                          השלמת פרטים
-                        </Link>
-                      ) : (
-                        <a
-                          className="btn btn-primary btn-sm"
-                          href={POSTING_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          לפרסום
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <Link href="/properties?status=vacant">לכל הדירות הפנויות</Link>
-            </PopTile>
+            {isTal ? null : (
+              <PopTile
+                id="home-vacant"
+                title="דירות פנויות"
+                detail={vacantDetail(vacant)}
+                count={vacant.rows.length}
+                alert={vacant.rows.length > 0}
+              >
+                {vacant.rows.length === 0 ? (
+                  <Empty>כל הדירות מושכרות</Empty>
+                ) : (
+                  <ul className="dash-list">
+                    {vacant.rows.map(vacantRow)}
+                  </ul>
+                )}
+                <Link href="/properties?status=vacant">לכל הדירות הפנויות</Link>
+              </PopTile>
+            )}
           </div>
           <div className="dash-col dash-col-money">
             {hero}

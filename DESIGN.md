@@ -266,13 +266,19 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
 5. **Around them**: "התיק שלך: N דירות" (the dial, with a legend in words), "תקלות חוזרות" (3 faults in the same field in
    90 days; hidden when there are none) and **פעילות אחרונה** (`.timeline`): the last 5 fault events.
 
-**Voice** (`VoiceCommand`, phone only): a lime "לדבר" pill above the tab bar opens a sheet and starts listening. The words
+**Voice** (`VoiceCommand`, phone only): a big lime "לדבר" pill (64px) above the tab bar, on the side away from the row buttons, opens a sheet and starts listening. The words
 show while they are said, then a form with what was understood, open for changes. Only its lime button ("אישור ו...")
 saves. Without a microphone the same sheet takes a typed sentence.
 
-**Tal's screen** (`user.role === "tal"`) opens with "יעד מול ביצוע החודש" (`.target-list`): expected rent, management fees
-and vendor commissions, each with a lime bar against its target and the percent in words. Then the tiles, the diary and
-the hero. The target is set at `/target` and holds until it is changed. Li's screen has no target.
+**Tal's screen** (`user.role === "tal"`, `.dash-top`) opens with what brings money, in this order:
+1. "דירות פנויות" (`#home-empty`): the rent that stands empty each month, big, with how many apartments it is based on, the
+   three longest empty with one lime button each, and a link to the rest. On a phone the amount shows without scrolling.
+2. "יעד מול ביצוע החודש" (`.target-list`): expected rent, management fees and vendor commissions, each against its target
+   in percent and a lime bar (no bar without a target). The target is set at `/target` and holds until it is changed.
+3. "מחכים לאישור בעל הדירה" (`#home-approvals`, hidden when there are none): the message to the owner, ready in WhatsApp.
+   These faults are not repeated in "לטפל היום".
+
+Then two tiles (faults, leases ending), the diary and the hero. Li's screen has none of the three and keeps three tiles.
 
 The dashboard is built from separate cards so more can be added later (for example tenant leads
 from the posting module).

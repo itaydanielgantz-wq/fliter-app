@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countLabel, endedLeases, endingDetail, faultCounts, faultsDetail, monthlyRent, vacancies, vacantDetail } from "./tiles";
+import { countLabel, endedLeases, endingDetail, faultCounts, faultsDetail, monthlyRent, vacancies, vacantBasis, vacantDetail } from "./tiles";
 
 const today = "2026-12-23";
 const now = new Date("2026-12-23T10:00:00Z");
@@ -70,4 +70,13 @@ describe("vacant tile", () => {
 
 it("days in words", () => {
   expect([0, 1, 2, 3, 10, 11, 21].map(countLabel)).toEqual(["מהיום", "יום אחד", "יומיים", "3 ימים", "10 ימים", "11 יום", "21 יום"]);
+});
+
+describe("vacantBasis", () => {
+  it("says how many apartments the amount is based on", () => {
+    expect(vacantBasis({ rows: [1, 2, 3], priced: 2 })).toBe("לפי 2 מתוך 3 דירות פנויות");
+    expect(vacantBasis({ rows: [1, 2, 3], priced: 3 })).toBe("לפי כל 3 הדירות הפנויות");
+    expect(vacantBasis({ rows: [1], priced: 1 })).toBe("לפי הדירה הפנויה היחידה");
+    expect(vacantBasis({ rows: [1, 2], priced: 0 })).toBe("עוד לא הוזן שכר מבוקש לאף דירה פנויה");
+  });
 });
