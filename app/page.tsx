@@ -5,6 +5,7 @@ import { DiaryForm } from "@/components/DiaryForm";
 import { Dial } from "@/components/Dial";
 import { Icon } from "@/components/Icon";
 import { PopTile } from "@/components/PopTile";
+import { RenewalMessage } from "@/components/RenewalMessage";
 import { finishReminder } from "@/app/voice/actions";
 import { requireAppUser } from "@/lib/auth";
 import { attentionItems } from "@/lib/dashboard/attention";
@@ -16,6 +17,15 @@ import {
   targetFor,
   type TargetRow,
 } from "@/lib/dashboard/target";
+import {
+  countLabel,
+  endedLeases,
+  endingDetail,
+  faultCounts,
+  faultsDetail,
+  vacancies,
+  vacantDetail,
+} from "@/lib/dashboard/tiles";
 import {
   incomeByMonth,
   monthlyIncome,
@@ -32,7 +42,6 @@ import {
 } from "@/lib/diary/entries";
 import {
   addDays,
-  END_REMINDER_DAYS,
   leaseReminders,
   reminderLabel,
   todayInIsrael,
@@ -42,18 +51,25 @@ import {
   RENEWAL_LABELS,
   type RenewalStatus,
 } from "@/lib/leases/renewal";
-import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
+import { renewalMessage } from "@/lib/messages/templates";
 import { createClient } from "@/lib/supabase/server";
-import { RECURRING_WINDOW_DAYS, recurringFaults } from "@/lib/tickets/flags";
+import {
+  daysOpen,
+  RECURRING_WINDOW_DAYS,
+  recurringFaults,
+} from "@/lib/tickets/flags";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { isNeglected } from "@/lib/tickets/stage";
 import { isoToIsraelLocal } from "@/lib/tickets/israel-time";
+import { waLink } from "@/lib/whatsapp/link";
 
 export const metadata = { title: "לוח בקרה · פליטר" };
 
 /** How many lines "פעילות אחרונה" shows. */
 const ACTIVITY_MAX = 6;
+/** The posting app: a separate app with its own sign-in, until the two are connected. */
+const POSTING_URL = "https://fliter-posting.vercel.app";
 
 type PropertyRef = {
   id: string;
@@ -79,10 +95,13 @@ type LeaseRow = LeaseForIncome & {
   option_notice_date: string | null;
   renewal_status: RenewalStatus | null;
   properties: PropertyRef | PropertyRef[] | null;
+  lease_tenants: { name: string; phone: string | null }[];
 };
 type PropertyRow = PropertyRef & {
   status: string;
   management_fee: number | string | null;
+  asking_price: number | string | null;
+  vacant_since: string | null;
 };
 type RecentRow = {
   id: string;
@@ -206,11 +225,13 @@ export default async function HomePage() {
       supabase
         .from("leases")
         .select(
-          "id, property_id, start_date, end_date, rent, option_notice_date, status, renewal_status, properties(id, address, city, unit)",
+          "id, property_id, start_date, end_date, rent, option_notice_date, status, renewal_status, properties(id, address, city, unit), lease_tenants(name, phone)",
         ),
       supabase
         .from("properties")
-        .select("id, address, city, unit, status, management_fee")
+        .select(
+          "id, address, city, unit, status, management_fee, asking_price, vacant_since",
+        )
         .order("address"),
     ]);
   const { data: eventRows } = await supabase
@@ -290,7 +311,6 @@ export default async function HomePage() {
   });
 
   // Faults
-  const fresh = open.filter((t) => t.status === "new");
   const awaitingOwner = open.filter((t) => t.status === "awaiting_owner");
   const neglected = open.filter((t) =>
     isNeglected(t, t.ticket_events[0]?.at ?? null, new Date(now)),
@@ -364,17 +384,14 @@ export default async function HomePage() {
         Math.min(...b.reminders.map((r) => r.daysLeft)),
     );
 
-  // Apartments looking for tenants, with the last known rent
-  const vacant = properties
-    .filter((p) => p.status === "vacant")
-    .map((p) => {
-      const last = leases
-        .filter((l) => l.property_id === p.id && l.rent != null)
-        .sort((a, b) =>
-          (b.end_date ?? "9999").localeCompare(a.end_date ?? "9999"),
-        )[0];
-      return { p, lastRent: last ? toMoney(last.rent) : null };
-    });
+  // Leases whose end has passed without a renewal or an ending: they come first in that tile.
+  const ended = endedLeases(leases, today);
+  const daysToEnd = ending.flatMap((l) =>
+    l.reminders.filter((r) => r.kind !== "option").map((r) => r.daysLeft),
+  );
+
+  // Apartments looking for tenants: how long each stands empty, and the rent that doesn't come in
+  const vacant = vacancies(properties, leases, today);
 
   const occupancy = stats.total
     ? Math.round((stats.occupied / stats.total) * 100)
@@ -417,13 +434,14 @@ export default async function HomePage() {
         <span className="muted">
           {t.category}
           {t.description ? `: ${t.description}` : ""}
+          {` · פתוחה ${countLabel(daysOpen(t.created_at, now))}`}
         </span>
       </div>
       <span className={`status ${alert ? "status-attention" : "status-todo"}`}>
         {label}
       </span>
       <Link className="btn btn-primary btn-sm" href={`/tickets/${t.id}`}>
-        לתקלה
+        לטפל
       </Link>
     </li>
   );
@@ -667,24 +685,25 @@ export default async function HomePage() {
             <PopTile
               id="home-faults"
               title="תקלות"
-              detail={
-                fresh.length === 0
-                  ? "תקלות פתוחות"
-                  : fresh.length === 1
-                    ? "פתוחות, מהן אחת חדשה"
-                    : `פתוחות, מהן ${fresh.length} חדשות`
-              }
+              detail={faultsDetail(open, new Date(now))}
               count={faults.length}
               alert={faults.some(needsAttention)}
             >
               {faults.length === 0 ? (
                 <Empty>אין תקלות פתוחות</Empty>
               ) : (
-                <ul className="dash-list">
-                  {faults.map((t) =>
-                    faultRow(t, faultLabel(t), needsAttention(t)),
-                  )}
-                </ul>
+                <>
+                  <p className="muted tile-counts">
+                    {faultCounts(open)
+                      .map((c) => `${TICKET_STATUS_LABELS[c.status]}:\u00a0${c.count}`)
+                      .join(" · ")}
+                  </p>
+                  <ul className="dash-list">
+                    {faults.map((t) =>
+                      faultRow(t, faultLabel(t), needsAttention(t)),
+                    )}
+                  </ul>
+                </>
               )}
               <Link href="/tickets">לכל התקלות</Link>
             </PopTile>
@@ -692,26 +711,90 @@ export default async function HomePage() {
             <PopTile
               id="home-ending"
               title="דירות לפני סיום חוזה"
-              detail={`ב-${END_REMINDER_DAYS} הימים הקרובים`}
-              count={ending.length}
-              alert={ending.some(
-                (l) =>
-                  leaseAlerts.has(l.lease.id) ||
-                  l.reminders.some((r) => r.overdue),
-              )}
+              detail={endingDetail(daysToEnd, ended.length)}
+              count={ended.length + ending.length}
+              alert={
+                ended.length > 0 ||
+                ending.some(
+                  (l) =>
+                    leaseAlerts.has(l.lease.id) ||
+                    l.reminders.some((r) => r.overdue),
+                )
+              }
             >
-              {ending.length === 0 ? (
+              {ended.length + ending.length === 0 ? (
                 <Empty>אין חוזים שמסתיימים בקרוב</Empty>
               ) : (
                 <ul className="dash-list">
+                  {ended.map(({ lease, days }) => {
+                    const p = one(lease.properties);
+                    return (
+                      <li key={lease.id}>
+                        <div className="dash-item-main">
+                          <b>
+                            {p ? (
+                              <Link href={`/properties/${p.id}`}>
+                                {apartment(p)}
+                              </Link>
+                            ) : (
+                              apartment(p)
+                            )}
+                          </b>
+                          <span className="muted">
+                            {p?.city} · צריך לחדש או לסיים
+                          </span>
+                        </div>
+                        <span className="status status-attention">
+                          החוזה הסתיים לפני {countLabel(days)}
+                        </span>
+                        {p ? (
+                          <Link
+                            className="btn btn-primary btn-sm"
+                            href={`/properties/${p.id}/end`}
+                          >
+                            לחידוש או לסיום
+                          </Link>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                   {ending.map(({ lease, reminders }) => {
                     const p = one(lease.properties);
                     const rent = toMoney(lease.rent);
                     const alert = leaseAlerts.get(lease.id);
+                    const card = p
+                      ? `/properties/${p.id}${alert ? "#renewal" : ""}`
+                      : null;
+                    // The message asks about renewing, so only while the tenant has not answered.
+                    const message = p && lease.end_date && (!lease.renewal_status || lease.renewal_status === "asked")
+                      ? lease.lease_tenants
+                          .map((t) => ({
+                            name: t.name,
+                            href: waLink(
+                              t.phone ?? "",
+                              renewalMessage({
+                                tenantName: t.name.split(" ")[0],
+                                address: p.address,
+                                unit: p.unit,
+                                endDate: lease
+                                  .end_date!.split("-")
+                                  .reverse()
+                                  .join("/"),
+                              }),
+                            ),
+                          }))
+                          .find((t) => t.href !== null)
+                      : undefined;
                     return (
                       <li key={lease.id}>
                         <div className="dash-item-main">
-                          <b>{apartment(p)}</b>
+                          <b>
+                            {card ? (
+                              <Link href={card}>{apartment(p)}</Link>
+                            ) : (
+                              apartment(p)
+                            )}
+                          </b>
                           <span className="muted">
                             {p?.city}
                             {rent ? (
@@ -724,11 +807,14 @@ export default async function HomePage() {
                             ) : null}
                           </span>
                         </div>
-                        {p ? (
-                          <Link
-                            className="btn btn-primary btn-sm"
-                            href={`/properties/${p.id}${alert ? "#renewal" : ""}`}
-                          >
+                        {message?.href ? (
+                          <RenewalMessage
+                            leaseId={lease.id}
+                            name={message.name}
+                            href={message.href}
+                          />
+                        ) : card ? (
+                          <Link className="btn btn-primary btn-sm" href={card}>
                             לכרטיס הדירה
                           </Link>
                         ) : null}
@@ -758,47 +844,69 @@ export default async function HomePage() {
                   })}
                 </ul>
               )}
+              {ending.length > 0 ? (
+                <p className="muted tile-counts">
+                  ההודעה לדייר נפתחת בוואטסאפ, ואתם שולחים.
+                </p>
+              ) : null}
               <Link href="/properties?reminders=1">לכל התזכורות</Link>
             </PopTile>
 
             <PopTile
               id="home-vacant"
               title="דירות פנויות"
-              detail="בחיפוש שוכרים"
-              count={vacant.length}
-              alert={vacant.length > 0}
+              detail={vacantDetail(vacant)}
+              count={vacant.rows.length}
+              alert={vacant.rows.length > 0}
             >
-              {vacant.length === 0 ? (
+              {vacant.rows.length === 0 ? (
                 <Empty>כל הדירות מושכרות</Empty>
               ) : (
                 <ul className="dash-list">
-                  {vacant.map(({ p, lastRent }) => (
+                  {vacant.rows.map(({ property: p, days, rent }) => (
                     <li key={p.id}>
                       <div className="dash-item-main">
-                        <b>{apartment(p)}</b>
+                        <b>
+                          <Link href={`/properties/${p.id}`}>
+                            {apartment(p)}
+                          </Link>
+                        </b>
                         <span className="muted">
                           {p.city} ·{" "}
-                          {lastRent ? (
-                            <>
-                              שכר אחרון{" "}
-                              <span className="ltr">
-                                {formatShekels(lastRent)}
-                              </span>
-                            </>
+                          {rent === null ? (
+                            "חסר שכר מבוקש"
                           ) : (
-                            "אין חוזה קודם"
+                            <>
+                              <span className="ltr">{formatShekels(rent)}</span>{" "}
+                              בחודש
+                            </>
                           )}
                         </span>
                       </div>
                       <span className="status status-vacant">
-                        {PROPERTY_STATUS_LABELS.vacant}
+                        {days === null
+                          ? "חסר תאריך פינוי"
+                          : days === 0
+                            ? "התפנתה היום"
+                            : `ריקה ${countLabel(days)}`}
                       </span>
-                      <Link
-                        className="btn btn-primary btn-sm"
-                        href={`/properties/${p.id}`}
-                      >
-                        לכרטיס הדירה
-                      </Link>
+                      {days === null || rent === null ? (
+                        <Link
+                          className="btn btn-primary btn-sm"
+                          href={`/properties/${p.id}/edit`}
+                        >
+                          השלמת פרטים
+                        </Link>
+                      ) : (
+                        <a
+                          className="btn btn-primary btn-sm"
+                          href={POSTING_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          לפרסום
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

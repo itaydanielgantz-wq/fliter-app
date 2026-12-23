@@ -2926,6 +2926,10 @@ button.sheet-link {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
+.tile-counts {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+}
 .pop-tile-count {
   grid-area: count;
   display: inline-flex;

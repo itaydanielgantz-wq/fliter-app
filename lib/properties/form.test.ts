@@ -5,7 +5,7 @@ const OWNER = "00000000-0000-4000-8000-0000000000b1";
 const filled: ApartmentFormValues = {
   address: " ביאליק 103 ", city: "רמת גן", unit: "4", ownerId: OWNER, ownerName: "", ownerPhone: "",
   approvalLimit: "1,200", managementFee: "350", rent: "5,500 ₪", bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
-  bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001",
+  bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001", vacantSince: "2026-12-01",
 };
 const message = (v: Partial<ApartmentFormValues>) => {
   const r = readApartmentForm({ ...filled, ...v });
@@ -19,7 +19,7 @@ describe("readApartmentForm", () => {
       fields: {
         address: "ביאליק 103", city: "רמת גן", unit: "4", ownerId: OWNER, ownerName: null, ownerPhone: null,
         approvalLimit: 1200, managementFee: 350, rent: 5500, bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
-        bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001",
+        bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001", vacantSince: "2026-12-01",
       },
     });
   });
@@ -49,6 +49,12 @@ describe("readApartmentForm", () => {
     expect(message({ bedekEnd: "2027-02-30" })).toBe("התאריך של תקופת הבדק לא תקין.");
     expect(message({ bedekContractorPhone: "123" })).toBe("מספר הטלפון של הקבלן לא נראה תקין. בדקו אותו ונסו שוב.");
     expect(message({ ownerId: NEW_OWNER, ownerName: "רות", ownerPhone: "123" })).toBe("מספר הטלפון של בעל הדירה לא נראה תקין. בדקו אותו ונסו שוב.");
+  });
+
+  it("the day it became vacant is a real day that has come, or empty", () => {
+    expect(message({ vacantSince: "" })).toBeNull();
+    expect(message({ vacantSince: "2026-02-30" })).toBe("התאריך של \"פנויה מאז\" לא תקין.");
+    expect(message({ vacantSince: "2999-01-01" })).toBe("התאריך של \"פנויה מאז\" עוד לא הגיע.");
   });
 
   it("a warranty contractor without a last day would never show, so it asks for the date", () => {

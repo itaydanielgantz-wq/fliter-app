@@ -19,7 +19,7 @@ export async function apartmentForEdit(supabase: SupabaseClient, id: string): Pr
     supabase
       .from("properties")
       .select(
-        "address, city, unit, owner_id, approval_limit, management_fee, asking_price, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone",
+        "address, city, unit, owner_id, approval_limit, management_fee, asking_price, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, vacant_since",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -49,6 +49,7 @@ export async function apartmentForEdit(supabase: SupabaseClient, id: string): Pr
       bedekEnd: text(p.bedek_end),
       bedekContractorName: text(p.bedek_contractor_name),
       bedekContractorPhone: text(p.bedek_contractor_phone),
+      vacantSince: lease ? "" : text(p.vacant_since),
     },
   };
 }

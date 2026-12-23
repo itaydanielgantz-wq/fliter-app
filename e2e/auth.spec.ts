@@ -31,7 +31,7 @@ test("Tal and Li sign in with a username and password and reach /", async ({ pag
     await expect(menu.getByRole("link", { name: item, exact: true })).toBeVisible();
   }
   if (testInfo.project.name === "mobile") {
-    await menu.getByRole("button", { name: "עוד" }).click();
+    await menu.getByRole("button", { name: "עוד", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "עוד" });
     for (const item of ["ספקים", "חוזה שכירות חדש"]) {
       await expect(sheet.getByRole("link", { name: item, exact: true })).toBeVisible();
@@ -78,7 +78,7 @@ test("a user changes the password: the old one stops working and the new one sig
   try {
     await signInWithPassword(page, username, "first-password-1");
     await expect(page.getByText(greetingFor("בדיקה"))).toBeVisible();
-    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "עוד" }).click();
+    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "עוד", exact: true }).click();
     await page.getByRole("link", { name: "החלפת סיסמה" }).click();
     await expect(page.getByRole("heading", { name: "החלפת סיסמה" })).toBeVisible();
 

@@ -1,5 +1,6 @@
 // The apartment form ("עריכת דירה" / "דירה חדשה"): what was typed → the fields save_apartment takes, or what is wrong.
 import { readMoney } from "@/lib/forms/money";
+import { todayInIsrael } from "@/lib/leases/reminders";
 import { toWaNumber } from "@/lib/whatsapp/link";
 
 export const DEFAULT_APPROVAL_LIMIT = 500;
@@ -11,7 +12,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export const APARTMENT_FORM_FIELDS = [
   "address", "city", "unit", "ownerId", "ownerName", "ownerPhone", "approvalLimit", "managementFee", "rent",
-  "bedekStart", "bedekEnd", "bedekContractorName", "bedekContractorPhone",
+  "bedekStart", "bedekEnd", "bedekContractorName", "bedekContractorPhone", "vacantSince",
 ] as const;
 export type ApartmentFormValues = Record<(typeof APARTMENT_FORM_FIELDS)[number], string>;
 
@@ -29,6 +30,8 @@ export type ApartmentFields = {
   bedekEnd: string | null;
   bedekContractorName: string | null;
   bedekContractorPhone: string | null;
+  /** The day a vacant apartment became empty. Null when nobody said, and for a rented one. */
+  vacantSince: string | null;
 };
 
 export type ApartmentFormResult = { ok: true; fields: ApartmentFields } | { ok: false; message: string };
@@ -70,6 +73,8 @@ export function readApartmentForm(values: ApartmentFormValues): ApartmentFormRes
   if (v.bedekContractorPhone && !toWaNumber(v.bedekContractorPhone)) {
     return no("מספר הטלפון של הקבלן לא נראה תקין. בדקו אותו ונסו שוב.");
   }
+  if (v.vacantSince && !isDate(v.vacantSince)) return no('התאריך של "פנויה מאז" לא תקין.');
+  if (v.vacantSince && v.vacantSince > todayInIsrael()) return no('התאריך של "פנויה מאז" עוד לא הגיע.');
 
   return {
     ok: true,
@@ -87,6 +92,7 @@ export function readApartmentForm(values: ApartmentFormValues): ApartmentFormRes
       bedekEnd: v.bedekEnd || null,
       bedekContractorName: v.bedekContractorName || null,
       bedekContractorPhone: v.bedekContractorPhone || null,
+      vacantSince: v.vacantSince || null,
     },
   };
 }

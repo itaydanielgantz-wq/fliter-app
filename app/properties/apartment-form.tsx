@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { useRequiredCheck } from "@/lib/forms/required";
+import { todayInIsrael } from "@/lib/leases/reminders";
 import { NEW_OWNER, type ApartmentFormValues } from "@/lib/properties/form";
 import { saveApartment, type ApartmentFormState } from "./apartment-actions";
 
@@ -30,6 +31,7 @@ export function ApartmentForm({
   const key = state.status === "error" ? JSON.stringify(state.values) : "initial";
   // What the form showed when it opened. The page refreshes itself while the form is open, so this must not follow it.
   const [loaded] = useState(() => JSON.stringify(initial));
+  const [today] = useState(() => todayInIsrael());
   const [ownerId, setOwnerId] = useState(initial.ownerId);
 
   const text = (name: keyof ApartmentFormValues, label: string, more: React.ComponentProps<"input"> & { hint?: string; missing?: string } = {}) => {
@@ -76,6 +78,9 @@ export function ApartmentForm({
             inputMode: "decimal",
             hint: rented ? "שכר הדירה בחוזה הפעיל." : "הדירה פנויה. שכר הדירה ייכנס מהחוזה.",
           })}
+          {rented
+            ? null
+            : text("vacantSince", "פנויה מאז", { type: "date", max: today, hint: "לפי זה לוח הבקרה מראה כמה זמן הדירה ריקה." })}
         </div>
       </section>
 
