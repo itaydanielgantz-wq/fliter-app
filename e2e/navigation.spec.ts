@@ -37,7 +37,7 @@ test.describe("staff", () => {
   test("desktop: the side menu shows every screen, with an icon and its word", async ({ page, isMobile }) => {
     test.skip(isMobile, "desktop layout");
     await page.goto("/");
-    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה"]) {
+    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה", "קידום העסק"]) {
       const link = menu(page).getByRole("link", { name: item, exact: true });
       await expect(link).toBeVisible();
       await expect(link.locator("svg")).toHaveCount(1);

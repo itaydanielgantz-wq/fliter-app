@@ -266,6 +266,8 @@ test("the diary: a task, a meeting and a conference, each in its place until it 
     const row = (text: string) => todo.getByRole("listitem").filter({ hasText: `${text} ${run}` });
     const write = async (text: string, more: { kind?: string; date?: string; time?: string; who?: string } = {}) => {
       await form.getByLabel("מה לרשום?").fill(`${text} ${run}`);
+      const details = form.getByRole("button", { name: "עוד פרטים" });
+      if ((more.kind || more.date || more.time || more.who) && (await details.isVisible())) await details.click();
       if (more.kind) await form.getByLabel("סוג").selectOption({ label: more.kind });
       if (more.date) await form.getByLabel(/^תאריך/).fill(more.date);
       if (more.time) await form.getByLabel(/^שעה/).fill(more.time);
@@ -273,6 +275,8 @@ test("the diary: a task, a meeting and a conference, each in its place until it 
       await form.getByRole("button", { name: "הוספה" }).click();
     };
 
+    // One field and a button; the kind, the day, the hour and the person wait under "עוד פרטים".
+    for (const label of ["סוג", /^תאריך/, /^שעה/, "למי"]) await expect(form.getByLabel(label)).toBeHidden();
     await form.getByRole("button", { name: "הוספה" }).click();
     await expect(form.getByRole("alert")).toHaveText("כתבו מה לרשום.");
     await write("משימה פתוחה");
@@ -289,6 +293,7 @@ test("the diary: a task, a meeting and a conference, each in its place until it 
     await expect(row("פגישה")).toContainText("פגישה · טל");
     const next = addDays(today, 7);
     await write("כנס", { kind: "כנס", date: next });
+    await expect(form.getByLabel("סוג")).toBeHidden(); // saved: back to one field
     await expect(row("כנס")).toContainText(next.split("-").reverse().join("/"));
 
     // A task whose day has passed is under "דחוף ולא טופל", with a red light.
@@ -333,10 +338,77 @@ test("an urgent fault is under דחוף ולא טופל", async ({ page }) => {
   }
 });
 
-test("לקידום opens the company's posts, and העתקה copies one", async ({ page, context }) => {
+test("לטפל היום brings the faults, the owner approvals and the leases together, each with one button", async ({ page, context, isMobile }) => {
+  const db = serviceClient();
+  const tag = randomUUID().slice(0, 8);
+  const today = todayInIsrael();
+  await context.route("https://wa.me/**", (route) => route.fulfill({ body: "ok" }));
+  await withLock(ROW_COUNTS_LOCK, async () => {
+    const must = async <T,>(q: PromiseLike<{ data: T; error: unknown }>) => {
+      const { data, error } = await q;
+      expect(error).toBeNull();
+      return data!;
+    };
+    let owner: { id: string } | undefined, home: { id: string } | undefined;
+    try {
+      owner = await must(db.from("owners").insert({ name: `בעלים ${tag}`, phone: "0521234567" }).select("id").single());
+      home = await must(db.from("properties").insert({ address: `רשימה ${tag}`, city: "חולון", status: "occupied", owner_id: owner!.id }).select("id").single());
+      const property_id = home!.id;
+      await must(db.from("leases").insert({ property_id, rent: 5000, end_date: addDays(today, -4) }).select("id"));
+      const add = (row: object) => must(db.from("tickets").insert({ property_id, category: "חשמל", opened_by: "staff", ...row }).select("id").single());
+      const approval = await add({ description: `יקרה ${tag}`, status: "awaiting_owner", estimated_cost: 900 });
+      const fresh = await add({ description: `טרייה ${tag}`, status: "new" });
+      await page.goto("/");
+
+      const todo = section(page, "לטפל היום");
+      const group = (name: string) => todo.locator(".diary-group").filter({ has: page.getByRole("heading", { name, exact: true }) });
+      const row = (name: string, text: string) => group(name).getByRole("listitem").filter({ hasText: text });
+      const actions = (r: Locator) => r.locator(".btn");
+
+      const over = row("דחוף ולא טופל", `רשימה ${tag}`);
+      await expect(over).toContainText("החוזה הסתיים לפני 4 ימים");
+      await expect(actions(over)).toHaveCount(1);
+      await expect(over.getByRole("link", { name: "לחידוש או לסיום" })).toHaveAttribute("href", `/properties/${property_id}/end`);
+
+      const isNew = row("מחכה לטיפול", `טרייה ${tag}`);
+      await expect(isNew).toContainText("תקלה חדשה");
+      await expect(isNew.getByRole("link", { name: "לטפל" })).toHaveAttribute("href", `/tickets/${fresh!.id}`);
+
+      // The owner's approval message is ready; once it was opened, the step left is on the fault itself.
+      const waits = row("מחכה לטיפול", `יקרה ${tag}`);
+      await expect(waits).toContainText("מחכה לבעל הדירה");
+      await expect(actions(waits)).toHaveCount(1);
+      const message = waits.getByRole("link", { name: /^הודעה לבעל הדירה/ });
+      const href = (await message.getAttribute("href"))!;
+      expect(href.startsWith("https://wa.me/972521234567")).toBe(true);
+      expect(decodeURIComponent(href)).toContain("נשמח לאישור שלך");
+      const popup = context.waitForEvent("page");
+      await message.click();
+      await (await popup).close();
+      await expect
+        .poll(async () => (await db.from("ticket_events").select("kind").eq("ticket_id", approval!.id)).data)
+        .toEqual([{ kind: "owner_message" }]);
+      await page.reload();
+      await expect(waits.getByRole("link", { name: "לטפל" })).toHaveAttribute("href", `/tickets/${approval!.id}`);
+      await expect(actions(waits)).toHaveCount(1);
+      if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    } finally {
+      if (home) {
+        await db.from("tickets").delete().eq("property_id", home.id);
+        await db.from("leases").delete().eq("property_id", home.id);
+        await db.from("properties").delete().eq("id", home.id);
+      }
+      if (owner) await db.from("owners").delete().eq("id", owner.id);
+    }
+  });
+});
+
+test("קידום העסק opens from the menu, not the dashboard; it lists the company's posts, and העתקה copies one", async ({ page, context, isMobile }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByRole("link", { name: "לקידום" }).click();
+  await expect(page.getByRole("main").getByRole("link", { name: /קידום/ })).toHaveCount(0);
+  if (isMobile) await page.getByRole("button", { name: "עוד", exact: true }).click();
+  await page.getByRole("link", { name: "קידום העסק", exact: true }).click();
   await expect(page).toHaveURL(/\/promotion$/);
   await expect(page.getByRole("heading", { name: "קידום העסק", level: 1 })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(8);

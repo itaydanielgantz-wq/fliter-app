@@ -228,7 +228,7 @@ Only figures derived from existing data (no collection or invoices). Order, top 
 frame over a gray living room (`public/brand/room-day.webp`, `room-night.webp`, rendered by us). The layout idea comes from
 a paid component Itay pointed to; its code and pictures are not used. From 1024px the menu is a rail with each word under
 its icon (no counts list, no collapse) and only the frame's inside scrolls. From 1100px the dashboard has three columns:
-portfolio dial (`Dial`) and recent activity at the start, income as **bars** with promotion and repeating faults under it,
+portfolio dial (`Dial`) and recent activity at the start, income as **bars** with repeating faults under it when there are any,
 the three tiles over the diary at the end. It fits the window; the diary and the activity scroll inside their cards.
 Below 1024px the cards stack in the order below. Where the list below says dots, donut or strip, read bars, dial and card.
 
@@ -242,8 +242,7 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
    - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
      its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
      6 months on a phone. Each month keeps its amount for screen readers.
-   - under both, the **strip** (`.hero-strip`): "קידום העסק", with a lime "לקידום" button to `/promotion`. This is about
-     marketing the Fliter company itself, not an apartment.
+   - קידום העסק (marketing the Fliter company itself, not an apartment) is a screen in the menu since 23.12, not a card here.
      `/promotion` lists the month's posts by week, a card for each network with "טיוטה" and a lime "העתקה". It never
      publishes.
 3. **Tiles** (`.dash-tiles`, three `PopTile`s in the middle column, over the income card and as wide as it; stacked on a phone): תקלות, דירות לפני סיום חוזה, דירות פנויות. Each is a
@@ -252,12 +251,17 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
    or "סגירה" closes it. The tile itself never moves or grows. The description says how old or how much (the oldest
    fault, the closest lease end or the ones that have passed, the rent standing empty and on how many apartments that
    is based). A missing date or rent is named, never guessed (`lib/dashboard/tiles.ts`).
-4. **לטפל היום** (`#home-todo`, lime count chip): Tal's and Li's shared diary. A form on top (what, kind: משימה / פגישה /
-   כנס, date, time, for whom; date and person optional for a task), then "דחוף ולא טופל" (urgent open faults and tasks
-   whose day has passed), "היום" (visits and entries of today) and "בהמשך". Each row has a status pill and "בוצע" or
-   "לתקלה". Apartment reminders are in the same list.
-5. **Last row** (`.dash-row-3`): "התיק שלך: N דירות" (a donut, `role="img"`, with a legend in words), "תקלות חוזרות"
-   (3 faults in the same field in 90 days) and **פעילות אחרונה** (`.timeline`): the last 6 fault events.
+4. **לטפל היום** (`#home-todo`, lime count chip): one list of actions, the most pressing first (`lib/dashboard/todo.ts`),
+   with Tal's and Li's shared diary in it. The form on top is one field and "הוספה"; the kind (משימה / פגישה / כנס), date,
+   time and person open under "עוד פרטים". The groups, each shown only when it has rows:
+   - "דחוף ולא טופל": urgent faults, new faults untouched for 24 hours, tasks whose day has passed, leases that have ended.
+   - "היום": the diary and the visits, by the hour.
+   - "מחכה לטיפול": owner approvals, new faults, faults nobody touched for a week, and the 3 soonest leases to renew ("ועוד N" for the rest).
+   - "בהמשך": later diary entries; not in the count.
+   A fault appears once. Each row has a status pill and **one** lime button: "לטפל", "בוצע", "לחידוש או לסיום", or a message
+   that opens in WhatsApp ("הודעה לבעלים", "הודעה לדייר"). After the owner's message was opened the button is "לטפל".
+5. **Around them**: "התיק שלך: N דירות" (the dial, with a legend in words), "תקלות חוזרות" (3 faults in the same field in
+   90 days; hidden when there are none) and **פעילות אחרונה** (`.timeline`): the last 5 fault events.
 
 **Voice** (`VoiceCommand`, phone only): a lime "לדבר" pill above the tab bar opens a sheet and starts listening. The words
 show while they are said, then a form with what was understood, open for changes. Only its lime button ("אישור ו...")

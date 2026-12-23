@@ -39,6 +39,7 @@ export const MENU_ITEMS = [
   { href: "/vendors", label: "ספקים", icon: "people" },
   { href: "/contracts/new", label: "חוזה שכירות חדש", icon: "file-plus" },
   { href: "/ask", label: "שאלה על חוזה", icon: "question" },
+  { href: "/promotion", label: "קידום העסק", icon: "megaphone" },
 ] as const satisfies readonly { href: string; label: string; icon: IconName }[];
 
 export type MenuItem = (typeof MENU_ITEMS)[number];
@@ -46,9 +47,9 @@ export type MenuHref = MenuItem["href"];
 
 const byHref = (href: MenuHref) => MENU_ITEMS.find((i) => i.href === href)!;
 
-/** Tal's phone: the four screens he uses on the go, then "עוד" for Li's desk work. */
+/** Tal's phone: the four screens he uses on the go, then "עוד" for the desk work. */
 export const MOBILE_TABS: readonly MenuItem[] = [byHref("/"), byHref("/properties"), byHref("/tickets"), byHref("/ask")];
-export const MOBILE_MORE: readonly MenuItem[] = [byHref("/vendors"), byHref("/contracts/new")];
+export const MOBILE_MORE: readonly MenuItem[] = [byHref("/vendors"), byHref("/contracts/new"), byHref("/promotion")];
 
 /** The menu item a path belongs to (a sub-page belongs to its screen), or null for pages outside the menu. */
 export function menuItemFor(pathname: string): MenuItem | null {
