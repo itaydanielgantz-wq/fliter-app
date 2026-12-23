@@ -83,3 +83,10 @@ export function vacantDetail({ rows, total, priced }: { rows: unknown[]; total: 
   const amount = `ריק: ${formatShekels(total)} בחודש`;
   return priced === rows.length ? amount : `${amount} (${priced} מ-${rows.length})`;
 }
+
+/** What the amount on Tal's screen is based on. */
+export function vacantBasis({ rows, priced }: { rows: unknown[]; priced: number }): string {
+  if (priced === 0) return "עוד לא הוזן שכר מבוקש לאף דירה פנויה";
+  if (rows.length === 1) return "לפי הדירה הפנויה היחידה";
+  return priced === rows.length ? `לפי כל ${rows.length} הדירות הפנויות` : `לפי ${priced} מתוך ${rows.length} דירות פנויות`;
+}

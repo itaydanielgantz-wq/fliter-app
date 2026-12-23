@@ -142,6 +142,37 @@ body::before {
     order: 2;
   }
 }
+/* Tal's top: what stands empty, the target, the approvals. One under the other, and from 1100px in two columns. */
+.dash-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+@media (min-width: 1100px) {
+  .dash-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #home-approvals {
+    grid-column: 1 / -1;
+  }
+  /* Half the width: the name and the amount on one row, like the phone. */
+  .dash-top .target-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .dash-top .target-list li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .dash-top .target-list li > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+  .dash-tal .dash-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .dash-panel-head .card-title,
 .hero-title {
   font-size: 1.0625rem;

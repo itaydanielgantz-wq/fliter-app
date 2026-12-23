@@ -1051,10 +1051,13 @@ a {
     display: none;
   }
   .app-body {
-    padding-block-end: calc(148px + env(safe-area-inset-bottom)); /* clear of the tab bar and the voice button */
+    padding-block-end: calc(164px + env(safe-area-inset-bottom)); /* clear of the tab bar and the voice button */
   }
   .voice-button {
     display: inline-flex;
+    min-block-size: 64px; /* big: said on the go, with one thumb */
+    padding-inline: var(--space-6);
+    font-size: var(--text-lg);
     position: fixed;
     inset-block-end: calc(84px + env(safe-area-inset-bottom));
     inset-inline-start: var(--space-4); /* the row buttons sit on the other side */
@@ -1472,6 +1475,24 @@ a {
   .dash-row-3 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Tal's first card: the rent that stands empty, big, and what it is based on. */
+.empty-rent {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  margin: 0;
+}
+.empty-amount {
+  font-size: 3rem;
+  font-weight: var(--weight-light);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.empty-basis {
+  flex-basis: 100%;
 }
 
 /* "יעד מול ביצוע" (Tal): three lines, what there is against the target. */
