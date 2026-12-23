@@ -711,8 +711,7 @@ body::before {
     gap: var(--space-2);
   }
   .hero-legend span:last-child,
-  .promo-card .muted,
-  .dash-tiles .pop-tile-detail {
+  .promo-card .muted {
     display: none;
   }
   .hero .kpi-hero .kpi-value {

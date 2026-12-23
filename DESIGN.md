@@ -249,7 +249,9 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
 3. **Tiles** (`.dash-tiles`, three `PopTile`s in the middle column, over the income card and as wide as it; stacked on a phone): תקלות, דירות לפני סיום חוזה, דירות פנויות. Each is a
    description and a number, with the red light when it is not zero. Hovering opens a panel over the page with the
    apartments, their state and a lime button to each; a tap or Enter opens it and keeps it open. Escape, a click outside
-   or "סגירה" closes it. The tile itself never moves or grows.
+   or "סגירה" closes it. The tile itself never moves or grows. The description says how old or how much (the oldest
+   fault, the closest lease end or the ones that have passed, the rent standing empty and on how many apartments that
+   is based). A missing date or rent is named, never guessed (`lib/dashboard/tiles.ts`).
 4. **לטפל היום** (`#home-todo`, lime count chip): Tal's and Li's shared diary. A form on top (what, kind: משימה / פגישה /
    כנס, date, time, for whom; date and person optional for a task), then "דחוף ולא טופל" (urgent open faults and tasks
    whose day has passed), "היום" (visits and entries of today) and "בהמשך". Each row has a status pill and "בוצע" or

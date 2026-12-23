@@ -90,7 +90,17 @@ export function PopTile({
         <span className="pop-tile-title" id={`${uid}-title`}>
           {title}
         </span>
-        <span className="pop-tile-detail">{detail}</span>
+        <span className="pop-tile-detail">
+          {detail.split(/([\d,.]+ ₪)/).map((part, i) =>
+            i % 2 ? (
+              <span key={i} className="ltr">
+                {part}
+              </span>
+            ) : (
+              part
+            ),
+          )}
+        </span>
         <span className="pop-tile-count">
           {alert ? <span className="pop-tile-light" aria-hidden="true" /> : null}
           {count}

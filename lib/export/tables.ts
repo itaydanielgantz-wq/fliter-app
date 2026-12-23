@@ -36,6 +36,7 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["has_safe_room", "ממ״ד"],
       ["listing_type", "סוג"],
       ["asking_price", "מחיר מבוקש"],
+      ["vacant_since", "פנויה מאז"],
       ["notes", "הערות"],
       ["contract_note", "הערת חוזה"],
       ["parking_rental", "השכרת חניה"],

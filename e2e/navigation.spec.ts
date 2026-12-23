@@ -42,7 +42,7 @@ test.describe("staff", () => {
       await expect(link).toBeVisible();
       await expect(link.locator("svg")).toHaveCount(1);
     }
-    await expect(page.getByRole("button", { name: "עוד" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "עוד", exact: true })).toBeHidden();
   });
 
   test("phone: the tab bar sits at the bottom, in thumb reach, and עוד opens the rest", async ({ page, isMobile }) => {
@@ -57,7 +57,7 @@ test.describe("staff", () => {
       expect(box!.height).toBeGreaterThanOrEqual(48); // big targets
     }
 
-    await menu(page).getByRole("button", { name: "עוד" }).click();
+    await menu(page).getByRole("button", { name: "עוד", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "עוד" });
     await expect(sheet.getByRole("link", { name: "ייצוא כל הנתונים" })).toBeVisible();
     await expect(sheet.getByRole("button", { name: "יציאה" })).toBeVisible();
@@ -65,7 +65,7 @@ test.describe("staff", () => {
     await expect(page).toHaveURL(/\/vendors$/);
     await expect(page.getByRole("dialog", { name: "עוד" })).toBeHidden();
     // ספקים is in "עוד", so "עוד" is the lit tab.
-    await expect(menu(page).getByRole("button", { name: "עוד" })).toHaveAttribute("data-current", "");
+    await expect(menu(page).getByRole("button", { name: "עוד", exact: true })).toHaveAttribute("data-current", "");
 
     // The bar never covers the page's last content, and nothing sticks out sideways.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

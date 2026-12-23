@@ -4,7 +4,7 @@ import { addDays, daysBetween, todayInIsrael } from "../lib/leases/reminders";
 import { SEED_LEASES, SEED_PROPERTIES, SEED_TICKETS, SEED_USERS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
 import { greetingFor, signInAs } from "./helpers/auth";
-import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
+import { BIALIK_LEASE_LOCK, ROW_COUNTS_LOCK, withLock } from "./helpers/lock";
 
 // The morning screen (the portfolio dashboard), desktop and mobile, on the seed data (after `npx supabase db reset`).
 // Other specs create tickets in parallel, so the assertions look only at the seed rows (by their links).
@@ -72,7 +72,12 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(bialik).toHaveCount(1);
     await expect(bialik).toContainText(`החוזה מסתיים בעוד ${daysLeft} ימים`);
     await expect(bialik).toContainText("עוד לא פנו לשוכר");
-    await expect(bialik.getByRole("link", { name: "לכרטיס הדירה" })).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.bialik.id}#renewal`);
+    await expect(bialik.getByRole("link", { name: SEED_PROPERTIES.bialik.address })).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.bialik.id}#renewal`);
+    // The renewal message is one tap away, ready in WhatsApp (nothing is sent from the app).
+    const message = bialik.getByRole("link", { name: /^הודעה לדייר/ });
+    const href = (await message.getAttribute("href")) ?? "";
+    expect(href.startsWith("https://wa.me/972")).toBe(true);
+    expect(decodeURIComponent(href)).toContain("לחדש את החוזה");
     await expect(ending.list.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.dizengoff.address })).toHaveCount(0);
     await ending.list.getByRole("button", { name: "סגירה" }).click();
     await expect(ending.list).toBeHidden();
@@ -82,14 +87,14 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await vacant.button.click();
     const herzl = vacant.list.getByRole("listitem").filter({ hasText: SEED_PROPERTIES.herzl.address });
     await expect(herzl).toHaveCount(1);
-    await expect(herzl.getByRole("link", { name: "לכרטיס הדירה" })).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.herzl.id}`);
+    await expect(herzl.getByRole("link", { name: SEED_PROPERTIES.herzl.address })).toHaveAttribute("href", `/properties/${SEED_PROPERTIES.herzl.id}`);
     await page.keyboard.press("Escape");
     await expect(vacant.list).toBeHidden();
     await expect(vacant.button).toBeFocused();
 
     // The export is off the dashboard: on the phone in the "עוד" sheet, on a desktop on the דירות screen (test below).
     if (isMobile) {
-      await page.getByRole("button", { name: "עוד" }).click();
+      await page.getByRole("button", { name: "עוד", exact: true }).click();
       await expect(page.getByRole("link", { name: "ייצוא כל הנתונים" })).toHaveAttribute("href", "/api/export");
       await page.getByRole("button", { name: "סגירה" }).click();
     } else {
@@ -128,8 +133,71 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(faults.list.getByRole("link", { name: "לכל התקלות" })).toHaveAttribute("href", "/tickets");
     const leak = faults.list.getByRole("listitem").filter({ hasText: "נזילה מתחת לכיור במטבח" });
     await expect(leak).toContainText(SEED_PROPERTIES.dizengoff.address);
-    await leak.getByRole("link", { name: "לתקלה" }).click();
+    await leak.getByRole("link", { name: "לטפל" }).click();
     await expect(page).toHaveURL(new RegExp(`/tickets/${SEED_TICKETS.newLeak.id}$`));
+  });
+});
+
+test("the tiles say how old and how much: the oldest fault, a lease that has passed, and an apartment's empty days", async ({ page, isMobile }) => {
+  const db = serviceClient();
+  const tag = randomUUID().slice(0, 8);
+  const today = todayInIsrael();
+  const ids: string[] = [];
+  const add = async (row: object) => {
+    const { data, error } = await db.from("properties").insert({ city: "חולון", ...row }).select("id").single();
+    expect(error).toBeNull();
+    ids.push(data!.id);
+    return data!.id as string;
+  };
+  // The locks: other specs count rows, and read the seed's leases.
+  await withLock(ROW_COUNTS_LOCK, async () => {
+  try {
+    await add({ address: `ריקה ${tag}`, status: "vacant", asking_price: 6500, vacant_since: addDays(today, -21) });
+    const unknown = await add({ address: `למכירה ${tag}`, status: "vacant", asking_price: 2600000 });
+    const over = await add({ address: `נגמר ${tag}`, status: "occupied" });
+    await db.from("leases").insert({ property_id: over, rent: 5000, end_date: addDays(today, -100) });
+    await page.goto("/");
+
+    await expect(tile(page, "תקלות").root.locator(".pop-tile-detail")).toContainText("הישנה ביותר:");
+    await expect(tile(page, "דירות לפני סיום חוזה").root.locator(".pop-tile-detail")).toContainText("כבר הסתיי");
+    await expect(tile(page, "דירות פנויות").root.locator(".pop-tile-detail")).toContainText("₪ בחודש");
+    for (const d of await page.locator(".pop-tile-detail").all()) await expect(d).toBeVisible();
+
+    const faults = tile(page, "תקלות");
+    await faults.button.click();
+    await expect(faults.list).toContainText(/חדשה:\s\d/);
+    await faults.list.getByRole("button", { name: "סגירה" }).click();
+
+    const ending = tile(page, "דירות לפני סיום חוזה");
+    await ending.button.click();
+    const passed = ending.list.getByRole("listitem").filter({ hasText: `נגמר ${tag}` });
+    await expect(passed).toContainText("החוזה הסתיים לפני 100 יום");
+    await expect(passed.getByRole("link", { name: "לחידוש או לסיום" })).toHaveAttribute("href", `/properties/${over}/end`);
+    await ending.list.getByRole("button", { name: "סגירה" }).click();
+
+    const vacant = tile(page, "דירות פנויות");
+    await vacant.button.click();
+    const row = (name: string) => vacant.list.getByRole("listitem").filter({ hasText: `${name} ${tag}` });
+    await expect(row("ריקה")).toContainText("ריקה 21 יום");
+    await expect(row("ריקה")).toContainText("6,500 ₪");
+    await expect(row("ריקה").getByRole("link", { name: "לפרסום" })).toBeVisible();
+    // A sale price is not a rent, and nobody said since when it is empty.
+    await expect(row("למכירה")).toContainText("חסר שכר מבוקש");
+    await expect(row("למכירה")).toContainText("חסר תאריך פינוי");
+    await expect(row("למכירה").getByRole("link", { name: "השלמת פרטים" })).toHaveAttribute("href", `/properties/${unknown}/edit`);
+    if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+    // The date is filled in on the apartment's form.
+    await row("למכירה").getByRole("link", { name: "השלמת פרטים" }).click();
+    await page.getByLabel("פנויה מאז").fill(addDays(today, -5));
+    await page.getByRole("button", { name: "שמירת השינויים" }).click();
+    await expect(page).toHaveURL(new RegExp(`/properties/${unknown}\\?updated=1`));
+    const { data } = await db.from("properties").select("vacant_since").eq("id", unknown).single();
+    expect(data!.vacant_since).toBe(addDays(today, -5));
+  } finally {
+    await db.from("leases").delete().in("property_id", ids);
+    await db.from("properties").delete().in("id", ids);
+  }
   });
 });
 
