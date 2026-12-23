@@ -236,12 +236,15 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
    time in mono. No buttons here (Itay, 22.12): a new fault or lease starts from the menu, "+ חדש" or its own screen, and
    "ייצוא כל הנתונים" is a secondary pill on the דירות screen (in "עוד" on the phone).
 2. **Hero** (`section.hero#home-chart`, "הכנסה צפויה לפי חודש", glass-strong, 28px radius):
-   - on the start side, the KPI nav (`nav.hero-kpis.dash-kpis`, aria-label "מספרים על התיק"): "שכר דירה צפוי
-     החודש" as the giant number (light weight, up to 88px), the lime trend chip "▲ N% לעומת החודש שעבר", then one
-     bordered button (`.kpi-stat`): תפוסה. The column is as wide as the number, so the chart's tag never touches it. Faults and ending leases are not repeated here, they have tiles.
-   - on the end side, the **dot chart** (`ol.income-chart.dot-chart`): one column of 10 dots per month, filled up to
-     its share of the best month; this month in lime with a black value tag. Oldest to newest from the left; the last
-     6 months on a phone. Each month keeps its amount for screen readers.
+   - "שכר דירה צפוי החודש" as the giant number, a button (`IncomeFigure`) with "לפי N מתוך M חוזים פעילים" beside it. It
+     opens "ממה מורכב הסכום" over the chart: the leases in the amount, the ones left out and why, and what was added,
+     dropped or changed since last month. No percent against last month.
+   - the **bars** (`ol.income-chart.bar-chart`): only months that were recorded (`month_rents`, migration 0017; the
+     dashboard records the month it is opened in). Until there are six, the next months wait empty beside them, under
+     "ההיסטוריה נבנית מהחודש". Never a past worked out from today's leases. This month is lime with a black value tag.
+   - under the card, "מה חסר" (`#home-missing`, one low `PopTile` that opens upwards): each thing nobody typed in yet, how
+     many out of how many, and "להשלמה" to `/properties?missing=…` or the right screen. A line goes away when it is
+     filled in, and the tile with the last one (`lib/dashboard/missing.ts`).
    - קידום העסק (marketing the Fliter company itself, not an apartment) is a screen in the menu since 23.12, not a card here.
      `/promotion` lists the month's posts by week, a card for each network with "טיוטה" and a lime "העתקה". It never
      publishes.

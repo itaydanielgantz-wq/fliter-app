@@ -36,6 +36,7 @@ async function readAll(supabase: Client, table: string, columns: string[]): Prom
       .from(table)
       .select(columns.join(", "))
       .order(columns[0])
+      .order(columns[1]) // month_rents has a row for each apartment in the same month
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`export ${table}: ${error.code ?? error.message}`);
     rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));

@@ -20,13 +20,16 @@ type Dump = { users: AppUserRow[]; tables: Record<Table, Row[]>; files: FileEntr
 const args = process.argv.slice(2);
 const [command, dir] = args.filter((a) => !a.startsWith("--"));
 
-/** The primary key: month for the targets, id for the rest. Reading in its order keeps the pages stable. */
-const keyOf = (table: Table) => (table === "monthly_targets" ? "month" : "id");
+/** The primary key: id, except for the two monthly tables. Reading in its order keeps the pages stable. */
+const KEYS: Partial<Record<Table, string[]>> = { monthly_targets: ["month"], month_rents: ["month", "property_id"] };
+const keyOf = (table: Table) => KEYS[table] ?? ["id"];
 
 async function readAll(client: SupabaseClient, table: Table): Promise<Row[]> {
   const rows: Row[] = [];
   for (;;) {
-    const { data, error } = await client.from(table).select("*").order(keyOf(table)).range(rows.length, rows.length + PAGE - 1);
+    let query = client.from(table).select("*");
+    for (const key of keyOf(table)) query = query.order(key);
+    const { data, error } = await query.range(rows.length, rows.length + PAGE - 1);
     if (error) throw new Error(`${table}: ${error.message}`);
     rows.push(...(data as Row[]));
     if (data.length < PAGE) return rows;
@@ -101,7 +104,7 @@ async function importData(client: SupabaseClient) {
     for (const t of TABLES) {
       for (let i = 0; i < tables[t].length; i += PAGE) {
         const rows = tables[t].slice(i, i + PAGE);
-        written.push({ table: t, keys: rows.map((r) => r[keyOf(t)]) });
+        written.push({ table: t, keys: rows.map((r) => r[keyOf(t)[0]]) });
         const { error } = await client.from(t).insert(rows);
         if (error) throw new Error(`${t}: ${error.message}`);
       }
@@ -116,7 +119,7 @@ async function importData(client: SupabaseClient) {
     let clean = true;
     for (const { table, keys } of written.reverse()) {
       for (let i = 0; i < keys.length; i += 100) {
-        const { error } = await client.from(table).delete().in(keyOf(table), keys.slice(i, i + 100));
+        const { error } = await client.from(table).delete().in(keyOf(table)[0], keys.slice(i, i + 100));
         if (error) clean = false;
       }
     }

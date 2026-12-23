@@ -5,6 +5,7 @@ import { DiaryForm } from "@/components/DiaryForm";
 import { Dial } from "@/components/Dial";
 import { Icon } from "@/components/Icon";
 import { OwnerMessage } from "@/components/OwnerMessage";
+import { IncomeFigure } from "@/components/IncomeFigure";
 import { PopTile } from "@/components/PopTile";
 import { RenewalMessage } from "@/components/RenewalMessage";
 import { finishReminder } from "@/app/voice/actions";
@@ -27,9 +28,10 @@ import {
   vacancies,
   vacantDetail,
 } from "@/lib/dashboard/tiles";
+import { incomeBreakdown, incomeMonths } from "@/lib/dashboard/income";
+import { missingItems } from "@/lib/dashboard/missing";
 import { todoList, type Todo } from "@/lib/dashboard/todo";
 import {
-  incomeByMonth,
   monthlyIncome,
   portfolio,
   shortMonth,
@@ -106,6 +108,8 @@ type PropertyRow = PropertyRef & {
   management_fee: number | string | null;
   asking_price: number | string | null;
   vacant_since: string | null;
+  bedek_end: string | null;
+  owners: Owner | Owner[] | null;
 };
 type RecentRow = {
   id: string;
@@ -209,6 +213,41 @@ function Empty({ children }: { children: ReactNode }) {
   );
 }
 
+/** One line of "ממה מורכב הסכום". */
+function PartRow({
+  title,
+  note,
+  count,
+  total,
+}: {
+  title: string;
+  note?: string;
+  count: number;
+  total: number | null;
+}) {
+  return (
+    <li>
+      <div className="dash-item-main">
+        <b>{title}</b>
+        <span className="muted">
+          {count === 1 ? "חוזה אחד" : `${count} חוזים`}
+          {note ? ` · ${note}` : ""}
+        </span>
+      </div>
+      {total === null ? null : <b className="ltr">{formatShekels(total)}</b>}
+    </li>
+  );
+}
+
+/** "2026-12" → "דצמבר 2026". */
+function monthYear(month: string): string {
+  return new Intl.DateTimeFormat("he-IL", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${month}-15T12:00:00Z`));
+}
+
 // The dashboard (לוח בקרה): Li's portfolio at a glance (occupancy, income, leases ending, faults), then what needs her today.
 export default async function HomePage() {
   const user = await requireAppUser();
@@ -234,7 +273,7 @@ export default async function HomePage() {
       supabase
         .from("properties")
         .select(
-          "id, address, city, unit, status, management_fee, asking_price, vacant_since",
+          "id, address, city, unit, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone)",
         )
         .order("address"),
     ]);
@@ -253,6 +292,9 @@ export default async function HomePage() {
     { data: reminderRows },
     { data: targetRows },
     { data: closedRows },
+    { data: savedMonths },
+    { data: lastMonthRows },
+    { count: vendorCount },
   ] = await Promise.all([
     supabase
       .from("tickets")
@@ -266,11 +308,9 @@ export default async function HomePage() {
         "id, text, kind, due_date, due_time, assignee, properties(id, address, city, unit)",
       )
       .is("done_at", null),
-    user.role === "tal"
-      ? supabase
-          .from("monthly_targets")
-          .select("month, rent, management, commission")
-      : { data: null },
+    supabase
+      .from("monthly_targets")
+      .select("month, rent, management, commission"),
     user.role === "tal"
       ? supabase
           .from("tickets")
@@ -279,6 +319,13 @@ export default async function HomePage() {
           .not("commission", "is", null)
           .gte("closed_at", addDays(monthStart(today), -1))
       : { data: null },
+    // Records this month's rents and returns the total of each month that was recorded.
+    supabase.rpc("record_month_income"),
+    supabase
+      .from("month_rents")
+      .select("property_id, rent")
+      .eq("month", monthStart(addDays(monthStart(today), -1))),
+    supabase.from("vendors").select("id", { count: "exact", head: true }),
   ]);
   const recurring = recurringFaults(
     (recentRows ?? []) as RecentRow[],
@@ -294,7 +341,6 @@ export default async function HomePage() {
 
   // Portfolio
   const income = monthlyIncome(leases, today);
-  const activeLeases = leases.filter((l) => l.status === "active").length;
   const stats = portfolio(
     properties,
     leases,
@@ -302,10 +348,23 @@ export default async function HomePage() {
     today,
   );
   const rentedOnly = Math.max(0, stats.occupied - stats.ending);
-  const months = incomeByMonth(leases, today);
-  const peak = Math.max(1, ...months.map((m) => m.total));
+  const { months, since } = incomeMonths(savedMonths ?? [], income, today);
+  const peak = Math.max(1, ...months.map((m) => m.total ?? 0));
+  const made = incomeBreakdown(leases, today, lastMonthRows ?? []);
 
   const diary = groupEntries((reminderRows ?? []) as EntryRow[], today);
+  const missing = missingItems({
+    apartments: properties.map((p) => ({
+      ...p,
+      owner: one(p.owners),
+      tenants: leases
+        .filter((l) => l.property_id === p.id && l.status === "active")
+        .flatMap((l) => l.lease_tenants),
+    })),
+    // A count that didn't load is not a gap.
+    vendors: vendorCount ?? 1,
+    hasTarget: (targetRows ?? []).length > 0,
+  });
   const target = targetFor((targetRows ?? []) as TargetRow[], today);
   const actuals = monthActuals({
     rent: income,
@@ -381,10 +440,6 @@ export default async function HomePage() {
   const occupancy = stats.total
     ? Math.round((stats.occupied / stats.total) * 100)
     : 0;
-  const lastMonth = months.at(-2)?.total ?? 0;
-  const change = lastMonth
-    ? Math.round(((income - lastMonth) / lastMonth) * 100)
-    : null;
   const events = (eventRows ?? []) as EventRow[];
 
   const donut = [
@@ -602,58 +657,120 @@ export default async function HomePage() {
           <span>
             <i className="legend-dot legend-dot-current" /> החודש
           </span>
-          <span>
-            <i className="legend-dot" /> חודשים קודמים
-          </span>
-          <span className="muted">שכר דירה מכל החוזים</span>
+          {since ? (
+            <span>
+              <i className="legend-dot" /> חודשים קודמים
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="hero-body">
-        <nav className="hero-kpis dash-kpis" aria-label="מספרים על התיק">
-          <Link className="kpi kpi-hero" href="#home-chart">
-            <span className="kpi-label">שכר דירה צפוי החודש</span>
-            <span className="kpi-value">
-              <span className="ltr">{formatShekels(income)}</span>
-            </span>
-            <span className="kpi-sub">
-              {change === null || change === 0 ? (
-                `${activeLeases} חוזים פעילים`
-              ) : (
-                <span
-                  className={change > 0 ? "trend trend-up" : "trend trend-down"}
-                >
-                  {change > 0 ? "▲" : "▼"}{" "}
-                  <span className="ltr">{Math.abs(change)}%</span> לעומת החודש
-                  שעבר
-                </span>
-              )}
-            </span>
-          </Link>
-        </nav>
+        <div className="hero-kpis dash-kpis">
+          <IncomeFigure
+            amount={formatShekels(income)}
+            basis={`לפי ${made.counted.count} מתוך ${made.active} חוזים פעילים`}
+          >
+            <ul className="dash-list">
+              <PartRow
+                title="חוזים שבתוקף היום"
+                count={made.counted.count}
+                total={made.counted.total}
+              />
+              {made.ended.count > 0 ? (
+                <PartRow
+                  title="הסתיימו ועוד לא חודשו"
+                  note="לא נספרים בסכום"
+                  {...made.ended}
+                />
+              ) : null}
+              {made.future.count > 0 ? (
+                <PartRow
+                  title="עוד לא התחילו"
+                  note="לא נספרים בסכום"
+                  {...made.future}
+                />
+              ) : null}
+              {made.noRent > 0 ? (
+                <PartRow
+                  title="בלי שכר דירה רשום"
+                  note="לא נספרים בסכום"
+                  count={made.noRent}
+                  total={null}
+                />
+              ) : null}
+            </ul>
+            <h3 className="income-changes">מה השתנה מהחודש שעבר</h3>
+            {made.changes === null ? (
+              <Empty>
+                אין סיכום של החודש שעבר. מה נוסף ומה ירד יופיע כאן מהחודש הבא.
+              </Empty>
+            ) : made.changes.length === 0 ? (
+              <Empty>אין שינוי מהחודש שעבר</Empty>
+            ) : (
+              <ul className="dash-list">
+                {made.changes.map((c) => {
+                  const p = properties.find((x) => x.id === c.property_id);
+                  return (
+                    <li key={c.property_id}>
+                      <div className="dash-item-main">
+                        <b>
+                          <Link href={`/properties/${c.property_id}`}>
+                            {apartment(p ?? null)}
+                          </Link>
+                        </b>
+                        <span className="muted">
+                          {c.from === null
+                            ? "נוספה"
+                            : c.to === null
+                              ? "ירדה"
+                              : "השכר השתנה"}
+                        </span>
+                      </div>
+                      <b className="ltr">
+                        {(c.to ?? 0) > (c.from ?? 0) ? "+" : "-"}
+                        {formatShekels(Math.abs((c.to ?? 0) - (c.from ?? 0)))}
+                      </b>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </IncomeFigure>
+          <p className="muted income-since">
+            {since
+              ? `ההיסטוריה נשמרת מאז ${monthYear(since)}`
+              : "ההיסטוריה נבנית מהחודש"}
+          </p>
+        </div>
         <ol
           className="income-chart bar-chart"
           aria-label="הכנסה צפויה לפי חודש"
         >
           {months.map((m) => {
-            const share =
-              m.total > 0 ? Math.max(3, Math.round((m.total / peak) * 100)) : 0;
+            const share = m.total
+              ? Math.max(3, Math.round((m.total / peak) * 100))
+              : 0;
             return (
               <li
                 key={m.month}
-                className={m.current ? "is-current" : undefined}
+                className={
+                  m.current ? "is-current" : m.total === null ? "is-empty" : undefined
+                }
               >
                 <span className="bar-track" aria-hidden="true">
                   <span className="bar" style={{ blockSize: `${share}%` }}>
                     {m.current ? (
-                      <span className="bar-tag ltr">
-                        {formatShekels(m.total)}
+                      <span
+                        className={`bar-tag ltr${since ? "" : " bar-tag-first"}`}
+                      >
+                        {formatShekels(income)}
                       </span>
                     ) : null}
                   </span>
                 </span>
                 <span className="income-month">{shortMonth(m.month)}</span>
                 <span className="visually-hidden">
-                  {formatShekels(m.total)}
+                  {m.total === null ? "אין נתון" : formatShekels(m.total)}
                 </span>
               </li>
             );
@@ -949,6 +1066,34 @@ export default async function HomePage() {
           </div>
           <div className="dash-col dash-col-money">
             {hero}
+            {missing.length > 0 ? (
+              <PopTile
+                id="home-missing"
+                title="מה חסר"
+                detail={`${missing
+                  .slice(0, 3)
+                  .map((m) => m.label)
+                  .join(", ")}${missing.length > 3 ? ` ועוד ${missing.length - 3}` : ""}`}
+                count={missing.length}
+              >
+                <p className="muted tile-counts">
+                  כל שורה נעלמת כשמשלימים אותה.
+                </p>
+                <ul className="dash-list">
+                  {missing.map((m) => (
+                    <li key={m.key}>
+                      <div className="dash-item-main">
+                        <b>{m.label}</b>
+                        <span className="muted">{m.detail}</span>
+                      </div>
+                      <Link className="btn btn-primary btn-sm" href={m.href}>
+                        להשלמה
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </PopTile>
+            ) : null}
             {recurring.length > 0 ? (
               <Panel
                 id="home-recurring"

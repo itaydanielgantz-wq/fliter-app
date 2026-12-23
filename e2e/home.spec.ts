@@ -39,8 +39,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     }
 
     // The KPI cards: counts that include the seed rows (other specs add rows in parallel, so "at least").
-    const kpis = page.getByRole("navigation", { name: "מספרים על התיק" });
-    const kpi = (label: string) => kpis.getByRole("link").filter({ hasText: label });
+    const kpi = (label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) });
     const kpiNumber = async (label: string) => {
       await expect(kpi(label)).toHaveCount(1);
       return Number((await kpi(label).locator(".kpi-value").innerText()).replace(/[^\d.]/g, ""));
@@ -48,7 +47,6 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     // This month's expected rent from the active leases (dizengoff 7,200 + bialik 5,800 in the seed, at least).
     expect(await kpiNumber("שכר דירה צפוי החודש")).toBeGreaterThanOrEqual(13000);
     // The occupancy is in the dial, the lease-end and fault counts in the tiles.
-    await expect(kpis.getByRole("link")).toHaveCount(1);
     expect(await tileNumber(page, "תקלות")).toBeGreaterThanOrEqual(3); // leak, electric, AC
     expect(await tileNumber(page, "דירות לפני סיום חוזה")).toBeGreaterThanOrEqual(1); // bialik (under the lock)
     expect(await tileNumber(page, "דירות פנויות")).toBeGreaterThanOrEqual(1); // herzl
@@ -60,10 +58,13 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(portfolio.getByRole("img", { name: /תפוסה/ })).toBeVisible();
     await expect(portfolio.getByRole("listitem").filter({ hasText: "פנויות" })).toBeVisible();
 
-    // Income by month: 12 bars (the last 6 on a phone), this month last.
-    const chart = section(page, "הכנסה צפויה לפי חודש").getByRole("list");
-    await expect(chart.getByRole("listitem")).toHaveCount(isMobile ? 6 : 12);
-    await expect(chart.getByRole("listitem").last()).toHaveClass(/is-current/);
+    // Income by month: this month first, and room for the next five. No past was invented, and no percent against it.
+    const chart = section(page, "הכנסה צפויה לפי חודש").getByRole("list", { name: "הכנסה צפויה לפי חודש" });
+    await expect(chart.getByRole("listitem")).toHaveCount(6);
+    await expect(chart.getByRole("listitem").first()).toHaveClass(/is-current/);
+    await expect(chart.locator(".bar-tag")).toHaveCount(1);
+    await expect(section(page, "הכנסה צפויה לפי חודש")).toContainText("ההיסטוריה נבנית מהחודש");
+    await expect(section(page, "הכנסה צפויה לפי חודש")).not.toContainText("%");
 
     // Leases ending: bialik, nobody asked the tenant yet; dizengoff (355 days) is not there.
     const ending = tile(page, "דירות לפני סיום חוזה");
@@ -233,6 +234,108 @@ test("resting the mouse on a tile opens its list, leaving closes it, a click kee
   await expect(list).toBeHidden();
 });
 
+test("the amount opens what it is made of; a recorded month gets its bar and the changes since", async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  const db = serviceClient();
+  const today = todayInIsrael();
+  const lastMonth = `${addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01`;
+  const tag = randomUUID().slice(0, 8);
+  const ids: string[] = [];
+  await withLock(BIALIK_LEASE_LOCK, () => withLock(ROW_COUNTS_LOCK, async () => {
+    try {
+      for (const [name, lease] of [
+        ["בתוקף", { rent: 5000 }],
+        ["עתידי", { rent: 7000, start_date: addDays(today, 5) }],
+        ["נגמר", { rent: 6000, end_date: addDays(today, -5) }],
+      ] as const) {
+        const { data } = await db.from("properties").insert({ address: `${name} ${tag}`, city: "חולון", status: "occupied" }).select("id").single();
+        ids.push(data!.id);
+        await db.from("leases").insert({ property_id: data!.id, ...lease });
+      }
+      await page.goto("/");
+      const income = section(page, "הכנסה צפויה לפי חודש");
+      const figure = income.getByRole("button", { name: /^שכר דירה צפוי החודש/ });
+      await expect(figure).toContainText(/לפי \d+ מתוך \d+ חוזים פעילים/);
+      const parts = income.getByRole("group", { name: "ממה מורכב הסכום" });
+      await expect(parts).toBeHidden();
+      await figure.click();
+      for (const title of ["חוזים שבתוקף היום", "הסתיימו ועוד לא חודשו", "עוד לא התחילו"]) {
+        await expect(parts.getByRole("listitem").filter({ hasText: title })).toContainText("₪");
+      }
+      await expect(parts).toContainText("מהחודש הבא");
+      if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+      // Opening the dashboard recorded this month. With a month before it, there is something to compare with.
+      const { data: saved } = await db.from("month_rents").select("rent").eq("property_id", ids[0]);
+      expect(saved!.map((r) => Number(r.rent))).toEqual([5000]);
+      await db.from("month_rents").insert([
+        { month: lastMonth, property_id: ids[0], rent: 4500 },
+        { month: lastMonth, property_id: ids[2], rent: 6000 },
+      ]);
+      await page.reload();
+      await figure.click();
+      const change = (name: string) => parts.getByRole("listitem").filter({ hasText: `${name} ${tag}` });
+      await expect(change("בתוקף")).toContainText("השכר השתנה");
+      await expect(change("בתוקף")).toContainText("+500 ₪");
+      await expect(change("נגמר")).toContainText("ירדה");
+      const bars = income.getByRole("list", { name: "הכנסה צפויה לפי חודש" }).getByRole("listitem");
+      await expect(bars).toHaveCount(6);
+      await expect(bars.nth(0)).toContainText("10,500 ₪");
+      await expect(bars.nth(1)).toHaveClass(/is-current/);
+      await expect(income).toContainText("ההיסטוריה נשמרת מאז");
+    } finally {
+      await db.from("month_rents").delete().eq("month", lastMonth);
+      await db.from("leases").delete().in("property_id", ids);
+      await db.from("properties").delete().in("id", ids);
+    }
+  }));
+});
+
+test("מה חסר leads to each missing thing, and its line goes away when it is filled in", async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  const db = serviceClient();
+  const tag = randomUUID().slice(0, 8);
+  let owner = "", home = "";
+  await withLock(ROW_COUNTS_LOCK, async () => {
+    try {
+      owner = (await db.from("owners").insert({ name: `בעלים ${tag}` }).select("id").single()).data!.id;
+      home = (await db.from("properties").insert({ address: `חסרה ${tag}`, city: "חולון", status: "vacant", owner_id: owner }).select("id").single()).data!.id;
+      await page.goto("/");
+      const missing = tile(page, "מה חסר");
+      await missing.button.click();
+      const line = (name: string) => missing.list.getByRole("listitem").filter({ hasText: name });
+      await expect(line("תאריך פינוי")).toContainText(/פנוי(ה|ות).* מתוך \d+/);
+      const box = (await missing.list.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      if (isMobile) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      else expect(box.y).toBeGreaterThanOrEqual(0); // it opens upwards, inside the window
+
+      await line("טלפון של בעל הדירה").getByRole("link", { name: "להשלמה" }).click();
+      await expect(page).toHaveURL(/\/properties\?missing=owner_phones$/);
+      const row = page.getByRole("main").getByRole("listitem").filter({ hasText: `חסרה ${tag}` });
+      await expect(row).toContainText(`בעלים ${tag}`);
+      await row.getByRole("link", { name: "להשלמה" }).click();
+      await expect(page).toHaveURL(new RegExp(`/properties/${home}#owner$`));
+      const phone = page.getByLabel(`טלפון של בעלים ${tag}`);
+      await phone.fill("123");
+      await page.getByRole("button", { name: "שמירת הטלפון" }).click();
+      await expect(page.locator(".field-error")).toContainText("לא נראה תקין");
+      await phone.fill("052-1234567");
+      await page.getByRole("button", { name: "שמירת הטלפון" }).click();
+      await expect(phone).toHaveCount(0);
+      expect((await db.from("owners").select("phone").eq("id", owner).single()).data!.phone).toBe("052-1234567");
+      await page.goto("/properties?missing=owner_phones");
+      await expect(page.getByRole("heading", { name: "דירות", level: 1 })).toBeVisible();
+      await expect(row).toHaveCount(0);
+      await page.goto("/properties?missing=dates");
+      await expect(row.getByRole("link", { name: "להשלמה" })).toHaveAttribute("href", `/properties/${home}/edit`);
+    } finally {
+      if (home) await db.from("properties").delete().eq("id", home);
+      if (owner) await db.from("owners").delete().eq("id", owner);
+    }
+  });
+});
+
 test("on a laptop screen the diary's form shows without scrolling, and the chart's tag is clear of a six-digit income", async ({ page, isMobile }) => {
   test.skip(isMobile, "the phone scrolls");
   for (const [width, height] of [
@@ -248,6 +351,7 @@ test("on a laptop screen the diary's form shows without scrolling, and the chart
     const tag = (await page.locator(".bar-tag").boundingBox())!;
     const card = (await section(page, "הכנסה צפויה לפי חודש").boundingBox())!;
     expect(tag.y).toBeGreaterThanOrEqual(number.y + number.height - 1);
+    expect(tag.x).toBeGreaterThan(card.x);
     expect(tag.x + tag.width).toBeLessThan(card.x + card.width);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     const form = (await page.getByRole("form", { name: "רישום ביומן" }).boundingBox())!;

@@ -32,22 +32,6 @@ export function monthlyIncome(leases: LeaseForIncome[], today: string): number {
   return leases.filter((l) => l.status === "active" && leaseCovers(l, today)).reduce((s, l) => s + rentOf(l), 0);
 }
 
-export type MonthIncome = { month: string; total: number; current: boolean };
-
-/** Expected rent per month for the last `count` months, oldest first, ending with this month. A lease counts in a month when it covers the 15th. */
-export function incomeByMonth(leases: LeaseForIncome[], today: string, count = 12): MonthIncome[] {
-  const y = Number(today.slice(0, 4));
-  const m = Number(today.slice(5, 7)) - 1;
-  const out: MonthIncome[] = [];
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(y, m - i, 15));
-    const day = d.toISOString().slice(0, 10);
-    const total = leases.filter((l) => leaseCovers(l, day)).reduce((s, l) => s + rentOf(l), 0);
-    out.push({ month: day.slice(0, 7), total, current: i === 0 });
-  }
-  return out;
-}
-
 export type Portfolio = {
   total: number;
   occupied: number;
