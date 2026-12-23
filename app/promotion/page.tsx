@@ -37,7 +37,7 @@ function Post({ network, post }: { network: string; post: PromotionPost }) {
 export default async function PromotionPage() {
   const user = await requireAppUser();
   return (
-    <AppShell current="/" user={user}>
+    <AppShell current="/promotion" user={user}>
       <header className="page-header">
         <h1>קידום העסק</h1>
       </header>

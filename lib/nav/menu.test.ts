@@ -4,8 +4,8 @@ import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, TENANT_TABS, menuItemFor } from "
 const HEBREW_ONLY = /^[\u0590-\u05FF\s"'׳״/-]+$/;
 
 describe("staff menu", () => {
-  it("keeps the six screens in the agreed order", () => {
-    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה"]);
+  it("keeps the seven screens in the agreed order", () => {
+    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה", "קידום העסק"]);
   });
 
   it("gives every screen an icon and a Hebrew label (icons never stand alone)", () => {
@@ -23,8 +23,8 @@ describe("staff menu", () => {
     expect(MOBILE_TABS.map((i) => i.href)).toEqual(expect.arrayContaining(["/properties", "/tickets", "/ask"]));
   });
 
-  it("puts עוד after the tabs: ספקים and חוזה שכירות חדש (Li's desk work) live there", () => {
-    expect(MOBILE_MORE.map((i) => i.label)).toEqual(["ספקים", "חוזה שכירות חדש"]);
+  it("puts עוד after the tabs: ספקים, חוזה שכירות חדש and קידום העסק (desk work) live there", () => {
+    expect(MOBILE_MORE.map((i) => i.label)).toEqual(["ספקים", "חוזה שכירות חדש", "קידום העסק"]);
   });
 });
 
@@ -36,6 +36,7 @@ describe("menuItemFor (which tab a path belongs to)", () => {
     expect(menuItemFor("/tickets/new")?.href).toBe("/tickets");
     expect(menuItemFor("/contracts/new")?.href).toBe("/contracts/new");
     expect(menuItemFor("/ask")?.href).toBe("/ask");
+    expect(menuItemFor("/promotion")?.href).toBe("/promotion");
   });
   it("does not let / swallow every path, and returns null for pages outside the menu", () => {
     expect(menuItemFor("/search")).toBeNull();

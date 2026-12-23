@@ -2,14 +2,16 @@
 
 import { useRef, useState, useTransition } from "react";
 import { addEntry } from "@/app/diary/actions";
+import { Icon } from "@/components/Icon";
 import { ASSIGNEE_LABELS, ASSIGNEES, ENTRY_KIND_LABELS, ENTRY_KINDS, MAX_ENTRY, type EntryInput } from "@/lib/diary/entries";
 
 const EMPTY: EntryInput = { text: "", kind: "task", date: "", time: "", assignee: "" };
 
-/** One line for a new task, meeting or conference. Only the text is a must (and a date, for a meeting or a conference). */
+/** One field for a new task. The kind, day, hour and person are under "עוד פרטים" (a meeting or a conference needs a day). */
 export function DiaryForm({ today }: { today: string }) {
   const [values, setValues] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const [saving, startSaving] = useTransition();
   const textRef = useRef<HTMLInputElement>(null);
   const set = (key: keyof EntryInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -22,6 +24,7 @@ export function DiaryForm({ today }: { today: string }) {
       setError(problem);
       if (problem) return;
       setValues(EMPTY);
+      setMore(false);
       textRef.current?.focus();
     });
   }
@@ -41,38 +44,44 @@ export function DiaryForm({ today }: { today: string }) {
           aria-describedby={error ? "diary-error" : undefined}
         />
       </div>
-      <div className="field">
-        <label htmlFor="diary-kind">סוג</label>
-        <select id="diary-kind" className="select" value={values.kind} onChange={set("kind")}>
-          {ENTRY_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {ENTRY_KIND_LABELS[k]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="diary-date">{values.kind === "task" ? "תאריך (לא חובה)" : "תאריך"}</label>
-        <input id="diary-date" className="input" type="date" min={today} value={values.date} onChange={set("date")} />
-      </div>
-      <div className="field">
-        <label htmlFor="diary-time">שעה (לא חובה)</label>
-        <input id="diary-time" className="input" type="time" value={values.time} onChange={set("time")} />
-      </div>
-      <div className="field">
-        <label htmlFor="diary-assignee">למי</label>
-        <select id="diary-assignee" className="select" value={values.assignee} onChange={set("assignee")}>
-          <option value="">לי וטל</option>
-          {ASSIGNEES.map((a) => (
-            <option key={a} value={a}>
-              {ASSIGNEE_LABELS[a]}
-            </option>
-          ))}
-        </select>
-      </div>
       <button type="submit" className="btn btn-primary" disabled={saving}>
         {saving ? "שומר…" : "הוספה"}
       </button>
+      <button type="button" className="diary-more" aria-expanded={more} aria-controls="diary-details" onClick={() => setMore((m) => !m)}>
+        {more ? "פחות פרטים" : "עוד פרטים"}
+        <Icon name="chevron" />
+      </button>
+      <div id="diary-details" className="diary-details" hidden={!more}>
+        <div className="field">
+          <label htmlFor="diary-kind">סוג</label>
+          <select id="diary-kind" className="select" value={values.kind} onChange={set("kind")}>
+            {ENTRY_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {ENTRY_KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="diary-date">{values.kind === "task" ? "תאריך (לא חובה)" : "תאריך"}</label>
+          <input id="diary-date" className="input" type="date" min={today} value={values.date} onChange={set("date")} />
+        </div>
+        <div className="field">
+          <label htmlFor="diary-time">שעה (לא חובה)</label>
+          <input id="diary-time" className="input" type="time" value={values.time} onChange={set("time")} />
+        </div>
+        <div className="field">
+          <label htmlFor="diary-assignee">למי</label>
+          <select id="diary-assignee" className="select" value={values.assignee} onChange={set("assignee")}>
+            <option value="">לי וטל</option>
+            {ASSIGNEES.map((a) => (
+              <option key={a} value={a}>
+                {ASSIGNEE_LABELS[a]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       {error ? (
         <p id="diary-error" className="field-error" role="alert">
           {error}

@@ -37,12 +37,15 @@ test.describe("staff", () => {
   test("desktop: the side menu shows every screen, with an icon and its word", async ({ page, isMobile }) => {
     test.skip(isMobile, "desktop layout");
     await page.goto("/");
-    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה"]) {
+    for (const item of ["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה", "קידום העסק"]) {
       const link = menu(page).getByRole("link", { name: item, exact: true });
       await expect(link).toBeVisible();
       await expect(link.locator("svg")).toHaveCount(1);
     }
     await expect(page.getByRole("button", { name: "עוד", exact: true })).toBeHidden();
+    // On a low laptop screen the whole menu fits, down to the sign-out.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    expect(await menu(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   });
 
   test("phone: the tab bar sits at the bottom, in thumb reach, and עוד opens the rest", async ({ page, isMobile }) => {
