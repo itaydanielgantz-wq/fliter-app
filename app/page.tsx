@@ -556,10 +556,10 @@ export default async function HomePage() {
       return leaseRow(
         row.lease,
         "צריך לחדש או לסיים את החוזה",
-        `החוזה הסתיים לפני ${countLabel(row.days)}`,
+        `הסתיים לפני ${countLabel(row.days)}`,
         p ? (
           <Link className="btn btn-primary btn-sm" href={`/properties/${p.id}/end`}>
-            לחידוש או לסיום
+            לטפל
           </Link>
         ) : null,
       );

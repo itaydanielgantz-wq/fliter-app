@@ -43,6 +43,9 @@ test.describe("staff", () => {
       await expect(link.locator("svg")).toHaveCount(1);
     }
     await expect(page.getByRole("button", { name: "עוד", exact: true })).toBeHidden();
+    // On a low laptop screen the whole menu fits, down to the sign-out.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    expect(await menu(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   });
 
   test("phone: the tab bar sits at the bottom, in thumb reach, and עוד opens the rest", async ({ page, isMobile }) => {

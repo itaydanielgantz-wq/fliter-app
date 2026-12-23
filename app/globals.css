@@ -3002,6 +3002,43 @@ button.sheet-link {
   }
 }
 
+/* Every row reads the same: what it is, why it is here under it, and its one button at the end. */
+#home-todo {
+  container-type: inline-size;
+}
+#home-todo .dash-list li {
+  gap: 6px var(--space-3);
+}
+#home-todo .dash-list .work-icon {
+  align-self: flex-start;
+}
+#home-todo .dash-list .dash-item-main {
+  flex: 1 1 calc(100% - 64px);
+}
+#home-todo .dash-list li > :is(.btn, form) {
+  margin-inline-start: auto;
+}
+@container (min-width: 380px) {
+  #home-todo .dash-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "icon main action" "icon why action";
+  }
+  #home-todo .dash-list .work-icon {
+    grid-area: icon;
+  }
+  #home-todo .dash-list .dash-item-main {
+    grid-area: main;
+  }
+  #home-todo .dash-list li > .status {
+    grid-area: why;
+    justify-self: start;
+  }
+  #home-todo .dash-list li > :is(.btn, form) {
+    grid-area: action;
+  }
+}
+
 /* ---------- קידום העסק: posts for the company's own Facebook and LinkedIn ---------- */
 .promo-week {
   margin: var(--space-4) 0 0;

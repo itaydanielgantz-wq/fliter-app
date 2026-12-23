@@ -258,7 +258,7 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
    - "היום": the diary and the visits, by the hour.
    - "מחכה לטיפול": owner approvals, new faults, faults nobody touched for a week, and the 3 soonest leases to renew ("ועוד N" for the rest).
    - "בהמשך": later diary entries; not in the count.
-   A fault appears once. Each row has a status pill and **one** lime button: "לטפל", "בוצע", "לחידוש או לסיום", or a message
+   A fault appears once. Each row has a status pill under its text and **one** lime button: "לטפל", "בוצע", or a message
    that opens in WhatsApp ("הודעה לבעלים", "הודעה לדייר"). After the owner's message was opened the button is "לטפל".
 5. **Around them**: "התיק שלך: N דירות" (the dial, with a legend in words), "תקלות חוזרות" (3 faults in the same field in
    90 days; hidden when there are none) and **פעילות אחרונה** (`.timeline`): the last 5 fault events.

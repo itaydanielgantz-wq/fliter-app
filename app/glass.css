@@ -739,6 +739,10 @@ body::before {
   .dash-col-portfolio #home-portfolio {
     flex: 1;
   }
+}
+
+/* A low screen: the menu's seven screens and the sign-out all fit without scrolling. */
+@media (min-width: 1024px) and (max-height: 820px) {
   .app-menu .menu-link,
   .app-menu .menu-toggle,
   .app-shell[data-menu-collapsed] .menu-link,

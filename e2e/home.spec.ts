@@ -366,9 +366,9 @@ test("לטפל היום brings the faults, the owner approvals and the leases to
       const actions = (r: Locator) => r.locator(".btn");
 
       const over = row("דחוף ולא טופל", `רשימה ${tag}`);
-      await expect(over).toContainText("החוזה הסתיים לפני 4 ימים");
+      await expect(over).toContainText("הסתיים לפני 4 ימים");
       await expect(actions(over)).toHaveCount(1);
-      await expect(over.getByRole("link", { name: "לחידוש או לסיום" })).toHaveAttribute("href", `/properties/${property_id}/end`);
+      await expect(over.getByRole("link", { name: "לטפל" })).toHaveAttribute("href", `/properties/${property_id}/end`);
 
       const isNew = row("מחכה לטיפול", `טרייה ${tag}`);
       await expect(isNew).toContainText("תקלה חדשה");
