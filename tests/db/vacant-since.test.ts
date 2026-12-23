@@ -1,14 +1,20 @@
 // Migration 0016: "פנויה מאז" on the apartment. It fills itself when a lease ends and clears when the apartment is rented.
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { todayInIsrael } from "@/lib/leases/reminders";
 import { SEED_USERS } from "../fixtures/seed";
+import { acquireLock, ROW_COUNTS_LOCK } from "../../e2e/helpers/lock";
 import { serviceClient, signedInClient } from "./env";
 
 const db = serviceClient();
 let id = "";
+let release = () => {};
+beforeAll(async () => {
+  release = await acquireLock(ROW_COUNTS_LOCK); // transfer.test counts the apartments
+}, 60_000);
 afterAll(async () => {
   await db.from("leases").delete().eq("property_id", id);
   await db.from("properties").delete().eq("id", id);
+  release();
 });
 
 const fields = {

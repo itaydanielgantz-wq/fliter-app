@@ -111,6 +111,7 @@ export const EXPORT_TABLES: ExportTable[] = [
     name: "ticket_events",
     columns: [ID, ["ticket_id", "מזהה תקלה"], ["kind", "סוג"], ["text", "טקסט"], ["at", "זמן"], ["by_user", "מזהה משתמש"]],
   },
+  { name: "month_rents", columns: [["month", "חודש"], ["property_id", "מזהה דירה"], ["rent", "שכר דירה צפוי"]] },
   {
     name: "monthly_targets",
     columns: [

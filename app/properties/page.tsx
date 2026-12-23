@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { leaseReminders, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
+import { fixHref, isApartmentGap, lacks, MISSING_LABELS, type GapApartment } from "@/lib/dashboard/missing";
 import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,13 +21,15 @@ type Row = {
   ownerName: string | null;
   tenants: string[];
   reminders: Reminder[];
+  gap: GapApartment;
 };
 
+type Owner = { name: string; phone: string | null };
 type LeaseRow = {
   status: string;
   end_date: string | null;
   option_notice_date: string | null;
-  lease_tenants: { name: string }[] | null;
+  lease_tenants: { name: string; phone: string | null }[] | null;
 };
 
 type View = "table" | "cards";
@@ -50,33 +53,46 @@ export default async function PropertiesPage({
   const sp = await searchParams;
   const status: StatusFilter = sp.status === "occupied" || sp.status === "vacant" ? sp.status : "all";
   const withReminders = sp.reminders === "1";
+  // "מה חסר" on the dashboard opens the apartments that lack one thing, each with a button to fill it in.
+  const missing = isApartmentGap(sp.missing) ? sp.missing : null;
   const view: View = sp.view === "cards" ? "cards" : "table";
 
   // RLS client (signed-in app user). 100+ apartments: one query with the owner and the leases embedded.
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("properties")
-    .select("id, address, city, unit, status, owners(name), leases(status, end_date, option_notice_date, lease_tenants(name))")
+    .select("id, address, city, unit, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone))")
     .order("city")
     .order("address");
 
   const today = todayInIsrael();
   const rows: Row[] = (data ?? []).map((p) => {
     const leases = ((p.leases ?? []) as LeaseRow[]).filter((l) => l.status === "active");
-    const owner = p.owners as { name: string } | { name: string }[] | null;
+    const owners = p.owners as Owner | Owner[] | null;
+    const owner = Array.isArray(owners) ? (owners[0] ?? null) : owners;
     return {
       id: p.id as string,
       address: p.address as string,
       city: p.city as string,
       unit: (p.unit as string | null) ?? null,
       status: p.status as Row["status"],
-      ownerName: (Array.isArray(owner) ? owner[0]?.name : owner?.name) ?? null,
+      ownerName: owner?.name ?? null,
       tenants: leases.flatMap((l) => (l.lease_tenants ?? []).map((t) => t.name)),
       reminders: leases.flatMap((l) => leaseReminders(l, today)),
+      gap: {
+        id: p.id,
+        status: p.status,
+        management_fee: p.management_fee,
+        asking_price: p.asking_price,
+        vacant_since: p.vacant_since,
+        bedek_end: p.bedek_end,
+        owner,
+        tenants: leases.flatMap((l) => l.lease_tenants ?? []),
+      },
     };
   });
   const shown = rows.filter(
-    (r) => (status === "all" || r.status === status) && (!withReminders || r.reminders.length > 0),
+    (r) => (status === "all" || r.status === status) && (!withReminders || r.reminders.length > 0) && (!missing || lacks(missing, r.gap)),
   );
 
   return (
@@ -138,7 +154,41 @@ export default async function PropertiesPage({
             לא הצלחנו לטעון את רשימת הדירות. נסו לרענן את הדף.
           </p>
         ) : shown.length === 0 ? (
-          <p className="muted">{rows.length === 0 ? "עדיין אין דירות. אפשר להוסיף דירה דרך חוזה שכירות חדש." : "אין דירות שמתאימות לסינון."}</p>
+          <p className="muted">{rows.length === 0 ? "עדיין אין דירות. אפשר להוסיף דירה דרך חוזה שכירות חדש." : missing ? "הכול הושלם. אין דירות שחסר בהן הפרט הזה." : "אין דירות שמתאימות לסינון."}</p>
+        ) : missing ? (
+          <section className="card dash-panel" aria-labelledby="missing-title">
+            <div className="dash-panel-head">
+              <h2 id="missing-title" className="card-title">
+                חסר: {MISSING_LABELS[missing]}
+              </h2>
+              <Link href="/properties">לכל הדירות</Link>
+            </div>
+            <ul className="dash-list">
+              {shown.map((r) => (
+                <li key={r.id}>
+                  <div className="dash-item-main">
+                    <b>
+                      <Link href={`/properties/${r.id}`}>
+                        {r.address}
+                        {r.unit ? `, דירה ${r.unit}` : ""}
+                      </Link>
+                    </b>
+                    <span className="muted">
+                      {r.city}
+                      {missing === "tenant_phones"
+                        ? ` · ${r.tenants.join(", ")}`
+                        : missing === "owner_phones"
+                          ? ` · ${r.ownerName ?? "בעל הדירה לא ידוע"}`
+                          : ""}
+                    </span>
+                  </div>
+                  <Link className="btn btn-primary btn-sm" href={fixHref(missing, r.gap)}>
+                    להשלמה
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : view === "cards" ? (
           <ul className="property-cards">
             {shown.map((r) => (

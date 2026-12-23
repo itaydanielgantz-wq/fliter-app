@@ -1,15 +1,38 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveTenantPhone, type TenantPhoneState } from "./actions";
+import { saveOwnerPhone, saveTenantPhone, type PhoneState } from "./actions";
+
+type SavePhone = (prev: PhoneState, formData: FormData) => Promise<PhoneState>;
 
 /** A tenant with no usable phone can't open the tenant link, so the card asks for the number right there. */
 export function TenantPhone({ tenantId, name, phone }: { tenantId: string; name: string; phone: string }) {
-  const [state, action, pending] = useActionState<TenantPhoneState, FormData>(saveTenantPhone.bind(null, tenantId), {
-    message: null,
-    phone,
-  });
-  const id = `tenant-phone-${tenantId}`;
+  return (
+    <PhoneForm
+      id={`tenant-phone-${tenantId}`}
+      name={name}
+      phone={phone}
+      hint="בלי מספר תקין הדייר לא יוכל לפתוח את הקישור שלו."
+      save={saveTenantPhone.bind(null, tenantId)}
+    />
+  );
+}
+
+/** An owner with no usable phone can't get the approval message. */
+export function OwnerPhone({ ownerId, name, phone }: { ownerId: string; name: string; phone: string }) {
+  return (
+    <PhoneForm
+      id={`owner-phone-${ownerId}`}
+      name={name}
+      phone={phone}
+      hint="בלי מספר תקין אי אפשר לפתוח לבעל הדירה הודעה בוואטסאפ."
+      save={saveOwnerPhone.bind(null, ownerId)}
+    />
+  );
+}
+
+function PhoneForm({ id, name, phone, hint, save }: { id: string; name: string; phone: string; hint: string; save: SavePhone }) {
+  const [state, action, pending] = useActionState<PhoneState, FormData>(save, { message: null, phone });
   return (
     <form action={action} className="stack" noValidate style={{ marginBlock: "var(--space-2)" }}>
       <div className="field">
@@ -27,7 +50,7 @@ export function TenantPhone({ tenantId, name, phone }: { tenantId: string; name:
           aria-describedby={`${id}-hint`}
         />
         <span id={`${id}-hint`} className="field-hint">
-          בלי מספר תקין הדייר לא יוכל לפתוח את הקישור שלו.
+          {hint}
         </span>
       </div>
       {state.message && (

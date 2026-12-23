@@ -239,6 +239,11 @@ body::before {
   font-size: 0.75rem;
   white-space: nowrap;
 }
+/* The first bar stands at the left edge: its amount runs into the chart. */
+.bar-tag-first {
+  right: auto;
+  left: 0;
+}
 .bar-chart .is-current {
   z-index: 1;
 }
@@ -621,6 +626,22 @@ body::before {
   }
   .pop-panel {
     inline-size: 440px;
+  }
+  /* "מה חסר": one low line under the income card, and its list opens upwards. */
+  #home-missing {
+    flex: none;
+  }
+  #home-missing .pop-tile-button {
+    min-block-size: 64px;
+    padding: var(--space-2) var(--space-5);
+    border-radius: 22px;
+  }
+  #home-missing .pop-tile-count {
+    font-size: 2rem;
+  }
+  #home-missing .pop-panel {
+    inset-block: auto calc(100% + var(--space-2));
+    inline-size: 100%;
   }
   .pop-tile:nth-child(2) .pop-panel {
     inset-inline: auto;

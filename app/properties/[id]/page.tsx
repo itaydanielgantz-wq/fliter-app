@@ -9,7 +9,7 @@ import { requireAppUser } from "@/lib/auth";
 import { inBedek, leaseReminders, todayInIsrael } from "@/lib/leases/reminders";
 import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, type RenewalStatus } from "@/lib/leases/renewal";
 import { renewalMessage, tenantGreetingMessage } from "@/lib/messages/templates";
-import { waLink } from "@/lib/whatsapp/link";
+import { toWaNumber, waLink } from "@/lib/whatsapp/link";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
@@ -19,14 +19,14 @@ import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { PropertyPhotoUpload } from "./photos";
 import { markRenewalAsked, setRenewalStatus } from "./renewal-actions";
 import { TenantLink } from "./tenant-link";
-import { TenantPhone } from "./tenant-phone";
+import { OwnerPhone, TenantPhone } from "./tenant-phone";
 
 export const metadata = { title: "כרטיס דירה · פליטר" };
 
 const SIGNED_URL_SECONDS = 10 * 60;
 const DOC_KIND_LABELS = { contract: "חוזה", addendum: "נספח" } as const;
 
-type Owner = { name: string; phone: string | null; notes: string | null };
+type Owner = { id: string; name: string; phone: string | null; notes: string | null };
 type Lease = {
   id: string;
   start_date: string | null;
@@ -98,7 +98,7 @@ export default async function PropertyCardPage({
   const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
     supabase
       .from("properties")
-      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, ${PROPERTY_DETAILS_COLUMNS}, owners(name, phone, notes)`)
+      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -335,6 +335,9 @@ export default async function PropertyCardPage({
             ) : (
               <p className="muted">לא ידוע.</p>
             )}
+            {owner && !toWaNumber(owner.phone ?? "") ? (
+              <OwnerPhone ownerId={owner.id} name={owner.name} phone={owner.phone ?? ""} />
+            ) : null}
             <dl className="facts">
               <dt>סף אישור לדירה</dt>
               <dd>

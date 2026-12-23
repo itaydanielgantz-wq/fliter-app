@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { incomeByMonth, leaseCovers, monthlyIncome, portfolio, shortMonth, type LeaseForIncome } from "./portfolio";
+import { leaseCovers, monthlyIncome, portfolio, shortMonth, type LeaseForIncome } from "./portfolio";
 
 const lease = (over: Partial<LeaseForIncome>): LeaseForIncome => ({
   property_id: "p1",
@@ -32,21 +32,6 @@ describe("monthlyIncome", () => {
       lease({ rent: null }),
     ];
     expect(monthlyIncome(ls, "2026-12-21")).toBe(11200.5);
-  });
-});
-
-describe("incomeByMonth", () => {
-  it("returns 12 months ending with this month, counting ended leases in their months", () => {
-    const ls = [lease({ rent: 5000, start_date: "2026-06-01", end_date: null }), lease({ rent: 3000, status: "ended", start_date: "2025-01-01", end_date: "2026-03-31" })];
-    const months = incomeByMonth(ls, "2026-12-21");
-    expect(months).toHaveLength(12);
-    expect(months[0]).toEqual({ month: "2026-01", total: 3000, current: false });
-    expect(months[3].total).toBe(0); // April: neither
-    expect(months[5].total).toBe(5000); // June
-    expect(months[11]).toEqual({ month: "2026-12", total: 5000, current: true });
-  });
-  it("crosses the year boundary", () => {
-    expect(incomeByMonth([], "2026-02-10", 3).map((m) => m.month)).toEqual(["2025-12", "2026-01", "2026-02"]);
   });
 });
 

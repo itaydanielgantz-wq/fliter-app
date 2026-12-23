@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { phoneKey } from "@/lib/tenant/phone";
+import { toWaNumber } from "@/lib/whatsapp/link";
 
 const Id = z.uuid();
 const PhotoKind = z.enum(["handover", "moveout", "listing"]);
@@ -36,10 +37,10 @@ export async function regenerateTenantToken(leaseId: string): Promise<Regenerate
   return { status: "ok", token };
 }
 
-export type TenantPhoneState = { message: string | null; phone: string };
+export type PhoneState = { message: string | null; phone: string };
 
 /** "שמירת הטלפון" for a tenant without a usable number. The tenant link opens only with a tenant's phone. */
-export async function saveTenantPhone(tenantId: string, _prev: TenantPhoneState, formData: FormData): Promise<TenantPhoneState> {
+export async function saveTenantPhone(tenantId: string, _prev: PhoneState, formData: FormData): Promise<PhoneState> {
   await requireAppUser();
   const phone = String(formData.get("phone") ?? "").trim();
   const id = Id.safeParse(tenantId);
@@ -54,6 +55,21 @@ export async function saveTenantPhone(tenantId: string, _prev: TenantPhoneState,
     .maybeSingle();
   if (error || !data) return { message: "לא הצלחנו לשמור את הטלפון. נסו שוב.", phone };
   revalidatePath("/properties/[id]", "page");
+  return { message: null, phone };
+}
+
+/** "שמירת הטלפון" for an owner without a usable number. It holds for all of that owner's apartments. */
+export async function saveOwnerPhone(ownerId: string, _prev: PhoneState, formData: FormData): Promise<PhoneState> {
+  await requireAppUser();
+  const phone = String(formData.get("phone") ?? "").trim();
+  const id = z.guid().safeParse(ownerId);
+  if (!id.success) return { message: "בעל הדירה לא נמצא.", phone };
+  if (!toWaNumber(phone)) return { message: "מספר הטלפון לא נראה תקין. בדקו אותו ונסו שוב.", phone };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("owners").update({ phone }).eq("id", id.data).select("id").maybeSingle();
+  if (error || !data) return { message: "לא הצלחנו לשמור את הטלפון. נסו שוב.", phone };
+  revalidatePath("/properties", "layout");
+  revalidatePath("/");
   return { message: null, phone };
 }
 

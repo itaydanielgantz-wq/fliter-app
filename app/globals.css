@@ -1783,7 +1783,7 @@ a {
 }
 @media (max-width: 767px) {
   /* 12 month names don't fit on a phone: show the last 6 months, each with its number. */
-  .income-chart li:nth-child(-n + 6) {
+  .income-chart li:nth-last-child(n + 7) {
     display: none;
   }
 }
@@ -2944,6 +2944,45 @@ button.sheet-link {
   .pop-tile:has([aria-expanded="true"]) {
     z-index: 1;
   }
+}
+
+/* The big amount opens what it is made of, over the chart. */
+.income-figure {
+  position: relative;
+}
+button.kpi-hero {
+  inline-size: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.kpi-hero .kpi-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kpi-hero .kpi-sub .icon {
+  inline-size: 16px;
+  block-size: 16px;
+  rotate: -90deg;
+}
+.income-figure .pop-panel {
+  z-index: 3;
+}
+.income-changes {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+.income-since {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+#home-missing .dash-item-main {
+  flex-basis: 140px;
 }
 
 /* "לטפל היום": one field to write in ("עוד פרטים" opens the rest), then what is urgent, today, waiting and later. */
