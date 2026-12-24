@@ -187,7 +187,10 @@ test.describe("desktop (Li)", () => {
 
         // The timeline on the page shows who did what.
         const timeline = region(page, "ציר זמן");
-        await expect(timeline).toContainText(`נשלחה הודעה לספק ${yossi.name}`);
+        await expect(timeline).toContainText(`נפתחה הודעה בוואטסאפ לספק ${yossi.name}`);
+        await expect(timeline).toContainText("נפתחה הודעה בוואטסאפ לבעל הדירה");
+        await expect(timeline).toContainText("נפתחה הודעה בוואטסאפ לדייר");
+        await expect(timeline).not.toContainText("נשלחה הודעה");
         await expect(timeline).toContainText("לי");
 
         // It is in the apartment's fault history, closed.
@@ -198,6 +201,88 @@ test.describe("desktop (Li)", () => {
         await deleteTicket(id);
       }
     });
+  });
+
+  test("closing above what the owner approved asks first, and the timeline says so", async ({ page }) => {
+    test.setTimeout(60_000);
+    const db = serviceClient();
+    const { data: created, error } = await db
+      .from("tickets")
+      .insert({
+        property_id: SEED_PROPERTIES.bialik.id,
+        lease_id: SEED_LEASES.bialikActive.id,
+        category: "אחר",
+        description: `סגירה בלי אישור ${randomUUID()}`,
+        status: "awaiting_owner",
+        estimated_cost: 900,
+        opened_by: "staff",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    const id = created.id as string;
+    const status = async () => (await db.from("tickets").select("status").eq("id", id).single()).data?.status;
+    try {
+      await page.goto(`/tickets/${id}`);
+      const close = region(page, "סגירת התקלה");
+      await close.getByLabel("עלות הספק (₪)").fill("900");
+      await close.getByLabel("מי משלם").selectOption({ label: "בעל הדירה" });
+      await close.getByRole("button", { name: "סגירת התקלה" }).click();
+      const dialog = page.getByRole("dialog", { name: "לסגור בלי אישור בעל הדירה?" });
+      await expect(dialog).toContainText("בעל הדירה עוד לא אישר. החיוב שלו הוא 900 ₪");
+
+      // "ביטול" closes nothing and keeps what was typed.
+      await dialog.getByRole("button", { name: "ביטול" }).click();
+      await expect(dialog).toBeHidden();
+      expect(await status()).toBe("awaiting_owner");
+      await expect(close.getByLabel("עלות הספק (₪)")).toHaveValue("900");
+      await expect(close.getByLabel("מי משלם")).toHaveValue("owner");
+
+      await close.getByRole("button", { name: "סגירת התקלה" }).click();
+      await dialog.getByRole("button", { name: "כן, לסגור בלי אישור" }).click();
+      await expect(page.locator("header").getByText("סגורה")).toBeVisible();
+      expect(await status()).toBe("closed");
+      await expect(region(page, "ציר זמן")).toContainText("נסגרה בלי אישור בעל הדירה על 900 ₪");
+    } finally {
+      await deleteTicket(id);
+    }
+  });
+
+  test("closing is refused on the server when the page did not know the owner's approval was missing", async ({ page }) => {
+    const db = serviceClient();
+    const { data: created, error } = await db
+      .from("tickets")
+      .insert({
+        property_id: SEED_PROPERTIES.bialik.id,
+        lease_id: SEED_LEASES.bialikActive.id,
+        category: "אחר",
+        description: `אישור שבוטל ${randomUUID()}`,
+        status: "new",
+        estimated_cost: 900,
+        owner_approved_at: new Date().toISOString(),
+        opened_by: "staff",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    const id = created.id as string;
+    try {
+      await page.goto(`/tickets/${id}`);
+      const close = region(page, "סגירת התקלה");
+      await close.getByLabel("עלות הספק (₪)").fill("900");
+      await close.getByLabel("מי משלם").selectOption({ label: "בעל הדירה" });
+      await db.from("tickets").update({ owner_approved_at: null }).eq("id", id); // changed by someone else meanwhile
+      await close.getByRole("button", { name: "סגירת התקלה" }).click();
+      await expect(close.getByRole("alert")).toContainText("בעל הדירה עוד לא אישר");
+      // The form cleared "מי משלם": the message asks for it, and the next press opens the question.
+      await expect(close.getByRole("alert")).toContainText("בחרו שוב מי משלם");
+      await close.getByLabel("מי משלם").selectOption({ label: "בעל הדירה" });
+      await close.getByRole("button", { name: "סגירת התקלה" }).click();
+      await expect(page.getByRole("dialog", { name: "לסגור בלי אישור בעל הדירה?" })).toBeVisible();
+      expect((await db.from("tickets").select("status").eq("id", id).single()).data?.status).toBe("new");
+    } finally {
+      await deleteTicket(id);
+    }
   });
 
   test("the list filters by status and apartment", async ({ page }) => {

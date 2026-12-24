@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { askAboutContract, type ContractFile } from "@/app/ask/actions";
 import type { ContractAnswer } from "@/lib/ai/contract-qa";
@@ -18,7 +19,7 @@ export function AskContract(props: Props) {
   const [selected, setSelected] = useState(props.propertyId ?? "");
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ value: ContractAnswer } | { files: ContractFile[] } | null>(null);
+  const [result, setResult] = useState<{ value: ContractAnswer } | { files: ContractFile[] } | { uploadFor: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const propertyId = props.propertyId ?? selected;
 
@@ -33,6 +34,7 @@ export function AskContract(props: Props) {
         const state = await askAboutContract(propertyId, question);
         if (state.status === "invalid") setError(state.message);
         else if (state.status === "unreadable") setResult({ files: state.files });
+        else if (state.status === "noContract") setResult({ uploadFor: propertyId });
         else setResult({ value: state.result });
       } catch {
         setResult({ value: null });
@@ -90,12 +92,33 @@ export function AskContract(props: Props) {
             מחפש בחוזה…
           </p>
         )}
-        {result && ("files" in result ? <PhotoOnly files={result.files} /> : <Answer result={result.value} />)}
+        {result &&
+          ("files" in result ? (
+            <PhotoOnly files={result.files} />
+          ) : "uploadFor" in result ? (
+            <NoContract propertyId={result.uploadFor} />
+          ) : (
+            <Answer result={result.value} />
+          ))}
       </div>
 
       <p className="muted" style={{ margin: 0 }}>
         {LEGAL_LINE}
       </p>
+    </div>
+  );
+}
+
+/** No contract was uploaded for this apartment, so there was nothing to search. */
+function NoContract({ propertyId }: { propertyId: string }) {
+  return (
+    <div className="notice notice-warning stack" data-testid="ask-answer">
+      <p style={{ margin: 0 }}>לדירה הזו עוד לא הועלה חוזה, ולכן אין איפה לחפש.</p>
+      <div className="btn-row">
+        <Link className="btn btn-primary" href={`/contracts/new?property=${propertyId}`}>
+          העלאת חוזה
+        </Link>
+      </div>
     </div>
   );
 }

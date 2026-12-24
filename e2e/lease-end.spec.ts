@@ -215,6 +215,21 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
         .insert({ lease_id: leaseId, kind: "cheque", amount: 12300, notes: "צ׳ק ביטחון", returned: false })
         .select("id")
         .single();
+      // A fault that is still open, with a visit tomorrow, and a closed one that must not be counted.
+      const { data: fault } = await svc
+        .from("tickets")
+        .insert({
+          property_id: propertyId, lease_id: leaseId, category: "מזגן", description: "מטפטף", status: "scheduled",
+          opened_by: "staff", scheduled_at: `${addDays(today, 1)}T12:00:00Z`,
+        })
+        .select("id")
+        .single();
+      await svc.from("tickets").insert({ property_id: propertyId, lease_id: leaseId, category: "חשמל", status: "closed", opened_by: "staff" });
+      // Still open although its visit has passed: listed, but not as a visit to come.
+      await svc.from("tickets").insert({
+        property_id: propertyId, lease_id: leaseId, category: "אינסטלציה", status: "scheduled", opened_by: "staff",
+        scheduled_at: `${addDays(today, -7)}T12:00:00Z`,
+      });
 
       // The link works while the lease is active.
       await openTenantLink(page, token, "050-1112233");
@@ -228,6 +243,13 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
       const checklist = page.getByRole("region", { name: "רשימת עזיבה" });
       const finish = checklist.getByRole("button", { name: "סיים חוזה" });
       await expect(finish).toBeDisabled();
+      // The open fault and its visit are on the list, with a link; the closed one is not.
+      const faults = checklist.getByRole("group", { name: "4. תקלות פתוחות" });
+      await expect(faults).toContainText("נשארו 2 תקלות פתוחות בדירה, ונקבע ביקור של איש מקצוע.");
+      await expect(faults.getByRole("link")).toHaveCount(2);
+      await expect(faults.getByRole("listitem").filter({ hasText: "אינסטלציה" })).toContainText("מועד ההגעה עבר");
+      await expect(faults.getByRole("link", { name: /מזגן/ })).toHaveAttribute("href", `/tickets/${fault!.id}`);
+      await expect(faults).toContainText("בשעה");
       // No move-out photos yet: a warning, but not blocking.
       await expect(checklist).toContainText("תמונות עזיבה: 0");
       await expect(checklist).toContainText("עדיין אין תמונות עזיבה");
@@ -259,6 +281,7 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
       // Ending a lease can't be undone: a dialog says what happens, and only its button ends it.
       const confirm = page.getByRole("dialog", { name: "לסיים את החוזה?" });
       await expect(confirm).toContainText("אי אפשר לבטל את זה");
+      await expect(confirm).toContainText("נשארו 2 תקלות פתוחות בדירה, ונקבע ביקור של איש מקצוע.");
       await confirm.getByRole("button", { name: "כן, לסיים את החוזה" }).click();
       await expect(page).toHaveURL(new RegExp(`/properties/${propertyId}\\?ended=1$`), { timeout: 15_000 });
       await expect(page.getByRole("status").filter({ hasText: "החוזה הסתיים" })).toBeVisible();
@@ -279,6 +302,7 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
     } finally {
       const { data: photos } = await svc.from("property_photos").select("path").eq("property_id", propertyId);
       if (photos?.length) await svc.storage.from(PRIVATE_BUCKET).remove(photos.map((p) => p.path as string));
+      await svc.from("tickets").delete().eq("property_id", propertyId);
       if (leaseId) await svc.from("leases").delete().eq("id", leaseId); // tenants and guarantees cascade
       await svc.from("properties").delete().eq("id", propertyId); // photos rows cascade
     }

@@ -11,7 +11,7 @@ export const RENEWAL_CHOICES = ["renewing", "not_renewing", "signed"] as const;
 export type RenewalChoice = (typeof RENEWAL_CHOICES)[number];
 
 export const RENEWAL_LABELS: Record<RenewalStatus, string> = {
-  asked: "נשלחה הודעה לשוכר",
+  asked: "נפתחה הודעה לשוכר",
   renewing: "מחדשים",
   not_renewing: "לא מחדשים",
   signed: "החידוש נחתם",

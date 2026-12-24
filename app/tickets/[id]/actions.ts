@@ -5,8 +5,9 @@ import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { israelLocalToIso } from "@/lib/tickets/israel-time";
+import { closedEventText, unapprovedCharge, unapprovedChargeText } from "@/lib/tickets/owner-charge";
 import { approvalStillHolds } from "@/lib/tickets/stage";
-import { readOpenTicket, saveStep } from "@/lib/tickets/stage-server";
+import { approvalLimitOf, readOpenTicket, saveStep } from "@/lib/tickets/stage-server";
 import { createClient } from "@/lib/supabase/server";
 
 // Every step on the ticket page. Each one: requireAppUser, zod validation, the RLS client (only Tal and Li
@@ -90,7 +91,7 @@ export async function logVendorMessage(ticketId: string, vendorId: string): Prom
   ]);
   if (!ticket || !vendor) return false;
   if (!(await saveStep(supabase, ticket, { vendor_id: vendor.id as string }))) return false;
-  await addEvent(supabase, tid.data, "vendor", `נשלחה הודעה לספק ${vendor.name as string}`, user.id);
+  await addEvent(supabase, tid.data, "vendor", `נפתחה הודעה בוואטסאפ לספק ${vendor.name as string}`, user.id);
   refresh(tid.data, ticket.property_id);
   return true;
 }
@@ -160,7 +161,10 @@ export async function scheduleArrival(_prev: StepState, formData: FormData): Pro
   return { status: "ok", at: Date.now() };
 }
 
-/** 8. Close: vendor cost, who pays, the amount charged to the owner, and the commission from the vendor. */
+/**
+ * 8. Close: vendor cost, who pays, the amount charged to the owner, and the commission from the vendor.
+ * A charge the owner did not approve closes only when `confirmedCharge` carries that same amount (the form asked first).
+ */
 export async function closeTicket(_prev: StepState, formData: FormData): Promise<StepState> {
   const user = await requireAppUser();
   const id = Id.safeParse(field(formData, "ticketId"));
@@ -175,6 +179,22 @@ export async function closeTicket(_prev: StepState, formData: FormData): Promise
   if (!commission.success) return { status: "error", message: "כתבו את העמלה מהספק במספרים." };
 
   const supabase = await createClient();
+  const ticket = await readOpenTicket(supabase, id.data);
+  if (!ticket) return { status: "error", message: "התקלה כבר סגורה או שלא נמצאה." };
+  const limit = approvalLimitOf(ticket);
+  const unapproved = unapprovedCharge({
+    payer: payer.data,
+    vendorCost: vendorCost.data as number,
+    ownerCharge: ownerCharge.data,
+    limit,
+    estimatedCost: toMoney(ticket.estimated_cost),
+    approved: ticket.owner_approved_at !== null,
+  });
+  if (unapproved && field(formData, "confirmedCharge") !== String(unapproved.amount)) {
+    refresh(id.data, ticket.property_id); // the page did not know: show it the facts, so the next press asks
+    return { status: "error", message: `${unapprovedChargeText(unapproved, limit)} כדי לסגור בכל זאת, בחרו שוב מי משלם ולחצו על סגירה.` };
+  }
+
   const { data, error } = await supabase
     .from("tickets")
     .update({
@@ -190,19 +210,22 @@ export async function closeTicket(_prev: StepState, formData: FormData): Promise
     .select("property_id")
     .maybeSingle();
   if (error || !data) return { status: "error", message: "התקלה כבר סגורה או שלא נמצאה." };
-  await addEvent(supabase, id.data, "closed", `נסגרה. עלות הספק ${formatShekels(vendorCost.data as number)}`, user.id);
+  await addEvent(supabase, id.data, "closed", closedEventText(unapproved, vendorCost.data as number), user.id);
   refresh(id.data, data.property_id as string);
   return { status: "ok", at: Date.now() };
 }
 
 const MESSAGE_EVENTS = {
-  owner: { kind: "owner_message", text: "נשלחה הודעה לבעל הדירה לאישור העלות" },
-  tenant: { kind: "tenant_message", text: "נשלחה הודעה לדייר על מועד ההגעה" },
-  bedek: { kind: "bedek_message", text: "נשלחה הודעה לקבלן הבדק" },
+  owner: { kind: "owner_message", text: "נפתחה הודעה בוואטסאפ לבעל הדירה לאישור העלות" },
+  tenant: { kind: "tenant_message", text: "נפתחה הודעה בוואטסאפ לדייר על מועד ההגעה" },
+  bedek: { kind: "bedek_message", text: "נפתחה הודעה בוואטסאפ לקבלן הבדק" },
 } as const;
 export type MessageTo = keyof typeof MESSAGE_EVENTS;
 
-/** A WhatsApp link to the owner, the tenant or the bedek contractor was opened: log it on the timeline. */
+/**
+ * A WhatsApp link to the owner, the tenant or the bedek contractor was opened: log it on the timeline.
+ * The app can't know if the message was then sent, so the line says "opened".
+ */
 export async function logMessage(ticketId: string, to: MessageTo): Promise<boolean> {
   const user = await requireAppUser();
   const tid = Id.safeParse(ticketId);

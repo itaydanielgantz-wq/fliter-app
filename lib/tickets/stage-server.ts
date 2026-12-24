@@ -22,11 +22,15 @@ type Patch = Partial<Pick<OpenTicket, "estimated_cost" | "owner_approved_at" | "
   owner_approval_note?: string | null;
 };
 
-function stageOf(t: OpenTicket) {
+export function approvalLimitOf(t: OpenTicket): number {
   const property = Array.isArray(t.properties) ? t.properties[0] : t.properties;
+  return toMoney(property?.approval_limit) ?? DEFAULT_APPROVAL_LIMIT;
+}
+
+function stageOf(t: OpenTicket) {
   return openStage({
     estimatedCost: toMoney(t.estimated_cost),
-    limit: toMoney(property?.approval_limit) ?? DEFAULT_APPROVAL_LIMIT,
+    limit: approvalLimitOf(t),
     approved: t.owner_approved_at !== null,
     vendorId: t.vendor_id,
     scheduledAt: t.scheduled_at,

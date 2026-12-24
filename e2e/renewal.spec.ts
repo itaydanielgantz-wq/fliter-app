@@ -44,7 +44,7 @@ test("renewal: message the tenant, record the answer, and the dashboard stops as
       await expect.poll(renewalStatus).toBe("asked");
 
       await page.reload();
-      await expect(card).toContainText("נשלחה הודעה לשוכר");
+      await expect(card).toContainText("נפתחה הודעה לשוכר");
       await card.getByRole("button", { name: "מחדשים", exact: true }).click();
       await expect(card.getByRole("button", { name: "מחדשים", exact: true })).toHaveAttribute("aria-pressed", "true");
       expect(await renewalStatus()).toBe("renewing");
