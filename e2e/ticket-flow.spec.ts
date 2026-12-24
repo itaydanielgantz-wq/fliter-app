@@ -229,7 +229,13 @@ test.describe("desktop (Li)", () => {
       await close.getByLabel("מי משלם").selectOption({ label: "בעל הדירה" });
       await close.getByRole("button", { name: "סגירת התקלה" }).click();
       const dialog = page.getByRole("dialog", { name: "לסגור בלי אישור בעל הדירה?" });
-      await expect(dialog).toContainText("בעל הדירה עוד לא אישר. החיוב שלו הוא 900 ₪");
+      await expect(dialog).toContainText("בעל הדירה עוד לא אישר. הוא משלם 900 ₪");
+
+      // The same question when the owner pays the vendor directly and the charge is written as 0.
+      await dialog.getByRole("button", { name: "ביטול" }).click();
+      await close.getByLabel("חיוב בעל הדירה (₪)").fill("0");
+      await close.getByRole("button", { name: "סגירת התקלה" }).click();
+      await expect(dialog).toContainText("הוא משלם 900 ₪");
 
       // "ביטול" closes nothing and keeps what was typed.
       await dialog.getByRole("button", { name: "ביטול" }).click();

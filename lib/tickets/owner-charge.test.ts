@@ -13,6 +13,12 @@ describe("unapprovedCharge", () => {
     expect(unapprovedCharge({ ...base, vendorCost: 900, ownerCharge: 400 })).toBeNull();
   });
 
+  it("asks when the owner pays the vendor directly and is charged 0", () => {
+    expect(unapprovedCharge({ ...base, ownerCharge: 0 })).toEqual({ amount: 900, approvedCost: null });
+    expect(unapprovedCharge({ ...base, vendorCost: 400, ownerCharge: 0 })).toBeNull();
+    expect(unapprovedCharge({ ...base, payer: "tenant", ownerCharge: 0 })).toBeNull();
+  });
+
   it("is null at the limit", () => {
     expect(unapprovedCharge({ ...base, vendorCost: 500 })).toBeNull();
   });
@@ -37,13 +43,13 @@ describe("unapprovedCharge", () => {
 describe("unapprovedChargeText", () => {
   it("says he never approved, with the amount and the limit", () => {
     expect(unapprovedChargeText({ amount: 900, approvedCost: null }, 500)).toBe(
-      "בעל הדירה עוד לא אישר. החיוב שלו הוא 900\u00a0₪, מעל סף האישור של הדירה (500\u00a0₪).",
+      "בעל הדירה עוד לא אישר. הוא משלם 900\u00a0₪, מעל סף האישור של הדירה (500\u00a0₪).",
     );
   });
 
   it("names the estimate, not the approved sum, when he did approve: a lowered estimate hides what he approved", () => {
     expect(unapprovedChargeText({ amount: 950, approvedCost: 800 }, 500)).toBe(
-      "החיוב של בעל הדירה הוא 950\u00a0₪, יותר מההערכה שרשומה עם האישור שלו (800\u00a0₪).",
+      "בעל הדירה משלם 950\u00a0₪, יותר מההערכה שרשומה עם האישור שלו (800\u00a0₪).",
     );
   });
 });
