@@ -4,6 +4,7 @@ import { MOCK_QA_ANSWER, MOCK_QA_FAIL_MARKER, MOCK_QA_QUOTE } from "../lib/ai/mo
 import { serviceClient } from "../tests/db/env";
 import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES } from "../tests/fixtures/seed";
 import { signInAs } from "./helpers/auth";
+import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
 
 // Contract Q&A with AI_MOCK=1 (see lib/ai/client.ts): "תוכי" -> NOT_FOUND, "שכר" -> a cited answer on page 1,
 // MOCK_QA_FAIL_MARKER -> refusal. Runs on desktop (Li) and mobile 375px (Tal).
@@ -95,4 +96,20 @@ test("on the apartment card: ask about the rent and open the cited page", async 
     "href",
     /^\/api\/contract-file\/[0-9a-f-]{36}\?page=1$/,
   );
+});
+
+test("an apartment with no contract file says so and offers to upload one, not 'not in the contract'", async ({ page }) => {
+  const bialik = SEED_PROPERTIES.bialik; // its seed lease has no documents
+  await withLock(BIALIK_LEASE_LOCK, async () => {
+    await page.goto("/ask");
+    await page.getByLabel("דירה", { exact: true }).selectOption(bialik.id);
+    await page.getByLabel("השאלה").fill("מותר לגדל כלב?");
+    await page.getByRole("button", { name: "שאל" }).click();
+    const answer = page.getByTestId("ask-answer");
+    await expect(answer).toContainText("לדירה הזו עוד לא הועלה חוזה");
+    await expect(answer).not.toContainText("לא מצאתי");
+    await answer.getByRole("link", { name: "העלאת חוזה" }).click();
+    await expect(page).toHaveURL(new RegExp(`/contracts/new\\?property=${bialik.id}$`));
+    await expect(page.getByRole("heading", { name: new RegExp(`חוזה לדירה: ${bialik.address}`) })).toBeVisible();
+  });
 });

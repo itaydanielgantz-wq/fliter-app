@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { PropertyPhotoUpload } from "../photos";
 import { endLease, setGuaranteeReturned } from "./actions";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { openFaultsNote } from "@/lib/leases/open-faults";
 
 type Guarantee = { id: string; label: string; notes: string | null; returned: boolean };
+type OpenFault = { id: string; category: string; description: string | null; arrival: string | null };
 
 /**
  * "עוזבים": move-out photos (recommended, not required), "תשלומים נסגרו", and each guarantee marked returned.
+ * The faults still open on the apartment are listed, and named again before the last step; they don't block it.
  * "סיים חוזה" works only when the payments are closed and every guarantee is back; the server checks again.
  */
 export function MoveOutChecklist({
@@ -17,11 +21,14 @@ export function MoveOutChecklist({
   leaseId,
   moveoutCount,
   guarantees,
+  openFaults,
 }: {
   propertyId: string;
   leaseId: string;
   moveoutCount: number;
   guarantees: Guarantee[];
+  /** Null when they could not be read. */
+  openFaults: OpenFault[] | null;
 }) {
   const router = useRouter();
   const uid = useId();
@@ -33,6 +40,7 @@ export function MoveOutChecklist({
   const [error, setError] = useState<string | null>(null);
   const [ending, startEnding] = useTransition();
 
+  const faultsNote = openFaults ? openFaultsNote(openFaults) : "לא הצלחנו לבדוק אם נשארו תקלות פתוחות בדירה.";
   const allReturned = guarantees.every((g) => returned[g.id]);
   const canFinish = paymentsClosed && allReturned && busyId === null && !ending;
 
@@ -118,6 +126,32 @@ export function MoveOutChecklist({
         )}
       </fieldset>
 
+      <fieldset className="repeat-row stack">
+        <legend>4. תקלות פתוחות</legend>
+        {faultsNote ? (
+          <p className="notice notice-warning" role="note" style={{ margin: 0 }}>
+            {faultsNote} {openFaults ? "כדאי לבדוק את זה לפני שמסיימים את החוזה." : "רעננו את הדף."}
+          </p>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>
+            אין תקלות פתוחות.
+          </p>
+        )}
+        {openFaults && openFaults.length > 0 && (
+          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+            {openFaults.map((f) => (
+              <li key={f.id}>
+                <Link href={`/tickets/${f.id}`}>
+                  {f.category}
+                  {f.description ? `: ${f.description}` : ""}
+                </Link>
+                {f.arrival ? <span className="muted"> · מועד הגעה: {f.arrival}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </fieldset>
+
       {error && (
         <p className="notice notice-error" role="alert">
           {error}
@@ -129,7 +163,7 @@ export function MoveOutChecklist({
           disabled={!canFinish}
           describedBy={`${uid}-why`}
           title="לסיים את החוזה?"
-          text="החוזה יסתיים, הדירה תסומן פנויה, והקישור לדייר יפסיק לעבוד. אי אפשר לבטל את זה."
+          text={`${faultsNote ? `${faultsNote} ` : ""}החוזה יסתיים, הדירה תסומן פנויה, והקישור לדייר יפסיק לעבוד. אי אפשר לבטל את זה.`}
           confirmLabel="כן, לסיים את החוזה"
         >
           {ending ? "מסיים…" : "סיים חוזה"}

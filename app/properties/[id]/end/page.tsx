@@ -5,6 +5,7 @@ import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
+import { formatArrival } from "@/lib/tickets/israel-time";
 import { MoveOutChecklist } from "./move-out";
 import { RenewalForm, type CurrentLeaseValues } from "./renewal";
 
@@ -35,7 +36,7 @@ export default async function EndOfContractPage({
 
   // RLS client (signed-in app user).
   const supabase = await createClient();
-  const [{ data: property }, { data: leaseRows }, { count: moveoutCount }] = await Promise.all([
+  const [{ data: property }, { data: leaseRows }, { count: moveoutCount }, { data: faultRows, error: faultsError }] = await Promise.all([
     supabase.from("properties").select("id, address, city, unit").eq("id", id).maybeSingle(),
     supabase
       .from("leases")
@@ -45,6 +46,12 @@ export default async function EndOfContractPage({
       .order("created_at", { ascending: false })
       .limit(1),
     supabase.from("property_photos").select("id", { count: "exact", head: true }).eq("property_id", id).eq("kind", "moveout"),
+    supabase
+      .from("tickets")
+      .select("id, category, description, scheduled_at")
+      .eq("property_id", id)
+      .neq("status", "closed")
+      .order("created_at", { ascending: true }),
   ]);
   if (!property) notFound();
   const lease = (leaseRows ?? [])[0] as
@@ -81,6 +88,15 @@ export default async function EndOfContractPage({
       returned: g.returned,
     };
   });
+
+  const openFaults = faultsError
+    ? null
+    : (faultRows ?? []).map((t) => ({
+        id: t.id as string,
+        category: t.category as string,
+        description: t.description as string | null,
+        arrival: t.scheduled_at ? formatArrival(t.scheduled_at as string) : null,
+      }));
 
   return (
     <AppShell current="/properties" user={user}>
@@ -131,6 +147,7 @@ export default async function EndOfContractPage({
                 leaseId={lease.id}
                 moveoutCount={moveoutCount ?? 0}
                 guarantees={guarantees}
+                openFaults={openFaults}
               />
             </section>
           )}

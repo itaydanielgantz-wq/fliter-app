@@ -121,10 +121,6 @@ export function TenantTicketForm({ token }: { token: string }) {
 
   return (
     <form ref={formRef} className="stack" onSubmit={onSubmit} noValidate>
-      <p role="status" className={sent ? "notice" : "visually-hidden"}>
-        {sent ? SENT : ""}
-      </p>
-
       <fieldset className="field tenant-fieldset">
         <legend>מה סוג התקלה?</legend>
         <div className="chip-row">
@@ -174,6 +170,11 @@ export function TenantTicketForm({ token }: { token: string }) {
           {error}
         </p>
       )}
+
+      {/* Next to the button: the tenant has just pressed it, so this is the part of the page on the screen. */}
+      <p role="status" className={sent ? "notice" : "visually-hidden"}>
+        {sent ? SENT : ""}
+      </p>
 
       <button type="submit" className="btn btn-primary tenant-submit" disabled={busy}>
         {busy ? "שולחים…" : "שליחה"}

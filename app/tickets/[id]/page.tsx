@@ -397,7 +397,14 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               <dd>{finalProfit !== null ? <strong>רווח: {formatShekels(finalProfit)}</strong> : "לא ידוע"}</dd>
             </dl>
           ) : (
-            <CloseStep key={vendor?.id ?? "none"} ticketId={ticket.id} commissionPercent={toMoney(vendor?.commission_percent)} />
+            <CloseStep
+              key={vendor?.id ?? "none"}
+              ticketId={ticket.id}
+              commissionPercent={toMoney(vendor?.commission_percent)}
+              approvalLimit={limit}
+              estimatedCost={estimate}
+              approved={ticket.owner_approved_at !== null}
+            />
           )}
         </Section>
 

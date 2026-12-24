@@ -15,13 +15,15 @@ export type ContractFile = { docId: string; title: string };
 export type AskState =
   | { status: "answered"; result: ContractAnswer }
   | { status: "unreadable"; files: ContractFile[] }
+  | { status: "noContract" }
   | { status: "invalid"; message: string };
 
 /**
  * Contract Q&A for one apartment: loads the PDFs and Word files of its active lease from the private bucket and asks Claude.
  * RLS client as the signed-in user (only Tal and Li can read leases and the bucket).
  * Photos of contracts (JPEG/PNG) are skipped: a photo can't be cited. A lease that has only photos
- * returns `unreadable` with links to them, not "not in the contract" (that would be misleading).
+ * returns `unreadable` with links to them, not "not in the contract" (that would be misleading). With no file at all
+ * it returns `noContract`, for the same reason.
  */
 export async function askAboutContract(propertyId: string, question: string): Promise<AskState> {
   await requireAppUser();
@@ -37,14 +39,14 @@ export async function askAboutContract(propertyId: string, question: string): Pr
     .order("created_at", { ascending: false })
     .limit(1);
   const lease = leases?.[0];
-  if (!lease) return { status: "answered", result: { notFound: true } };
+  if (!lease) return { status: "noContract" };
 
   const all = ((lease.lease_documents ?? []) as { id: string; kind: keyof typeof DOC_TITLES; path: string; uploaded_at: string }[])
     .slice()
     .sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at) || a.id.localeCompare(b.id));
   const rows = all.filter((d) => /\.(pdf|docx|doc)$/i.test(d.path));
   if (rows.length === 0) {
-    if (all.length === 0) return { status: "answered", result: { notFound: true } };
+    if (all.length === 0) return { status: "noContract" };
     return {
       status: "unreadable",
       files: all.map((d, i) => ({ docId: d.id, title: `${DOC_TITLES[d.kind] ?? "מסמך"} ${i + 1}` })),

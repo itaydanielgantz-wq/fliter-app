@@ -199,6 +199,8 @@ test.describe("submitting (mobile only, one at a time)", () => {
       await openFault(page).getByLabel("תמונות (עד 5)").setInputFiles(PHOTO);
       await openFault(page).getByRole("button", { name: "שליחה" }).click();
       await expect(openFault(page).getByRole("status")).toHaveText(SENT);
+      // Seen without scrolling, next to the button that was just pressed.
+      await expect(openFault(page).getByRole("status")).toBeInViewport({ ratio: 1 });
 
       const { data: tickets } = await db
         .from("tickets")

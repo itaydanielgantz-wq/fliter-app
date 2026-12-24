@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useId, useMemo, useState } from "react";
+import { useActionState, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "@/components/ConfirmButton";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { useRequiredCheck } from "@/lib/forms/required";
 import { ownerApprovalMessage, tenantArrivalMessage, vendorMessage } from "@/lib/messages/templates";
 import { profit, usualCommission } from "@/lib/tickets/flags";
-import { formatShekels, PAYER_LABELS } from "@/lib/tickets/format";
+import { formatShekels, PAYER_LABELS, type Payer } from "@/lib/tickets/format";
+import { unapprovedCharge, unapprovedChargeText } from "@/lib/tickets/owner-charge";
 import {
   closeTicket,
   logMessage,
@@ -346,8 +348,21 @@ function toNumber(s: string): number | null {
 /**
  * 8. Close: vendor cost, who pays, the owner charge, the vendor's commission, and the profit shown as they type.
  * A vendor with a usual commission fills the amount in from the cost, until Li writes another one.
+ * A charge the owner did not approve asks first; the server checks it again.
  */
-export function CloseStep({ ticketId, commissionPercent }: { ticketId: string; commissionPercent: number | null }) {
+export function CloseStep({
+  ticketId,
+  commissionPercent,
+  approvalLimit,
+  estimatedCost,
+  approved,
+}: {
+  ticketId: string;
+  commissionPercent: number | null;
+  approvalLimit: number;
+  estimatedCost: number | null;
+  approved: boolean;
+}) {
   const uid = useId();
   const [state, action, pending] = useActionState(closeTicket, IDLE);
   const required = useRequiredCheck();
@@ -357,10 +372,43 @@ export function CloseStep({ ticketId, commissionPercent }: { ticketId: string; c
   const usual = usualCommission(toNumber(vendorCost), commissionPercent);
   const commission = typedCommission ?? (usual === null ? "" : String(usual));
   const p = profit(toNumber(ownerCharge), toNumber(vendorCost), toNumber(commission));
+  const form = useRef<HTMLFormElement>(null);
+  const confirmed = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [warning, setWarning] = useState<{ amount: number; text: string } | null>(null);
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    required.onSubmit(e);
+    if (e.defaultPrevented) return;
+    const unapproved = unapprovedCharge({
+      payer: new FormData(e.currentTarget).get("payer") as Payer | null,
+      vendorCost: toNumber(vendorCost),
+      ownerCharge: toNumber(ownerCharge),
+      limit: approvalLimit,
+      estimatedCost,
+      approved,
+    });
+    if (!unapproved || confirmed.current?.value === String(unapproved.amount)) return;
+    e.preventDefault();
+    setWarning({ amount: unapproved.amount, text: unapprovedChargeText(unapproved, approvalLimit) });
+    dialog.current?.showModal();
+  }
 
   return (
-    <form action={action} onSubmit={required.onSubmit} noValidate className="stack">
+    <form ref={form} action={action} onSubmit={onSubmit} noValidate className="stack">
       <input type="hidden" name="ticketId" value={ticketId} />
+      <input ref={confirmed} type="hidden" name="confirmedCharge" defaultValue="" />
+      <ConfirmDialog
+        ref={dialog}
+        title="לסגור בלי אישור בעל הדירה?"
+        text={warning?.text}
+        confirmLabel="כן, לסגור בלי אישור"
+        onConfirm={() => {
+          if (!warning || !confirmed.current) return;
+          confirmed.current.value = String(warning.amount);
+          form.current?.requestSubmit();
+        }}
+      />
       <div className="grid-2">
         <div className="field">
           <label htmlFor={`${uid}-vendor-cost`}>עלות הספק (₪)</label>
