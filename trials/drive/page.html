@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ניסיון: חוזה בדרייב</title>
+<style>
+  body { font: 16px/1.6 "Open Sans", Arial, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px 16px; color: #1c2430; background: #f5f6f8; }
+  section { background: #fff; border: 1px solid #dde1e7; border-radius: 12px; padding: 16px; margin-block: 16px; }
+  h1 { font-size: 24px; } h2 { font-size: 18px; margin: 0 0 8px; }
+  .warn { background: #fff6dc; border-color: #ecd9a0; }
+  button, a.button, label.button { display: inline-block; font: inherit; min-height: 44px; padding: 8px 16px; border: 1px solid #1c2430; border-radius: 8px; background: #1c2430; color: #fff; text-decoration: none; cursor: pointer; box-sizing: border-box; }
+  button.quiet, label.button { background: #fff; color: #1c2430; }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  input[type=file]:focus-visible + label { outline: 3px solid #4a7dff; }
+  li.bad { color: #b3261e; } pre { white-space: pre-wrap; font: inherit; background: #f5f6f8; padding: 12px; border-radius: 8px; max-height: 320px; overflow: auto; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>ניסיון: חוזה שנשמר רק בדרייב</h1>
+<section class="warn"><strong>להשתמש רק בחוזה מומצא.</strong> העמוד לא מחובר למערכת של פליטר ולא שומר דבר.</section>
+<section>
+  <h2>בחירה והעלאה</h2>
+  <input id="file" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" /><label class="button" for="file">בחירת קובץ</label>
+  <span id="picked">לא נבחר קובץ</span>
+  <p><button id="go" disabled>העלאה לדרייב וקריאה</button></p>
+</section>
+<section>
+  <h2>מה קרה</h2>
+  <ol id="log" aria-live="polite"></ol>
+</section>
+<section id="after" hidden>
+  <h2>בדיקת הקובץ</h2>
+  <p>
+    <a class="button" id="open" target="_blank" rel="noopener noreferrer">פתיחת החוזה בדרייב</a>
+    <button class="quiet" id="cancel">ביטול: העברה לאשפה בדרייב</button>
+  </p>
+  <div id="textbox" hidden><h2>הטקסט שהיה נשמר אצלנו</h2><pre id="text"></pre></div>
+</section>
+<script>
+const CLIENT_ID = "__CLIENT_ID__";
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const API = "https://www.googleapis.com";
+const FOLDER_NAME = "פליטר - ניסיון חוזים";
+const TYPES = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+const $ = (id) => document.getElementById(id);
+let tokenClient, waiting, token = null, tokenUntil = 0, uploaded = null;
+
+function log(text, bad) {
+  const li = document.createElement("li");
+  li.textContent = text;
+  if (bad) li.className = "bad";
+  $("log").append(li);
+}
+const seconds = (from) => ((performance.now() - from) / 1000).toFixed(1) + " שניות";
+
+/** Must run straight from a click, or the browser blocks Google's window. The token lives only in this page. */
+function getToken() {
+  if (token && Date.now() < tokenUntil) return Promise.resolve(token);
+  if (!CLIENT_ID) return Promise.reject(new Error("חסר מזהה הלקוח של Google. ראו את ההנחיות."));
+  if (!window.google?.accounts?.oauth2) return Promise.reject(new Error("הרכיב של Google לא נטען. רעננו ונסו שוב."));
+  tokenClient ??= google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPE,
+    callback: (r) => {
+      if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return waiting.reject(new Error("לא ניתן אישור לדרייב."));
+      token = r.access_token;
+      tokenUntil = Date.now() + (Number(r.expires_in) - 60) * 1000;
+      waiting.resolve(token);
+    },
+    error_callback: (e) =>
+      waiting.reject(new Error(e.type === "popup_failed_to_open" ? "הדפדפן חסם את החלון של Google." : "החלון של Google נסגר לפני האישור.")),
+  });
+  return new Promise((resolve, reject) => { waiting = { resolve, reject }; tokenClient.requestAccessToken(); });
+}
+
+async function drive(path, init = {}) {
+  const res = await fetch(path.startsWith("https:") ? path : API + path, {
+    ...init, headers: { Authorization: "Bearer " + token, ...init.headers },
+  });
+  if (!res.ok) throw new Error("Google החזיר שגיאה " + res.status);
+  return res;
+}
+const JSON_TYPE = { "Content-Type": "application/json; charset=UTF-8" };
+
+/** The app sees only what it made, so this finds its own folder and nothing else. */
+async function trialFolder() {
+  const q = `name = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const found = await (await drive("/drive/v3/files?fields=files(id,shared)&q=" + encodeURIComponent(q))).json();
+  if (found.files.length) return found.files[0];
+  return (await drive("/drive/v3/files?fields=id,shared", {
+    method: "POST", headers: JSON_TYPE, body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+  })).json();
+}
+
+async function upload(file, folderId) {
+  const type = TYPES[file.name.split(".").pop().toLowerCase()];
+  const start = await drive("/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink,sha256Checksum", {
+    method: "POST",
+    headers: { ...JSON_TYPE, "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
+    body: JSON.stringify({ name: file.name, mimeType: type, parents: [folderId] }),
+  });
+  return (await drive(start.headers.get("Location"), { method: "PUT", headers: { "Content-Type": type }, body: file })).json();
+}
+
+async function sha256(file) {
+  const hash = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+$("file").addEventListener("change", () => {
+  const file = $("file").files[0];
+  const ok = file && TYPES[file.name.split(".").pop().toLowerCase()] && file.size <= 20 * 1024 * 1024;
+  $("picked").textContent = !file ? "לא נבחר קובץ" : ok ? file.name : "אפשר רק PDF, Word או תמונה, עד 20 מגה";
+  $("go").disabled = !ok;
+});
+
+$("go").addEventListener("click", async () => {
+  const file = $("file").files[0];
+  $("log").replaceChildren();
+  $("after").hidden = true;
+  $("go").disabled = true;
+  try {
+    let t = performance.now();
+    await getToken();
+    log("התקבל אישור זמני מ-Google, " + seconds(t));
+    const { user } = await (await drive("/drive/v3/about?fields=user(emailAddress)")).json();
+    log("החשבון שאליו עולה הקובץ: " + user.emailAddress);
+    const folder = await trialFolder();
+    log(folder.shared ? "התיקייה משותפת עם אחרים. בדקו עם מי." : "התיקייה פרטית", folder.shared);
+    t = performance.now();
+    uploaded = await upload(file, folder.id);
+    log("הקובץ עלה מהדפדפן ישר לדרייב, " + seconds(t));
+    $("open").href = uploaded.webViewLink;
+    $("cancel").disabled = false;
+    $("after").hidden = false;
+    $("textbox").hidden = true;
+    const same = (await sha256(file)) === uploaded.sha256Checksum;
+    log(same ? "הקובץ בדרייב זהה לקובץ המקורי" : "הקובץ בדרייב שונה מהמקורי", !same);
+
+    t = performance.now();
+    const res = await fetch("/read", { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ fileId: uploaded.id, token }) });
+    const read = await res.json();
+    if (!res.ok) throw new Error(read.error);
+    log("השרת קרא את הקובץ פעם אחת בזיכרון, " + seconds(t));
+    if (!read.sameAsGoogle) log("מה שהשרת קרא שונה ממה שבדרייב", true);
+    if (read.text !== null) {
+      log("מספרי ת.ז. שהוסרו מהטקסט: " + read.idsRemoved);
+      $("text").textContent = read.text;
+      $("textbox").hidden = false;
+    } else if (read.isWord) log("לא נמצא טקסט בקובץ ה-Word", true);
+    else log("זה PDF או תמונה. הטקסט ייקרא עם Claude בסבב הבא של הניסיון.");
+  } catch (e) {
+    log(e instanceof TypeError ? "אין חיבור ל-Google. בדקו את הרשת ונסו שוב." : e.message, true);
+  } finally {
+    $("go").disabled = false;
+  }
+});
+
+$("cancel").addEventListener("click", async () => {
+  $("cancel").disabled = true;
+  try {
+    await getToken();
+    await drive("/drive/v3/files/" + uploaded.id, { method: "PATCH", headers: JSON_TYPE, body: JSON.stringify({ trashed: true }) });
+    log("הקובץ הועבר לאשפה בדרייב");
+    $("after").hidden = true;
+  } catch (e) {
+    $("cancel").disabled = false;
+    log(e.message, true);
+  }
+});
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+</html>
