@@ -19,10 +19,10 @@ export type UnapprovedCharge = { amount: number; approvedCost: number | null };
 
 /**
  * What the owner would pay without having approved it, or null when all is well. He pays the owner charge, or the
- * vendor cost when he pays the vendor directly. Up to the apartment's limit, or to the cost he approved, is fine.
+ * vendor cost when he pays the vendor directly (the charge is then empty or 0). Up to the apartment's limit, or to the cost he approved, is fine.
  */
 export function unapprovedCharge(f: CloseFacts): UnapprovedCharge | null {
-  const amount = f.ownerCharge ?? (f.payer === "owner" ? f.vendorCost : null);
+  const amount = f.payer === "owner" ? f.ownerCharge || f.vendorCost : f.ownerCharge;
   if (amount === null || !needsOwnerApproval(amount, f.limit)) return null;
   const approvedCost = f.approved ? f.estimatedCost : null;
   return approvalStillHolds(approvedCost, amount) ? null : { amount, approvedCost };
@@ -33,8 +33,8 @@ const money = (n: number) => formatShekels(n).replaceAll(" ", "\u00a0");
 
 export function unapprovedChargeText({ amount, approvedCost }: UnapprovedCharge, limit: number): string {
   return approvedCost === null
-    ? `בעל הדירה עוד לא אישר. החיוב שלו הוא ${money(amount)}, מעל סף האישור של הדירה (${money(limit)}).`
-    : `החיוב של בעל הדירה הוא ${money(amount)}, יותר מההערכה שרשומה עם האישור שלו (${money(approvedCost)}).`;
+    ? `בעל הדירה עוד לא אישר. הוא משלם ${money(amount)}, מעל סף האישור של הדירה (${money(limit)}).`
+    : `בעל הדירה משלם ${money(amount)}, יותר מההערכה שרשומה עם האישור שלו (${money(approvedCost)}).`;
 }
 
 /** The timeline line for closing. It says "without approval" only when none is recorded. */

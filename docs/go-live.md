@@ -18,7 +18,7 @@ Without the key the app works, but reads nothing: a contract is filled in by han
 2. Apply `supabase/migrations/` in order, 0001 to the last. Never `seed.sql`.
 3. Authentication settings:
    - "Allow new users to sign up": **off**. Anonymous sign-ins: off.
-   - Minimum password length: 10. Leaked password protection: on.
+   - Require current password when changing password: **on**. Minimum password length: 10. Leaked password protection: on.
 4. Run the security advisor. Expected: no errors. Check that the bucket `private` is not public.
 
 ## 2. Vercel (same yes)

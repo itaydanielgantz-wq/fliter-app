@@ -37,7 +37,8 @@ export function PasswordForm() {
       if (signIn?.error?.status === 429) return setError("היו יותר מדי ניסיונות. חכו כמה דקות ונסו שוב.");
       return setError(code === "invalid_credentials" ? "הסיסמה הנוכחית לא נכונה." : "לא הצלחנו לשמור. נסו שוב.");
     }
-    const { error: err } = await auth.updateUser({ password: next });
+    // Supabase checks it again on the server (require_current_password), for a request that skips this screen.
+    const { error: err } = await auth.updateUser({ password: next, current_password: current });
     if (err) {
       setBusy(false);
       return setError(

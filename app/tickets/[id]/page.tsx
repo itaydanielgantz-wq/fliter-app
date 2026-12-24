@@ -172,7 +172,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const vendorCost = toMoney(ticket.vendor_cost);
   const ownerCharge = toMoney(ticket.owner_charge);
   const commission = toMoney(ticket.commission);
-  const finalProfit = profit(ownerCharge, vendorCost, commission);
+  const finalProfit = profit(ownerCharge, vendorCost, commission, ticket.payer);
 
   return (
     <AppShell current="/tickets" user={user}>

@@ -134,3 +134,25 @@ describe("lease documents and the private bucket", () => {
     }
   });
 });
+
+describe("changing a password", () => {
+  it("needs the current password on the server, whatever the screen sends", async () => {
+    const svc = serviceClient();
+    const email = `password-probe-${Date.now()}@users.fliter.internal`;
+    const { data: created, error } = await svc.auth.admin.createUser({ email, password: "first-password-1", email_confirm: true });
+    if (error) throw new Error(error.message);
+    try {
+      const user = await signedInClient(email, "first-password-1");
+      const without = await user.auth.updateUser({ password: "taken-over-123" });
+      expect(without.error?.code).toBe("current_password_required");
+      const wrong = await user.auth.updateUser({ password: "taken-over-123", current_password: "not-the-password" });
+      expect(wrong.error).not.toBeNull();
+      const short = await user.auth.updateUser({ password: "short-1", current_password: "first-password-1" });
+      expect(short.error?.code).toBe("weak_password");
+      const right = await user.auth.updateUser({ password: "second-password-2", current_password: "first-password-1" });
+      expect(right.error).toBeNull();
+    } finally {
+      await svc.auth.admin.deleteUser(created.user.id);
+    }
+  });
+});

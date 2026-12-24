@@ -101,6 +101,15 @@ describe("profit", () => {
     expect(profit(null, 450, 45)).toBe(45);
     expect(profit(550, null, 45)).toBeNull();
   });
+  it("is the commission alone when the owner or tenant pays the vendor directly and the charge is written as 0", () => {
+    expect(profit(0, 900, 90, "owner")).toBe(90);
+    expect(profit(0, 900, 90, "tenant")).toBe(90);
+    expect(profit(0, 900, null, "owner")).toBeNull();
+  });
+  it("is still a loss when Fliter pays and charges nothing", () => {
+    expect(profit(0, 900, null, "fliter")).toBe(-900);
+    expect(profit(0, 900, 90, "fliter")).toBe(-810);
+  });
 });
 
 describe("usualCommission", () => {

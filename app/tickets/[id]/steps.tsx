@@ -371,7 +371,8 @@ export function CloseStep({
   const [typedCommission, setTypedCommission] = useState<string | null>(null);
   const usual = usualCommission(toNumber(vendorCost), commissionPercent);
   const commission = typedCommission ?? (usual === null ? "" : String(usual));
-  const p = profit(toNumber(ownerCharge), toNumber(vendorCost), toNumber(commission));
+  const [payer, setPayer] = useState<Payer | null>(null); // for the profit; the select keeps its own value
+  const p = profit(toNumber(ownerCharge), toNumber(vendorCost), toNumber(commission), payer);
   const form = useRef<HTMLFormElement>(null);
   const confirmed = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -395,7 +396,7 @@ export function CloseStep({
   }
 
   return (
-    <form ref={form} action={action} onSubmit={onSubmit} noValidate className="stack">
+    <form ref={form} action={action} onSubmit={onSubmit} onReset={() => setPayer(null)} noValidate className="stack">
       <input type="hidden" name="ticketId" value={ticketId} />
       <input ref={confirmed} type="hidden" name="confirmedCharge" defaultValue="" />
       <ConfirmDialog
@@ -425,7 +426,15 @@ export function CloseStep({
         </div>
         <div className="field">
           <label htmlFor={`${uid}-payer`}>מי משלם</label>
-          <select id={`${uid}-payer`} name="payer" className="select" required data-required-message="בחרו מי משלם." defaultValue="">
+          <select
+            id={`${uid}-payer`}
+            name="payer"
+            className="select"
+            required
+            data-required-message="בחרו מי משלם."
+            defaultValue=""
+            onChange={(e) => setPayer(e.target.value as Payer)}
+          >
             <option value="" disabled>
               בחרו
             </option>
