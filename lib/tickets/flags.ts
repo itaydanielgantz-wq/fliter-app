@@ -1,5 +1,6 @@
 // Flags and numbers for a fault (ticket): recurring, owner approval, days open, profit.
 import { daysBetween, todayInIsrael } from "@/lib/leases/reminders";
+import type { Payer } from "./format";
 
 const DAY_MS = 86_400_000;
 export const RECURRING_WINDOW_DAYS = 90;
@@ -60,9 +61,17 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * What Fliter earns on a fault: the owner charge minus the vendor cost, plus the vendor's commission. With no owner
- * charge (the owner or tenant paid the vendor directly) it is the commission alone. Null when there is neither.
+ * charge (the owner or tenant paid the vendor directly) it is the commission alone; a charge of 0 means the same unless
+ * Fliter pays the vendor. Null when there is neither.
  */
-export function profit(ownerCharge: number | null, vendorCost: number | null, commission: number | null = null): number | null {
+export function profit(
+  charge: number | null,
+  vendorCost: number | null,
+  commission: number | null = null,
+  payer: Payer | null = null,
+): number | null {
+  const paidDirectly = charge === 0 && (payer === "owner" || payer === "tenant");
+  const ownerCharge = paidDirectly ? null : charge;
   if (ownerCharge !== null && vendorCost !== null) {
     if (!Number.isFinite(ownerCharge) || !Number.isFinite(vendorCost)) return null;
     return cents(ownerCharge - vendorCost + (commission ?? 0));
