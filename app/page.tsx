@@ -9,6 +9,7 @@ import { IncomeFigure } from "@/components/IncomeFigure";
 import { PopTile } from "@/components/PopTile";
 import { RenewalMessage } from "@/components/RenewalMessage";
 import { finishReminder } from "@/app/voice/actions";
+import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
 import { attentionItems } from "@/lib/dashboard/attention";
 import {
@@ -83,6 +84,7 @@ type PropertyRef = {
   address: string;
   city: string;
   unit: string | null;
+  floor: string | null;
 };
 type Owner = { name: string; phone: string | null };
 type OwnedProperty = PropertyRef & { owners: Owner | Owner[] | null };
@@ -152,7 +154,7 @@ function one<T>(v: T | T[] | null): T | null {
 
 function apartment(p: PropertyRef | null): string {
   if (!p) return "דירה לא ידועה";
-  return `${p.address}${p.unit ? `, דירה ${p.unit}` : ""}`;
+  return formatAddress(p);
 }
 
 /** Entry-animation order (`.reveal`, DESIGN.md "Motion"). */
@@ -263,7 +265,7 @@ export default async function HomePage() {
       supabase
         .from("tickets")
         .select(
-          "id, category, description, status, urgency, estimated_cost, scheduled_at, created_at, property_id, properties(id, address, city, unit, owners(name, phone)), ticket_events(at, kind)",
+          "id, category, description, status, urgency, estimated_cost, scheduled_at, created_at, property_id, properties(id, address, city, unit, floor, owners(name, phone)), ticket_events(at, kind)",
         )
         .neq("status", "closed")
         .order("created_at", { ascending: false })
@@ -272,19 +274,19 @@ export default async function HomePage() {
       supabase
         .from("leases")
         .select(
-          "id, property_id, start_date, end_date, rent, option_notice_date, status, renewal_status, properties(id, address, city, unit), lease_tenants(name, phone)",
+          "id, property_id, start_date, end_date, rent, option_notice_date, status, renewal_status, properties(id, address, city, unit, floor), lease_tenants(name, phone)",
         ),
       supabase
         .from("properties")
         .select(
-          "id, address, city, unit, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone)",
+          "id, address, city, unit, floor, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone)",
         )
         .order("address"),
     ]);
   const { data: eventRows } = await supabase
     .from("ticket_events")
     .select(
-      "id, kind, text, at, tickets(id, category, properties(id, address, city, unit))",
+      "id, kind, text, at, tickets(id, category, properties(id, address, city, unit, floor))",
     )
     .order("at", { ascending: false })
     .limit(ACTIVITY_MAX);
@@ -303,13 +305,13 @@ export default async function HomePage() {
     supabase
       .from("tickets")
       .select(
-        "id, category, created_at, property_id, properties(id, address, city, unit)",
+        "id, category, created_at, property_id, properties(id, address, city, unit, floor)",
       )
       .gte("created_at", addDays(today, -2 * RECURRING_WINDOW_DAYS)),
     supabase
       .from("reminders")
       .select(
-        "id, text, kind, due_date, due_time, assignee, properties(id, address, city, unit)",
+        "id, text, kind, due_date, due_time, assignee, properties(id, address, city, unit, floor)",
       )
       .is("done_at", null),
     supabase
@@ -487,7 +489,7 @@ export default async function HomePage() {
     if (t.status !== "awaiting_owner" || t.ticket_events[0]?.kind === "owner_message" || !p || !owner || cost === null) return null;
     const href = waLink(
       owner.phone ?? "",
-      ownerApprovalMessage({ ownerName: owner.name, address: `${p.address}, ${p.city}`, description: t.description || t.category, estimatedCost: cost }),
+      ownerApprovalMessage({ ownerName: owner.name, address: formatAddress(p), description: t.description || t.category, estimatedCost: cost }),
     );
     return href ? <OwnerMessage ticketId={t.id} name={owner.name} href={href} /> : null;
   };
@@ -587,6 +589,7 @@ export default async function HomePage() {
                   tenantName: t.name.split(" ")[0],
                   address: p.address,
                   unit: p.unit,
+                  city: p.city,
                   endDate: lease.end_date!.split("-").reverse().join("/"),
                 }),
               ),
@@ -670,7 +673,6 @@ export default async function HomePage() {
           </Link>
         </b>
         <span className="muted">
-          {p.city} ·{" "}
           {rent === null ? (
             "חסר שכר מבוקש"
           ) : (
@@ -1040,7 +1042,7 @@ export default async function HomePage() {
                             )}
                           </b>
                           <span className="muted">
-                            {p?.city} · צריך לחדש או לסיים
+                            צריך לחדש או לסיים
                           </span>
                         </div>
                         <span className="status status-attention">
@@ -1075,14 +1077,10 @@ export default async function HomePage() {
                             )}
                           </b>
                           <span className="muted">
-                            {p?.city}
                             {rent ? (
-                              <>
-                                {" · "}
-                                <span className="ltr">
-                                  {formatShekels(rent)}
-                                </span>
-                              </>
+                              <span className="ltr">
+                                {formatShekels(rent)}
+                              </span>
                             ) : null}
                           </span>
                         </div>

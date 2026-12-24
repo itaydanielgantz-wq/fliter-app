@@ -1,11 +1,13 @@
 // Which apartment a contract belongs to: the choices, and a guess from the file name or the contract's address.
 // Pure, shared by the browser and the server, unit-tested. A guess only fills the picker; Li sees it and can change it.
 
+import type { ApartmentOption } from "@/lib/properties/apartment-options";
+
 /** The picker's value for an apartment that is not in the list yet. */
 export const NEW_APARTMENT = "new";
 
-export type ContractApartment = {
-  id: string;
+/** With the label it shows in the picker (lib/properties/apartment-options.ts). */
+export type ContractApartment = ApartmentOption & {
   address: string;
   unit: string | null;
   city: string;
@@ -15,10 +17,6 @@ export type ContractApartment = {
   /** Its active lease (from the apartments sheet), which the contract will complete. */
   lease: { endDate: string | null; tenants: string[] } | null;
 };
-
-export function apartmentLabel(a: Pick<ContractApartment, "address" | "unit" | "city">): string {
-  return [a.address, a.unit ? `דירה ${a.unit}` : "", a.city].filter(Boolean).join(", ");
-}
 
 const FILLER = new Set(["רחוב", "רח", "שדרות", "שד"]);
 

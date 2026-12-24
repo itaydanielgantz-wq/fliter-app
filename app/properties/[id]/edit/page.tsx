@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
 import { apartmentForEdit, ownerOptions } from "@/lib/properties/form-server";
 import { createClient } from "@/lib/supabase/server";
@@ -21,8 +22,7 @@ export default async function EditApartmentPage({ params }: { params: Promise<{ 
         <div>
           <h1>עריכת דירה</h1>
           <p className="muted" style={{ margin: 0 }}>
-            {values.address}, {values.city}
-            {values.unit ? `, דירה ${values.unit}` : ""}
+            {formatAddress(values)}
           </p>
         </div>
       </header>

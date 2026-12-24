@@ -98,8 +98,14 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
   `.kpi-label` (Hebrew, bold, two lines reserved), `.kpi-value` (44px bold number, `--color-text`, 17.2:1 on white) and
   `.kpi-link` (blue text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
   the number in the "new" pink with a pink border. See the Dashboard section for the row's layout.
-- **"לאיזו דירה?":** `ApartmentSelect` (`components/ApartmentSelect.tsx`), a native select with every apartment and "דירה חדשה
-  שעוד לא ברשימה". Every contract has one: per file on "חוזה שכירות חדש" (`.upload-list`, guessed from the file name when it names
+- **Choosing an apartment:** always `ApartmentPicker` (`components/ApartmentPicker.tsx`), never a native select: a field with a
+  search icon; typing a street or a tenant's name narrows the list under it (`role="combobox"`, arrows, Enter, Escape). Used in
+  "שאלה על חוזה", "תקלה חדשה", the fault filter, the voice sheet and the contract screens. The labels come from
+  `loadApartmentOptions` / `apartmentOptions` (`lib/properties/apartment-options.ts`): address, tenants, and, only between
+  apartments that would look the same, one more detail (floor, rooms, size, owner, then "רשומה 1 מתוך 2"). No two are alike.
+- **Address:** always `formatAddress` (`lib/properties/address.ts`): "רחוב מספר, דירה X, עיר"; the floor when there is no flat number.
+- **"לאיזו דירה?":** `ApartmentSelect` (`components/ApartmentSelect.tsx`), the same picker with "דירה חדשה
+  שעוד לא ברשימה" on top. Every contract has one: per file on "חוזה שכירות חדש" (`.upload-list`, guessed from the file name when it names
   exactly one apartment), and first on "בדיקת חוזה". An apartment that has a contract is disabled, "(כבר יש חוזה)".
 - **Search results:** `.card` groups with a `<ul class="result-list">`; trade links use `.chip.chip-sm`.
 - **Helpers:** `.muted`, `.ltr`, `.visually-hidden`, `.stack`, `.grid-2`, `.page-header`.

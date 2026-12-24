@@ -91,7 +91,6 @@ export function VendorStep({
   vendors,
   currentVendorId,
   address,
-  unit,
   description,
   tenantName,
   tenantPhone,
@@ -100,7 +99,6 @@ export function VendorStep({
   vendors: VendorOption[];
   currentVendorId: string | null;
   address: string;
-  unit: string | null;
   description: string;
   tenantName: string;
   tenantPhone: string;
@@ -156,7 +154,7 @@ export function VendorStep({
           key={vendor.id}
           name={vendor.name}
           phone={vendor.phone}
-          message={vendorMessage({ vendorName: vendor.name, address, unit, description, tenantName, tenantPhone })}
+          message={vendorMessage({ vendorName: vendor.name, address, description, tenantName, tenantPhone })}
           onSend={() => logVendorMessage(ticketId, vendor.id)}
         />
       ) : (

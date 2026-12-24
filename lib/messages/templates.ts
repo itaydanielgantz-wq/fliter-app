@@ -1,20 +1,19 @@
 // Fixed Hebrew WhatsApp messages, signed "טל ולי". Each is a pure function; Li can still edit the text
 // in the SendWhatsApp box before opening it.
 
+import { formatAddress } from "@/lib/properties/address";
+
 const SIGNATURE = "טל ולי";
 
 function lines(...parts: (string | null | false | undefined)[]): string {
   return parts.filter((p): p is string => typeof p === "string").join("\n");
 }
 
-function addressWithUnit(address: string, unit?: string | null): string {
-  return unit ? `${address}, דירה ${unit}` : address;
-}
-
 export function vendorMessage({
   vendorName,
   address,
   unit,
+  city,
   description,
   tenantName,
   tenantPhone,
@@ -22,6 +21,7 @@ export function vendorMessage({
   vendorName: string;
   address: string;
   unit?: string | null;
+  city?: string | null;
   description: string;
   tenantName: string;
   tenantPhone: string;
@@ -29,7 +29,7 @@ export function vendorMessage({
   return lines(
     `היי ${vendorName}, מה שלומך?`,
     "יש לנו תקלה ונשמח שתטפל בה:",
-    `כתובת: ${addressWithUnit(address, unit)}`,
+    `כתובת: ${formatAddress({ address, unit, city })}`,
     `מה קרה: ${description}`,
     `הדייר/ת: ${tenantName}, טלפון ${tenantPhone}`,
     "אפשר לתאם איתם ישירות, ותעדכן אותנו מתי אתה מגיע ומה המחיר המשוער.",
@@ -106,17 +106,19 @@ export function renewalMessage({
   tenantName,
   address,
   unit,
+  city,
   endDate,
 }: {
   tenantName: string;
   address: string;
   unit?: string | null;
+  city?: string | null;
   /** Already formatted for reading, e.g. "06/03/2027". */
   endDate: string;
 }): string {
   return lines(
     `היי ${tenantName}, מה שלומך?`,
-    `החוזה על הדירה ב${addressWithUnit(address, unit)} מסתיים ב-${endDate}.`,
+    `החוזה על הדירה ב${formatAddress({ address, unit, city })} מסתיים ב-${endDate}.`,
     "רצינו לשאול אם אתם מעוניינים להמשיך לגור בדירה ולחדש את החוזה?",
     "נשמח לתשובה בימים הקרובים כדי שנספיק להתארגן.",
     "תודה!",
@@ -134,16 +136,18 @@ export function tenantLinkMessage({
   tenantName,
   address,
   unit,
+  city,
   url,
 }: {
   tenantName: string;
   address: string;
   unit?: string | null;
+  city?: string | null;
   url: string;
 }): string {
   return lines(
     `היי ${tenantName}, מה שלומך?`,
-    `זה הקישור האישי שלך לדירה ב${addressWithUnit(address, unit)}:`,
+    `זה הקישור האישי שלך לדירה ב${formatAddress({ address, unit, city })}:`,
     url,
     "דרכו אפשר לפתוח תקלה, לצרף תמונה ולראות מה קורה איתה.",
     "בכניסה הראשונה צריך להקליד את מספר הטלפון שלך.",

@@ -16,6 +16,7 @@ export function TenantLink({
   token: initialToken,
   address,
   unit,
+  city,
   tenants = [],
 }: {
   leaseId: string;
@@ -23,6 +24,7 @@ export function TenantLink({
   token: string;
   address: string;
   unit: string | null;
+  city: string;
   tenants?: { name: string; phone: string | null }[];
 }) {
   const [token, setToken] = useState(initialToken);
@@ -62,7 +64,7 @@ export function TenantLink({
         <div className="btn-row" style={{ alignItems: "center" }}>
           {tenants.map((t) => {
             const href = t.phone
-              ? waLink(t.phone, tenantLinkMessage({ tenantName: t.name.split(" ")[0], address, unit, url }))
+              ? waLink(t.phone, tenantLinkMessage({ tenantName: t.name.split(" ")[0], address, unit, city, url }))
               : null;
             return href ? (
               <a key={t.name} className="btn btn-whatsapp" href={href} target="_blank" rel="noopener noreferrer">

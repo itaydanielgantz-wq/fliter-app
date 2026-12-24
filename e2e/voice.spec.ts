@@ -4,6 +4,7 @@ import { todayInIsrael } from "../lib/leases/reminders";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
 import { ROW_COUNTS_LOCK, withLock } from "./helpers/lock";
+import { expectApartment } from "./helpers/apartment";
 
 // Voice from the phone (Task 17), with AI_MOCK=1 (lib/ai/mock-data.ts mockCommand). The browser's speech recognition
 // is replaced by a fake one that "hears" window.__say. Nothing is saved before the tap.
@@ -66,7 +67,7 @@ test("a new price: said, shown beside the old one, and saved only on the tap", a
     await page.getByRole("button", { name: "לדבר" }).click();
     const s = page.locator("#voice-sheet");
     await expect(s.getByRole("heading")).toHaveText("עדכון מחיר");
-    await expect(s.getByLabel("דירה", { exact: true })).toHaveValue(id);
+    await expectApartment(s.getByLabel("דירה", { exact: true }), id);
     await expect(s.getByLabel(/שכר דירה חדש/)).toHaveValue("5500");
     await expect(s).toContainText("5,000");
     expect(await rentOf(leaseId)).toBe(5000);

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
-import { apartmentLabel } from "@/lib/contracts/apartment";
+import { formatAddress } from "@/lib/properties/address";
 import { isStuckReading } from "@/lib/contracts/drafts";
 import { createClient } from "@/lib/supabase/server";
 import { ReadButton } from "./read-button";
@@ -37,7 +37,7 @@ export default async function ContractQueuePage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contract_drafts")
-    .select("id, original_name, status, created_at, read_started_at, new_property, properties(address, unit, city)")
+    .select("id, original_name, status, created_at, read_started_at, new_property, properties(address, unit, floor, city)")
     .in("status", ["waiting", "reading", "ready", "failed"])
     .order("created_at", { ascending: true });
   const drafts = (data ?? []) as unknown as {
@@ -47,7 +47,7 @@ export default async function ContractQueuePage({
     created_at: string;
     read_started_at: string | null;
     new_property: boolean;
-    properties: { address: string; unit: string | null; city: string } | null;
+    properties: { address: string; unit: string | null; floor: string | null; city: string } | null;
   }[];
 
   return (
@@ -95,7 +95,7 @@ export default async function ContractQueuePage({
                     <td data-label="קובץ">{d.original_name}</td>
                     <td data-label="דירה">
                       {d.properties ? (
-                        apartmentLabel(d.properties)
+                        formatAddress(d.properties)
                       ) : d.new_property ? (
                         "דירה חדשה"
                       ) : (
