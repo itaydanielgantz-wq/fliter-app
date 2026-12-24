@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unapprovedCharge, unapprovedChargeText } from "./owner-charge";
+import { closedEventText, unapprovedCharge, unapprovedChargeText } from "./owner-charge";
 
 const base = { payer: "owner" as const, vendorCost: 900, ownerCharge: null, limit: 500, estimatedCost: null, approved: false };
 
@@ -41,7 +41,22 @@ describe("unapprovedChargeText", () => {
     );
   });
 
-  it("says what he approved when the charge is higher", () => {
-    expect(unapprovedChargeText({ amount: 950, approvedCost: 800 }, 500)).toBe("בעל הדירה אישר 800\u00a0₪, והחיוב שלו הוא 950\u00a0₪.");
+  it("names the estimate, not the approved sum, when he did approve: a lowered estimate hides what he approved", () => {
+    expect(unapprovedChargeText({ amount: 950, approvedCost: 800 }, 500)).toBe(
+      "החיוב של בעל הדירה הוא 950\u00a0₪, יותר מההערכה שרשומה עם האישור שלו (800\u00a0₪).",
+    );
+  });
+});
+
+describe("closedEventText", () => {
+  it("is plain when nothing was missing", () => {
+    expect(closedEventText(null, 450)).toBe("נסגרה. עלות הספק 450 ₪");
+  });
+
+  it("says he did not approve only when no approval is recorded", () => {
+    expect(closedEventText({ amount: 900, approvedCost: null }, 900)).toBe("נסגרה בלי אישור בעל הדירה על 900 ₪. עלות הספק 900 ₪");
+    expect(closedEventText({ amount: 800, approvedCost: 600 }, 800)).toBe(
+      "נסגרה בחיוב של 800 ₪, מעל ההערכה שרשומה עם האישור (600 ₪). עלות הספק 800 ₪",
+    );
   });
 });

@@ -375,7 +375,7 @@ export function CloseStep({
   const form = useRef<HTMLFormElement>(null);
   const confirmed = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [warning, setWarning] = useState<{ amount: number; text: string } | null>(null);
+  const [warning, setWarning] = useState<{ amount: number; text: string; approved: boolean } | null>(null);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     required.onSubmit(e);
@@ -390,7 +390,7 @@ export function CloseStep({
     });
     if (!unapproved || confirmed.current?.value === String(unapproved.amount)) return;
     e.preventDefault();
-    setWarning({ amount: unapproved.amount, text: unapprovedChargeText(unapproved, approvalLimit) });
+    setWarning({ amount: unapproved.amount, text: unapprovedChargeText(unapproved, approvalLimit), approved: unapproved.approvedCost !== null });
     dialog.current?.showModal();
   }
 
@@ -400,9 +400,9 @@ export function CloseStep({
       <input ref={confirmed} type="hidden" name="confirmedCharge" defaultValue="" />
       <ConfirmDialog
         ref={dialog}
-        title="לסגור בלי אישור בעל הדירה?"
+        title={warning?.approved ? "לסגור בסכום גבוה מההערכה?" : "לסגור בלי אישור בעל הדירה?"}
         text={warning?.text}
-        confirmLabel="כן, לסגור בלי אישור"
+        confirmLabel={warning?.approved ? "כן, לסגור בכל זאת" : "כן, לסגור בלי אישור"}
         onConfirm={() => {
           if (!warning || !confirmed.current) return;
           confirmed.current.value = String(warning.amount);

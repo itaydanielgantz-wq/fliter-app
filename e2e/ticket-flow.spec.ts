@@ -274,6 +274,11 @@ test.describe("desktop (Li)", () => {
       await db.from("tickets").update({ owner_approved_at: null }).eq("id", id); // changed by someone else meanwhile
       await close.getByRole("button", { name: "סגירת התקלה" }).click();
       await expect(close.getByRole("alert")).toContainText("בעל הדירה עוד לא אישר");
+      // The form cleared "מי משלם": the message asks for it, and the next press opens the question.
+      await expect(close.getByRole("alert")).toContainText("בחרו שוב מי משלם");
+      await close.getByLabel("מי משלם").selectOption({ label: "בעל הדירה" });
+      await close.getByRole("button", { name: "סגירת התקלה" }).click();
+      await expect(page.getByRole("dialog", { name: "לסגור בלי אישור בעל הדירה?" })).toBeVisible();
       expect((await db.from("tickets").select("status").eq("id", id).single()).data?.status).toBe("new");
     } finally {
       await deleteTicket(id);

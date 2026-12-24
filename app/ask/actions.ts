@@ -31,13 +31,14 @@ export async function askAboutContract(propertyId: string, question: string): Pr
   if (!input.success) return { status: "invalid", message: "כתבו שאלה ובחרו דירה." };
 
   const supabase = await createClient();
-  const { data: leases } = await supabase
+  const { data: leases, error } = await supabase
     .from("leases")
     .select("id, lease_documents(id, kind, path, uploaded_at)")
     .eq("property_id", input.data.propertyId)
     .eq("status", "active")
     .order("created_at", { ascending: false })
     .limit(1);
+  if (error) return { status: "answered", result: null }; // not read, which is not "no contract"
   const lease = leases?.[0];
   if (!lease) return { status: "noContract" };
 

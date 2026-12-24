@@ -225,6 +225,11 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
         .select("id")
         .single();
       await svc.from("tickets").insert({ property_id: propertyId, lease_id: leaseId, category: "חשמל", status: "closed", opened_by: "staff" });
+      // Still open although its visit has passed: listed, but not as a visit to come.
+      await svc.from("tickets").insert({
+        property_id: propertyId, lease_id: leaseId, category: "אינסטלציה", status: "scheduled", opened_by: "staff",
+        scheduled_at: `${addDays(today, -7)}T12:00:00Z`,
+      });
 
       // The link works while the lease is active.
       await openTenantLink(page, token, "050-1112233");
@@ -240,8 +245,9 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
       await expect(finish).toBeDisabled();
       // The open fault and its visit are on the list, with a link; the closed one is not.
       const faults = checklist.getByRole("group", { name: "4. תקלות פתוחות" });
-      await expect(faults).toContainText("נשארה תקלה פתוחה אחת בדירה, ונקבע ביקור של איש מקצוע.");
-      await expect(faults.getByRole("link")).toHaveCount(1);
+      await expect(faults).toContainText("נשארו 2 תקלות פתוחות בדירה, ונקבע ביקור של איש מקצוע.");
+      await expect(faults.getByRole("link")).toHaveCount(2);
+      await expect(faults.getByRole("listitem").filter({ hasText: "אינסטלציה" })).toContainText("מועד ההגעה עבר");
       await expect(faults.getByRole("link", { name: /מזגן/ })).toHaveAttribute("href", `/tickets/${fault!.id}`);
       await expect(faults).toContainText("בשעה");
       // No move-out photos yet: a warning, but not blocking.
@@ -275,7 +281,7 @@ test("leaving: the checklist gates סיים חוזה; after it the tenant link s
       // Ending a lease can't be undone: a dialog says what happens, and only its button ends it.
       const confirm = page.getByRole("dialog", { name: "לסיים את החוזה?" });
       await expect(confirm).toContainText("אי אפשר לבטל את זה");
-      await expect(confirm).toContainText("נשארה תקלה פתוחה אחת בדירה, ונקבע ביקור של איש מקצוע.");
+      await expect(confirm).toContainText("נשארו 2 תקלות פתוחות בדירה, ונקבע ביקור של איש מקצוע.");
       await confirm.getByRole("button", { name: "כן, לסיים את החוזה" }).click();
       await expect(page).toHaveURL(new RegExp(`/properties/${propertyId}\\?ended=1$`), { timeout: 15_000 });
       await expect(page.getByRole("status").filter({ hasText: "החוזה הסתיים" })).toBeVisible();

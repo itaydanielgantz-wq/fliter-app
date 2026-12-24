@@ -9,7 +9,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { openFaultsNote } from "@/lib/leases/open-faults";
 
 type Guarantee = { id: string; label: string; notes: string | null; returned: boolean };
-type OpenFault = { id: string; category: string; description: string | null; arrival: string | null };
+type OpenFault = { id: string; category: string; description: string | null; arrival: string | null; upcoming: boolean };
 
 /**
  * "עוזבים": move-out photos (recommended, not required), "תשלומים נסגרו", and each guarantee marked returned.
@@ -145,7 +145,7 @@ export function MoveOutChecklist({
                   {f.category}
                   {f.description ? `: ${f.description}` : ""}
                 </Link>
-                {f.arrival ? <span className="muted"> · מועד הגעה: {f.arrival}</span> : null}
+                {f.arrival ? <span className="muted"> · {f.upcoming ? "מועד הגעה" : "מועד ההגעה עבר"}: {f.arrival}</span> : null}
               </li>
             ))}
           </ul>

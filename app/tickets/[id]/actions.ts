@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { israelLocalToIso } from "@/lib/tickets/israel-time";
-import { unapprovedCharge, unapprovedChargeText } from "@/lib/tickets/owner-charge";
+import { closedEventText, unapprovedCharge, unapprovedChargeText } from "@/lib/tickets/owner-charge";
 import { approvalStillHolds } from "@/lib/tickets/stage";
 import { approvalLimitOf, readOpenTicket, saveStep } from "@/lib/tickets/stage-server";
 import { createClient } from "@/lib/supabase/server";
@@ -192,7 +192,7 @@ export async function closeTicket(_prev: StepState, formData: FormData): Promise
   });
   if (unapproved && field(formData, "confirmedCharge") !== String(unapproved.amount)) {
     refresh(id.data, ticket.property_id); // the page did not know: show it the facts, so the next press asks
-    return { status: "error", message: `${unapprovedChargeText(unapproved, limit)} בדקו את הפרטים ולחצו שוב על סגירה.` };
+    return { status: "error", message: `${unapprovedChargeText(unapproved, limit)} כדי לסגור בכל זאת, בחרו שוב מי משלם ולחצו על סגירה.` };
   }
 
   const { data, error } = await supabase
@@ -210,8 +210,7 @@ export async function closeTicket(_prev: StepState, formData: FormData): Promise
     .select("property_id")
     .maybeSingle();
   if (error || !data) return { status: "error", message: "התקלה כבר סגורה או שלא נמצאה." };
-  const how = unapproved ? `נסגרה בלי אישור בעל הדירה על ${formatShekels(unapproved.amount)}` : "נסגרה";
-  await addEvent(supabase, id.data, "closed", `${how}. עלות הספק ${formatShekels(vendorCost.data as number)}`, user.id);
+  await addEvent(supabase, id.data, "closed", closedEventText(unapproved, vendorCost.data as number), user.id);
   refresh(id.data, data.property_id as string);
   return { status: "ok", at: Date.now() };
 }

@@ -10,10 +10,11 @@ export type CloseFacts = {
   ownerCharge: number | null;
   /** The apartment's approval limit. */
   limit: number;
-  /** The estimate on the fault: when `approved`, it is the cost the owner approved. */
+  /** The estimate on the fault. An approval covers it, but he may have approved more: a lowered estimate keeps it. */
   estimatedCost: number | null;
   approved: boolean;
 };
+/** `approvedCost`: the estimate his approval is recorded with, or null when he never approved. */
 export type UnapprovedCharge = { amount: number; approvedCost: number | null };
 
 /**
@@ -33,5 +34,15 @@ const money = (n: number) => formatShekels(n).replaceAll(" ", "\u00a0");
 export function unapprovedChargeText({ amount, approvedCost }: UnapprovedCharge, limit: number): string {
   return approvedCost === null
     ? `בעל הדירה עוד לא אישר. החיוב שלו הוא ${money(amount)}, מעל סף האישור של הדירה (${money(limit)}).`
-    : `בעל הדירה אישר ${money(approvedCost)}, והחיוב שלו הוא ${money(amount)}.`;
+    : `החיוב של בעל הדירה הוא ${money(amount)}, יותר מההערכה שרשומה עם האישור שלו (${money(approvedCost)}).`;
+}
+
+/** The timeline line for closing. It says "without approval" only when none is recorded. */
+export function closedEventText(unapproved: UnapprovedCharge | null, vendorCost: number): string {
+  const how = !unapproved
+    ? "נסגרה"
+    : unapproved.approvedCost === null
+      ? `נסגרה בלי אישור בעל הדירה על ${formatShekels(unapproved.amount)}`
+      : `נסגרה בחיוב של ${formatShekels(unapproved.amount)}, מעל ההערכה שרשומה עם האישור (${formatShekels(unapproved.approvedCost)})`;
+  return `${how}. עלות הספק ${formatShekels(vendorCost)}`;
 }

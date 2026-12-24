@@ -89,6 +89,7 @@ export default async function EndOfContractPage({
     };
   });
 
+  const now = new Date();
   const openFaults = faultsError
     ? null
     : (faultRows ?? []).map((t) => ({
@@ -96,6 +97,7 @@ export default async function EndOfContractPage({
         category: t.category as string,
         description: t.description as string | null,
         arrival: t.scheduled_at ? formatArrival(t.scheduled_at as string) : null,
+        upcoming: Boolean(t.scheduled_at) && new Date(t.scheduled_at as string) > now,
       }));
 
   return (

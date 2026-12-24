@@ -7,12 +7,12 @@ describe("openFaultsNote", () => {
   });
 
   it("counts them, in the singular too", () => {
-    expect(openFaultsNote([{ arrival: null }])).toBe("נשארה תקלה פתוחה אחת בדירה.");
-    expect(openFaultsNote([{ arrival: null }, { arrival: null }])).toBe("נשארו 2 תקלות פתוחות בדירה.");
+    expect(openFaultsNote([{ upcoming: false }])).toBe("נשארה תקלה פתוחה אחת בדירה.");
+    expect(openFaultsNote([{ upcoming: false }, { upcoming: false }])).toBe("נשארו 2 תקלות פתוחות בדירה.");
   });
 
-  it("adds a visit that was set", () => {
-    expect(openFaultsNote([{ arrival: null }, { arrival: "יום חמישי, 24.12.2026, בשעה 14:00" }])).toBe(
+  it("adds a visit that is still ahead, not one that has passed", () => {
+    expect(openFaultsNote([{ upcoming: false }, { upcoming: true }])).toBe(
       "נשארו 2 תקלות פתוחות בדירה, ונקבע ביקור של איש מקצוע.",
     );
   });
