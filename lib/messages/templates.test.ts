@@ -117,3 +117,11 @@ describe("tenantGreetingMessage", () => {
     expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
   });
 });
+
+it("every message writes the address the same way: street, flat, city", () => {
+  const home = { address: "ביאליק 15", unit: "3", city: "רמת גן" };
+  const written = "ביאליק 15, דירה 3, רמת גן";
+  expect(vendorMessage({ vendorName: "יוסי", ...home, description: "x", tenantName: "דנה", tenantPhone: "050-1234567" })).toContain(written);
+  expect(renewalMessage({ tenantName: "רוני", ...home, endDate: "06/03/2027" })).toContain(written);
+  expect(tenantLinkMessage({ tenantName: "רוני", ...home, url: "https://fliter.example/t/abc" })).toContain(written);
+});

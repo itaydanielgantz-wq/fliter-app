@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { formatAddress, type AddressParts } from "@/lib/properties/address";
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -37,7 +38,7 @@ export default async function EndOfContractPage({
   // RLS client (signed-in app user).
   const supabase = await createClient();
   const [{ data: property }, { data: leaseRows }, { count: moveoutCount }, { data: faultRows, error: faultsError }] = await Promise.all([
-    supabase.from("properties").select("id, address, city, unit").eq("id", id).maybeSingle(),
+    supabase.from("properties").select("id, address, city, unit, floor").eq("id", id).maybeSingle(),
     supabase
       .from("leases")
       .select("id, start_date, end_date, rent, option_months, option_notice_date, guarantees(id, kind, amount, notes, returned)")
@@ -66,7 +67,7 @@ export default async function EndOfContractPage({
       }
     | undefined;
 
-  const title = `${property.address as string}, ${property.city as string}${property.unit ? `, דירה ${property.unit as string}` : ""}`;
+  const title = formatAddress(property as AddressParts);
   const cardHref = `/properties/${id}`;
 
   const current: CurrentLeaseValues | null = lease

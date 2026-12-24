@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { askAboutContract, type ContractFile } from "@/app/ask/actions";
 import type { ContractAnswer } from "@/lib/ai/contract-qa";
+import type { ApartmentOption } from "@/lib/properties/apartment-options";
+import { ApartmentPicker } from "./ApartmentPicker";
 
-type Apartment = { id: string; label: string };
-type Props = { propertyId: string; apartments?: never } | { propertyId?: never; apartments: Apartment[] };
+type Props = { propertyId: string; apartments?: never } | { propertyId?: never; apartments: ApartmentOption[] };
 
 const LEGAL_LINE = "התשובה עוזרת למצוא מידע ואינה ייעוץ משפטי";
 
@@ -48,22 +49,15 @@ export function AskContract(props: Props) {
         {props.apartments && (
           <div className="field">
             <label htmlFor={`${id}-apartment`}>דירה</label>
-            <select
+            <ApartmentPicker
               id={`${id}-apartment`}
-              className="select"
+              apartments={props.apartments}
               value={selected}
-              onChange={(e) => {
-                setSelected(e.target.value);
+              onChange={(next) => {
+                setSelected(next);
                 setResult(null);
               }}
-            >
-              <option value="">בחרו דירה</option>
-              {props.apartments.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         )}
         <div className="field">

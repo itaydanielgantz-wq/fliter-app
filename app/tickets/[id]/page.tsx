@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
+import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
 import { DEFAULT_APPROVAL_LIMIT } from "@/lib/properties/form";
 import { bedekContractorMessage } from "@/lib/messages/templates";
@@ -28,6 +29,7 @@ type Property = {
   address: string;
   city: string;
   unit: string | null;
+  floor: string | null;
   bedek_start: string | null;
   bedek_end: string | null;
   bedek_contractor_name: string | null;
@@ -100,7 +102,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { data: row } = await supabase
     .from("tickets")
     .select(
-      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
+      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, floor, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -130,7 +132,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const now = new Date().toISOString();
   const today = todayInIsrael();
   const createdOn = todayInIsrael(new Date(ticket.created_at));
-  const address = property.unit ? `${property.address}, ${property.city}, דירה ${property.unit}` : `${property.address}, ${property.city}`;
+  const address = formatAddress(property);
   const description = ticket.description ?? "";
   const vendors = (vendorRows ?? []) as (VendorOption & { commission_percent: number | string | null })[];
   const vendor = vendors.find((v) => v.id === ticket.vendor_id) ?? null;
@@ -319,8 +321,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
                 ticketId={ticket.id}
                 vendors={vendors}
                 currentVendorId={ticket.vendor_id ?? (triageConfirmed ? (triageVendor?.id ?? null) : null)}
-                address={`${property.address}, ${property.city}`}
-                unit={property.unit}
+                address={address}
                 description={triageConfirmed && triage ? triage.vendorNote : description}
                 tenantName={tenant?.name ?? "לא ידוע"}
                 tenantPhone={tenant?.phone ?? "לא ידוע"}
@@ -355,7 +356,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               approvedOn={ticket.owner_approved_at ? formatIsraelDate(ticket.owner_approved_at) : null}
               approvalNote={ticket.owner_approval_note}
               owner={owner ? { name: owner.name, phone: owner.phone } : null}
-              address={`${property.address}, ${property.city}`}
+              address={address}
               description={description}
               today={today}
             />

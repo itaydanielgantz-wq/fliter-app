@@ -79,8 +79,8 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
           <header className="card reveal" style={{ "--i": 0 } as CSSProperties}>
             <h1>{lease.address}</h1>
             <p className="muted">
+              {lease.unit ? `דירה ${lease.unit}, ` : ""}
               {lease.city}
-              {lease.unit ? `, דירה ${lease.unit}` : ""}
             </p>
           </header>
 

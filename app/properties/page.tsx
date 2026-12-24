@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
+import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { leaseReminders, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
@@ -17,6 +18,7 @@ type Row = {
   address: string;
   city: string;
   unit: string | null;
+  floor: string | null;
   status: "occupied" | "vacant";
   ownerName: string | null;
   tenants: string[];
@@ -61,7 +63,7 @@ export default async function PropertiesPage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("properties")
-    .select("id, address, city, unit, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone))")
+    .select("id, address, city, unit, floor, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone))")
     .order("city")
     .order("address");
 
@@ -75,6 +77,7 @@ export default async function PropertiesPage({
       address: p.address as string,
       city: p.city as string,
       unit: (p.unit as string | null) ?? null,
+      floor: (p.floor as string | null) ?? null,
       status: p.status as Row["status"],
       ownerName: owner?.name ?? null,
       tenants: leases.flatMap((l) => (l.lease_tenants ?? []).map((t) => t.name)),
@@ -169,16 +172,14 @@ export default async function PropertiesPage({
                   <div className="dash-item-main">
                     <b>
                       <Link href={`/properties/${r.id}`}>
-                        {r.address}
-                        {r.unit ? `, דירה ${r.unit}` : ""}
+                        {formatAddress(r)}
                       </Link>
                     </b>
                     <span className="muted">
-                      {r.city}
                       {missing === "tenant_phones"
-                        ? ` · ${r.tenants.join(", ")}`
+                        ? r.tenants.join(", ")
                         : missing === "owner_phones"
-                          ? ` · ${r.ownerName ?? "בעל הדירה לא ידוע"}`
+                          ? (r.ownerName ?? "בעל הדירה לא ידוע")
                           : ""}
                     </span>
                   </div>
@@ -201,11 +202,7 @@ export default async function PropertiesPage({
                     <span className="status-row">
                       <span className={`status status-${r.status}`}>{PROPERTY_STATUS_LABELS[r.status]}</span>
                     </span>
-                    <b>{r.address}</b>
-                    <span className="muted">
-                      {r.city}
-                      {r.unit ? `, דירה ${r.unit}` : ""}
-                    </span>
+                    <b>{formatAddress(r)}</b>
                     <span>
                       <span className="muted">בעל הדירה: </span>
                       {r.ownerName ?? "לא ידוע"}
@@ -225,8 +222,7 @@ export default async function PropertiesPage({
             <table className="table table-stack">
               <thead>
                 <tr>
-                  <th scope="col">כתובת</th>
-                  <th scope="col">עיר ודירה</th>
+                  <th scope="col">דירה</th>
                   <th scope="col">בעל הדירה</th>
                   <th scope="col">דיירים</th>
                   <th scope="col">מצב</th>
@@ -236,12 +232,8 @@ export default async function PropertiesPage({
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id}>
-                    <td data-label="כתובת">
-                      <Link href={`/properties/${r.id}`}>{r.address}</Link>
-                    </td>
-                    <td data-label="עיר ודירה">
-                      {r.city}
-                      {r.unit ? `, דירה ${r.unit}` : ""}
+                    <td data-label="דירה">
+                      <Link href={`/properties/${r.id}`}>{formatAddress(r)}</Link>
                     </td>
                     <td data-label="בעל הדירה">{r.ownerName ?? <span className="muted">לא ידוע</span>}</td>
                     <td data-label="דיירים">{r.tenants.length ? r.tenants.join(", ") : <span className="muted">אין</span>}</td>

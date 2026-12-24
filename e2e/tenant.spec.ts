@@ -43,7 +43,7 @@ test("the tenant link shows the address and only this lease's faults", async ({ 
     await openTenantLink(page);
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
-    await expect(page.getByText(`${dizengoff.city}, דירה ${dizengoff.unit}`)).toBeVisible();
+    await expect(page.getByText(`דירה ${dizengoff.unit}, ${dizengoff.city}`)).toBeVisible();
 
     const list = myFaults(page);
     const leakItem = list.getByRole("listitem").filter({ hasText: "נזילה מתחת לכיור במטבח" });

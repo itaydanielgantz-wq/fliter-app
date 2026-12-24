@@ -1,23 +1,16 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
+import { loadApartmentOptions } from "@/lib/properties/apartment-options-server";
 import { createClient } from "@/lib/supabase/server";
-import { NewTicketForm, type ApartmentOption } from "./new-ticket-form";
+import { NewTicketForm } from "./new-ticket-form";
 
 export const metadata = { title: "תקלה חדשה · פליטר" };
 
 // Opening a fault for a tenant who called (Tal on his phone, or Li). Only occupied apartments.
 export default async function NewTicketPage() {
   const user = await requireAppUser();
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("properties")
-    .select("id, address, city, unit")
-    .eq("status", "occupied")
-    .order("address");
-  const apartments: ApartmentOption[] = ((data ?? []) as { id: string; address: string; city: string; unit: string | null }[]).map(
-    (p) => ({ id: p.id, label: `${p.address}${p.unit ? `, דירה ${p.unit}` : ""}, ${p.city}` }),
-  );
+  const apartments = await loadApartmentOptions(await createClient(), { status: "occupied" });
 
   return (
     <AppShell current="/tickets" user={user}>

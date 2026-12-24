@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { ApartmentPicker } from "@/components/ApartmentPicker";
 import { Icon } from "@/components/Icon";
 import { requireAppUser } from "@/lib/auth";
+import { formatAddress } from "@/lib/properties/address";
+import { loadApartmentOptions } from "@/lib/properties/apartment-options-server";
 import { daysOpen, isRecurring } from "@/lib/tickets/flags";
 import { OPENED_BY_LABELS } from "@/lib/tickets/format";
 import { isNeglected } from "@/lib/tickets/stage";
@@ -12,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata = { title: "תקלות · פליטר" };
 
 type StatusFilter = "open" | "all" | TicketStatus;
-type PropertyRef = { id: string; address: string; city: string; unit: string | null };
+type PropertyRef = { id: string; address: string; city: string; unit: string | null; floor: string | null };
 type Row = {
   id: string;
   property_id: string;
@@ -35,10 +38,6 @@ function one<T>(v: T | T[] | null): T | null {
 
 function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
-}
-
-function apartmentLabel(p: PropertyRef): string {
-  return p.unit ? `${p.address}, דירה ${p.unit}` : p.address;
 }
 
 type View = "table" | "board";
@@ -80,7 +79,7 @@ export default async function TicketsPage({
   const supabase = await createClient();
   let query = supabase
     .from("tickets")
-    .select("id, property_id, category, description, status, opened_by, created_at, scheduled_at, properties(id, address, city, unit), vendors(name), ticket_events(at)")
+    .select("id, property_id, category, description, status, opened_by, created_at, scheduled_at, properties(id, address, city, unit, floor), vendors(name), ticket_events(at)")
     .order("created_at", { ascending: false })
     // Only the newest line of each timeline: when something was last done.
     .order("at", { referencedTable: "ticket_events", ascending: false })
@@ -91,17 +90,16 @@ export default async function TicketsPage({
   }
   if (propertyId) query = query.eq("property_id", propertyId);
 
-  const [{ data: rows }, { data: allRows }, { data: propertyRows }] = await Promise.all([
+  const [{ data: rows }, { data: allRows }, apartments] = await Promise.all([
     query,
     // For the recurring flag: every fault's property, category and date.
     supabase.from("tickets").select("id, property_id, category, created_at"),
-    supabase.from("properties").select("id, address, city, unit").order("address"),
+    loadApartmentOptions(supabase),
   ]);
   const tickets = (rows ?? []) as Row[];
   const all = (allRows ?? []) as { id: string; property_id: string; category: string; created_at: string }[];
   const byProperty = new Map<string, typeof all>();
   for (const t of all) byProperty.set(t.property_id, [...(byProperty.get(t.property_id) ?? []), t]);
-  const properties = (propertyRows ?? []) as PropertyRef[];
   const now = new Date().toISOString();
   const neglected = (t: Row) => isNeglected(t, t.ticket_events[0]?.at ?? null, new Date(now));
   const columns = TICKET_STATUSES.map((st) => {
@@ -151,16 +149,16 @@ export default async function TicketsPage({
         <form method="get" action="/tickets" className="btn-row" style={{ alignItems: "end" }}>
           {view === "board" ? <input type="hidden" name="view" value="board" /> : null}
           {view === "table" && status !== "open" && <input type="hidden" name="status" value={status} />}
-          <div className="field" style={{ marginBlockEnd: 0 }}>
+          <div className="field picker-field" style={{ marginBlockEnd: 0 }}>
             <label htmlFor="property-filter">דירה</label>
-            <select id="property-filter" name="property" className="select" defaultValue={propertyId ?? ""}>
-              <option value="">כל הדירות</option>
-              {properties.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {apartmentLabel(p)}, {p.city}
-                </option>
-              ))}
-            </select>
+            <ApartmentPicker
+              key={propertyId ?? ""}
+              id="property-filter"
+              name="property"
+              apartments={apartments}
+              defaultValue={propertyId ?? ""}
+              first={{ value: "", label: "כל הדירות" }}
+            />
           </div>
           <button type="submit" className="btn btn-secondary">
             סינון
@@ -188,7 +186,7 @@ export default async function TicketsPage({
                           <Link className="board-card" href={`/tickets/${t.id}`}>
                             <b>{t.category}</b>
                             {t.description ? <span className="board-desc">{t.description}</span> : null}
-                            <span className="muted">{p ? apartmentLabel(p) : ""}</span>
+                            <span className="muted">{p ? formatAddress(p) : ""}</span>
                             <span className="board-meta">
                               <span>{v ? v.name : "בלי ספק"}</span>
                               <span className="ltr">{formatIsraelDate(t.created_at)}</span>
@@ -252,7 +250,7 @@ export default async function TicketsPage({
                           </span>
                         )}
                       </td>
-                      <td data-label="דירה">{p ? apartmentLabel(p) : ""}</td>
+                      <td data-label="דירה">{p ? formatAddress(p) : ""}</td>
                       <td data-label="תחום">{t.category}</td>
                       <td data-label="תיאור">{t.description ?? ""}</td>
                       <td data-label="נפתחה על ידי">{OPENED_BY_LABELS[t.opened_by] ?? ""}</td>

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { AskContract } from "@/components/AskContract";
 import { ReminderLabels } from "@/components/ReminderLabels";
+import { formatAddress, type AddressParts } from "@/lib/properties/address";
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { inBedek, leaseReminders, todayInIsrael } from "@/lib/leases/reminders";
@@ -151,8 +152,7 @@ export default async function PropertyCardPage({
     <AppShell current="/properties" user={user}>
       <header className="page-header">
         <h1>
-          {property.address as string}, {property.city as string}
-          {property.unit ? `, דירה ${property.unit as string}` : ""}
+          {formatAddress(property as AddressParts)}
         </h1>
         <div className="btn-row">
           {!documents.some((d) => d.kind === "contract") && (
@@ -273,6 +273,7 @@ export default async function PropertyCardPage({
                       tenantName: t.name.split(" ")[0],
                       address: property.address as string,
                       unit: property.unit as string | null,
+                      city: property.city as string,
                       endDate: formatDate(lease.end_date),
                     })}
                     onSend={markRenewalAsked.bind(null, lease.id)}
@@ -495,6 +496,7 @@ export default async function PropertyCardPage({
               token={lease.token}
               address={property.address as string}
               unit={(property.unit as string | null) ?? null}
+              city={property.city as string}
               tenants={tenants.map((t) => ({ name: t.name, phone: t.phone }))}
             />
           </Section>

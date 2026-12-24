@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
-import { NEW_APARTMENT, apartmentLabel, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
+import { NEW_APARTMENT, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
 import {
   CONTRACT_ACCEPT,
   CONTRACT_CONCURRENCY,
@@ -167,7 +167,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
   return (
     <section className="card" aria-labelledby="upload-title">
       <h2 id="upload-title" className="card-title">
-        {fromCard ? `חוזה לדירה: ${apartmentLabel(fromCard)}` : "העלאת חוזים"}
+        {fromCard ? `חוזה לדירה: ${fromCard.label}` : "העלאת חוזים"}
       </h2>
       <form onSubmit={onSubmit} aria-labelledby="upload-title" noValidate>
         <div className="field">

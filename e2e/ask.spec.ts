@@ -2,9 +2,10 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { MOCK_QA_ANSWER, MOCK_QA_FAIL_MARKER, MOCK_QA_QUOTE } from "../lib/ai/mock-data";
 import { serviceClient } from "../tests/db/env";
-import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES } from "../tests/fixtures/seed";
+import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_TENANTS } from "../tests/fixtures/seed";
 import { signInAs } from "./helpers/auth";
 import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
+import { apartmentChoices, pickApartment } from "./helpers/apartment";
 
 // Contract Q&A with AI_MOCK=1 (see lib/ai/client.ts): "תוכי" -> NOT_FOUND, "שכר" -> a cited answer on page 1,
 // MOCK_QA_FAIL_MARKER -> refusal. Runs on desktop (Li) and mobile 375px (Tal).
@@ -12,7 +13,7 @@ import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
 const CONTRACT_PDF = path.join(__dirname, "fixtures", "contract.pdf");
 const LEGAL_LINE = "התשובה עוזרת למצוא מידע ואינה ייעוץ משפטי";
 const dizengoff = SEED_PROPERTIES.dizengoff;
-const dizengoffLabel = `${dizengoff.address}, ${dizengoff.city}, דירה ${dizengoff.unit}`;
+const dizengoffLabel = `${dizengoff.address}, דירה ${dizengoff.unit}, ${dizengoff.city} · ${SEED_TENANTS.dana.name}`;
 
 let docId: string;
 let objectPath: string;
@@ -49,8 +50,10 @@ test("at /ask: a parrot question is not found, a rent question shows the quote, 
 
   // Only occupied apartments are offered.
   const picker = page.getByLabel("דירה", { exact: true });
-  await expect(picker.locator("option", { hasText: SEED_PROPERTIES.herzl.address })).toHaveCount(0);
-  await picker.selectOption({ label: dizengoffLabel });
+  await picker.click();
+  await expect(apartmentChoices(picker).filter({ hasText: dizengoff.address })).toHaveText(dizengoffLabel);
+  await expect(apartmentChoices(picker).filter({ hasText: SEED_PROPERTIES.herzl.address })).toHaveCount(0);
+  await pickApartment(picker, dizengoff.id);
 
   const questionBox = page.getByLabel("השאלה");
   await questionBox.fill("האם מותר לגדל תוכי בדירה?");
@@ -78,7 +81,7 @@ test("at /ask: a parrot question is not found, a rent question shows the quote, 
 
 test("a failed answer shows 'לא הצלחתי לענות כרגע'", async ({ page }) => {
   await page.goto("/ask");
-  await page.getByLabel("דירה", { exact: true }).selectOption({ label: dizengoffLabel });
+  await pickApartment(page.getByLabel("דירה", { exact: true }), dizengoff.id);
   await page.getByLabel("השאלה").fill(`שאלה ${MOCK_QA_FAIL_MARKER}`);
   await page.getByRole("button", { name: "שאל" }).click();
   await expect(page.getByTestId("ask-answer")).toHaveText("לא הצלחתי לענות כרגע");
@@ -102,7 +105,7 @@ test("an apartment with no contract file says so and offers to upload one, not '
   const bialik = SEED_PROPERTIES.bialik; // its seed lease has no documents
   await withLock(BIALIK_LEASE_LOCK, async () => {
     await page.goto("/ask");
-    await page.getByLabel("דירה", { exact: true }).selectOption(bialik.id);
+    await pickApartment(page.getByLabel("דירה", { exact: true }), bialik.id);
     await page.getByLabel("השאלה").fill("מותר לגדל כלב?");
     await page.getByRole("button", { name: "שאל" }).click();
     const answer = page.getByTestId("ask-answer");

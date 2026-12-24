@@ -15,6 +15,7 @@ import {
 import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
 import { MAX_DESCRIPTION_LENGTH } from "@/lib/tenant/limits";
 import { formatShekels } from "@/lib/tickets/format";
+import { ApartmentPicker } from "./ApartmentPicker";
 import { Icon } from "./Icon";
 
 /** The part of the browser's own speech recognition used here (free; not in TypeScript's DOM types). */
@@ -263,17 +264,10 @@ function ConfirmForm({
       <input id={`${uid}-${name}`} name={name} className="input" defaultValue={value ?? ""} maxLength={120} {...more} />
     </div>
   );
-  const apartmentPicker = (empty: string) => (
+  const apartmentPicker = (none?: string) => (
     <div className="field">
       <label htmlFor={`${uid}-propertyId`}>דירה</label>
-      <select id={`${uid}-propertyId`} name="propertyId" className="select" value={propertyId} onChange={(e) => setPropertyId(e.target.value)}>
-        <option value="">{empty}</option>
-        {sorted.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.label}
-          </option>
-        ))}
-      </select>
+      <ApartmentPicker id={`${uid}-propertyId`} name="propertyId" apartments={sorted} value={propertyId} onChange={setPropertyId} first={none ? { value: "", label: none } : undefined} />
       {matches.length > 1 && !propertyId ? <span className="field-hint">יש {matches.length} דירות מתאימות. בחרו אחת.</span> : null}
     </div>
   );
@@ -283,7 +277,7 @@ function ConfirmForm({
       <p className="muted voice-said">{`"${said.trim()}"`}</p>
       {command === "update_price" ? (
         <>
-          {apartmentPicker("בחרו דירה")}
+          {apartmentPicker()}
           {input("price", chosen && !chosen.rented ? "מחיר מבוקש חדש (₪ לחודש)" : "שכר דירה חדש (₪ לחודש)", fields.price, { inputMode: "decimal" })}
           {chosen ? (
             <p className="muted voice-said">
@@ -295,7 +289,7 @@ function ConfirmForm({
       ) : null}
       {command === "open_fault" ? (
         <>
-          {apartmentPicker("בחרו דירה")}
+          {apartmentPicker()}
           <div className="field">
             <label htmlFor={`${uid}-category`}>סוג התקלה</label>
             <select id={`${uid}-category`} name="category" className="select" defaultValue={fields.category ?? ""}>

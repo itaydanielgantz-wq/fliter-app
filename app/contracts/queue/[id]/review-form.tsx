@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
-import { apartmentLabel, mentionsAddress, type ContractApartment } from "@/lib/contracts/apartment";
+import { mentionsAddress, type ContractApartment } from "@/lib/contracts/apartment";
 import { noticePeriodText } from "@/lib/leases/option-notice";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -80,7 +80,7 @@ export function ReviewForm({
   // The contract's own address points at another apartment, or at none like the chosen one: say so, Li decides.
   const mismatch =
     foundApartment && foundApartment.id !== apartment && apartment
-      ? `הכתובת בחוזה מתאימה לדירה ${apartmentLabel(foundApartment)}. בדקו שבחרתם את הדירה הנכונה.`
+      ? `הכתובת בחוזה מתאימה לדירה ${foundApartment.label}. בדקו שבחרתם את הדירה הנכונה.`
       : chosen && extracted?.address && !mentionsAddress(extracted.address, chosen.address)
         ? `בחוזה כתובה הכתובת ${extracted.address}. בדקו שבחרתם את הדירה הנכונה.`
         : null;

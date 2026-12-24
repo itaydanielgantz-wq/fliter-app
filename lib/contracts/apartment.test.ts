@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apartmentLabel, guessApartment, mentionsAddress } from "./apartment";
+import { guessApartment, mentionsAddress } from "./apartment";
 
 const apt = (id: string, address: string, unit: string | null = null) => ({ id, address, unit });
 const list = [apt("b3", "ביאליק 15", "3"), apt("b4", "ביאליק 15", "4"), apt("h", "הרצל 40", "8"), apt("h4", "הרצל 4"), apt("no", "הרצל")];
@@ -26,9 +26,4 @@ describe("guessApartment", () => {
 it("mentionsAddress ignores רחוב and punctuation", () => {
   expect(mentionsAddress("רחוב הרצל, 40", "הרצל 40")).toBe(true);
   expect(mentionsAddress("אלנבי 40", "הרצל 40")).toBe(false);
-});
-
-it("apartmentLabel leaves out what is missing", () => {
-  expect(apartmentLabel({ address: "הרצל 40", unit: "8", city: "תל אביב" })).toBe("הרצל 40, דירה 8, תל אביב");
-  expect(apartmentLabel({ address: "הרצל 40", unit: null, city: "" })).toBe("הרצל 40");
 });

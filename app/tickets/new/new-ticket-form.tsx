@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { ApartmentPicker } from "@/components/ApartmentPicker";
 import { firstMissingRequired } from "@/lib/forms/required";
+import type { ApartmentOption } from "@/lib/properties/apartment-options";
 import { createClient } from "@/lib/supabase/browser";
 import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
 import { MAX_DESCRIPTION_LENGTH, MAX_PHOTOS, PHOTO_EXTENSIONS, isAllowedPhotoType, validateUploads, type PhotoType } from "@/lib/tenant/limits";
 import { createStaffTicket, saveTicketPhotos } from "./actions";
-
-export type ApartmentOption = { id: string; label: string };
 
 type State =
   | { status: "idle" }
@@ -83,16 +83,14 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
     <form onSubmit={submit} className="stack" noValidate>
       <div className="field">
         <label htmlFor={`${uid}-property`}>דירה</label>
-        <select id={`${uid}-property`} name="propertyId" className="select" required data-required-message="בחרו דירה." defaultValue="" disabled={busy}>
-          <option value="" disabled>
-            בחרו דירה
-          </option>
-          {apartments.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.label}
-            </option>
-          ))}
-        </select>
+        <ApartmentPicker
+          id={`${uid}-property`}
+          name="propertyId"
+          apartments={apartments}
+          required
+          data-required-message="בחרו דירה."
+          disabled={busy}
+        />
       </div>
 
       <fieldset className="field tenant-fieldset" disabled={busy}>

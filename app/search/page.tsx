@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
+import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
 import { ilikePattern, normalizeQuery } from "@/lib/search/query";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ type PropertyRef = {
   address: string;
   city: string;
   unit: string | null;
+  floor: string | null;
 };
 type TenantRow = {
   id: string;
@@ -33,10 +35,6 @@ type VendorRow = {
 
 function one<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
-}
-
-function apartment(p: PropertyRef): string {
-  return `${p.address}${p.unit ? `, דירה ${p.unit}` : ""}`;
 }
 
 /** Rows from several queries, each id once, in the order they first came. */
@@ -76,17 +74,17 @@ export default async function SearchPage({
     // (lib/search/query.ts), and separate filters avoid building a PostgREST `or=` string from user text.
     const supabase = await createClient();
     const pattern = ilikePattern(q);
-    const tenantSelect = "id, name, phone, leases(status, properties(id, address, city, unit))";
+    const tenantSelect = "id, name, phone, leases(status, properties(id, address, city, unit, floor))";
     const [byAddress, byCity, byName, byPhone, vendorRows] = await Promise.all([
       supabase
         .from("properties")
-        .select("id, address, city, unit")
+        .select("id, address, city, unit, floor")
         .ilike("address", pattern)
         .order("address")
         .limit(LIMIT),
       supabase
         .from("properties")
-        .select("id, address, city, unit")
+        .select("id, address, city, unit, floor")
         .ilike("city", pattern)
         .order("address")
         .limit(LIMIT),
@@ -137,8 +135,7 @@ export default async function SearchPage({
               <Group id="search-properties" title="דירות" index={i++}>
                 {properties.map((p) => (
                   <li key={p.id}>
-                    <Link href={`/properties/${p.id}`}>{apartment(p)}</Link>
-                    <span className="muted">{p.city}</span>
+                    <Link href={`/properties/${p.id}`}>{formatAddress(p)}</Link>
                   </li>
                 ))}
               </Group>
@@ -154,7 +151,7 @@ export default async function SearchPage({
                       {t.phone && <span className="ltr">{t.phone}</span>}
                       {p ? (
                         <Link href={`/properties/${p.id}`}>
-                          {apartment(p)}, {p.city}
+                          {formatAddress(p)}
                         </Link>
                       ) : (
                         <span className="muted">דירה לא ידועה</span>
