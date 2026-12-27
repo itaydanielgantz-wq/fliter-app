@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { MIN_REEL_PHOTOS } from "@/lib/reel/limits";
 import { createClient } from "@/lib/supabase/browser";
 
-type Reel = { path: string; url?: string; cover?: string; current: boolean };
+type Reel = { path: string; url: string | null | undefined; cover: string | null | undefined; current: boolean };
 
 /** The apartment's reel: make it, watch it, save it to the phone. Muse gets it only while it matches the card. */
 export function ReelBox({ id, name, photos, reel }: { id: string; name: string; photos: number; reel: Reel | null }) {
@@ -68,7 +68,7 @@ export function ReelBox({ id, name, photos, reel }: { id: string; name: string; 
     <div className="stack reel">
       {reel ? (
         <>
-          <video src={reel.url} poster={reel.cover} controls playsInline preload="none" aria-label={`סרטון: ${name}`} />
+          <video src={reel.url ?? undefined} poster={reel.cover ?? undefined} controls playsInline preload="none" aria-label={`סרטון: ${name}`} />
           {reel.current ? null : (
             <p className="notice notice-warning">הפרטים או התמונות השתנו מאז שהסרטון נוצר, ולכן Muse לא מקבל אותו. צרו אותו מחדש.</p>
           )}
