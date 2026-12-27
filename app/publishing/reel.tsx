@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { MIN_REEL_PHOTOS } from "@/lib/reel/limits";
 import { createClient } from "@/lib/supabase/browser";
 
-type Reel = { path: string; url: string; cover: string; current: boolean };
+type Reel = { path: string; url?: string; cover?: string; current: boolean };
 
 /** The apartment's reel: make it, watch it, save it to the phone. Muse gets it only while it matches the card. */
 export function ReelBox({ id, name, photos, reel }: { id: string; name: string; photos: number; reel: Reel | null }) {

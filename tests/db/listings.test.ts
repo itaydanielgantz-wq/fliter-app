@@ -1,5 +1,6 @@
-// Migration 0018: a vacated apartment gives Tal a photo task, and a rented one leaves the posting queue.
+// Migrations 0018 and 0020: a vacated apartment gives Tal a photo task, and a rented one leaves the posting queue.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays, todayInIsrael } from "@/lib/leases/reminders";
 import { SEED_USERS } from "../fixtures/seed";
 import { acquireLock, ROW_COUNTS_LOCK } from "../../e2e/helpers/lock";
 import { anonClient, serviceClient, signedInClient } from "./env";
@@ -18,14 +19,16 @@ afterAll(async () => {
 });
 
 describe("listings (0018)", () => {
-  it("a vacated apartment gives Tal one task to photograph it, not on a Saturday", async () => {
+  it("a vacated apartment gives Tal one task to photograph it today, or on Sunday when it is Saturday", async () => {
     const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
     expect((await li.from("properties").update({ status: "vacant" }).eq("id", id)).error).toBeNull();
     const { data } = await db.from("reminders").select("text, assignee, kind, due_date, done_at").eq("property_id", id);
     expect(data).toHaveLength(1);
     expect(data![0]).toMatchObject({ assignee: "tal", kind: "task", done_at: null });
     expect(data![0].text).toContain("לצלם");
-    expect(new Date(`${data![0].due_date}T00:00:00Z`).getUTCDay()).not.toBe(6);
+    const today = todayInIsrael();
+    const saturday = new Date(`${today}T00:00:00Z`).getUTCDay() === 6;
+    expect(data![0].due_date).toBe(saturday ? addDays(today, 1) : today);
   });
 
   it("listing photos close the task; other photos don't", async () => {

@@ -5,7 +5,7 @@ import { CopyPost } from "@/app/promotion/copy-post";
 import { PropertyPhotoUpload } from "@/app/properties/[id]/photos";
 import { requireAppUser } from "@/lib/auth";
 import { todayInIsrael } from "@/lib/leases/reminders";
-import { monthlyRent } from "@/lib/dashboard/tiles";
+import { monthlyRent, vacancies } from "@/lib/dashboard/tiles";
 import { listingText, stageOf, type Stage } from "@/lib/listings/listing";
 import { vacantListings, type ListingRow } from "@/lib/listings/server";
 import { reelSource } from "@/lib/reel/reel";
@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatShekels } from "@/lib/tickets/format";
 import { formatIsraelDate } from "@/lib/tenant/format";
 import { ReelBox } from "./reel";
-import { ListingForm, PostedButton, RenewLink, ScheduleButton } from "./controls";
+import { ListingForm, PostedButton, RenewLink, RentForm, ScheduleButton } from "./controls";
 
 export const metadata = { title: "פרסום דירות · פליטר" };
 
@@ -56,6 +56,11 @@ export default async function PublishingPage() {
   const urls = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
 
   const today = todayInIsrael();
+  const { data: past } = rows.length
+    ? await supabase.from("leases").select("property_id, rent, end_date").in("property_id", rows.map((r) => r.id))
+    : { data: [] };
+  /** The asked rent, or the last lease's. */
+  const rents = new Map(vacancies(rows, past ?? [], today).rows.map((v) => [v.property.id, v.rent]));
   const order = (r: ListingRow) => `${r.listings?.publish_on ?? "9"} ${r.listings?.publish_at ?? ""} ${r.vacant_since ?? "9"}`;
   const groups = STAGES.map((s) => ({
     ...s,
@@ -69,7 +74,7 @@ export default async function PublishingPage() {
       <header className="page-header">
         <h1>פרסום דירות</h1>
       </header>
-      <div className="stack">
+      <div className="stack listing-page">
         {groups.length === 0 ? <p className="muted">אין דירות פנויות.</p> : null}
         {groups.map((g) => (
           <section key={g.stage} className="stack" aria-labelledby={`stage-${g.stage}`}>
@@ -114,15 +119,16 @@ export default async function PublishingPage() {
                         reel={
                           r.reels && {
                             path: r.reels.path,
-                            url: urls.get(r.reels.path) ?? "",
-                            cover: urls.get(r.reels.cover_path) ?? "",
+                            url: urls.get(r.reels.path),
+                            cover: urls.get(r.reels.cover_path),
                             current: r.reels.made_from === reelSource(r, r.property_photos.map((p) => p.path)),
                           }
                         }
                       />
                     ) : null}
                     {g.stage === "photos" ? <PropertyPhotoUpload propertyId={r.id} kind="listing" /> : null}
-                    {g.stage === "price" ? (
+                    {g.stage === "price" && r.asking_price === null ? <RentForm id={r.id} last={rents.get(r.id) ?? null} /> : null}
+                    {g.stage === "price" && r.asking_price !== null ? (
                       <div className="btn-row">
                         <Link className="btn btn-primary" href={`/properties/${r.id}/edit`}>
                           השלמת שכר מבוקש

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
+import { monthlyRent } from "@/lib/dashboard/tiles";
 import { todayInIsrael } from "@/lib/leases/reminders";
 import { MAX_LISTING_TEXT, stageOf } from "@/lib/listings/listing";
 import { scheduleIfReady, vacantListings } from "@/lib/listings/server";
@@ -25,6 +26,30 @@ export async function scheduleListing(propertyId: string): Promise<string | null
   const slot = await scheduleIfReady(await createClient(), propertyId);
   refresh();
   return slot ? null : FAILED;
+}
+
+/**
+ * "שמירה וקביעת מועד": the asked rent, for a vacant apartment that has none. Never over an amount that is already on the
+ * card, which can be a sale price. With photos, the apartment then takes the next free time by itself.
+ */
+export async function saveAskedRent(propertyId: string, amount: string): Promise<string | null> {
+  await requireAppUser();
+  if (!Id.safeParse(propertyId).success || typeof amount !== "string") return FAILED;
+  const digits = amount.replace(/[,\s₪]/g, "");
+  const rent = /^\d+$/.test(digits) ? monthlyRent(digits) : null;
+  if (rent === null) return "כתבו את שכר הדירה לחודש במספרים, למשל 5500.";
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("properties")
+    .update({ asking_price: rent })
+    .eq("id", propertyId)
+    .eq("status", "vacant")
+    .is("asking_price", null)
+    .select("id");
+  if (error || !data?.length) return FAILED;
+  await scheduleIfReady(supabase, propertyId);
+  revalidatePath("/", "layout");
+  return null;
 }
 
 const Edit = z.object({

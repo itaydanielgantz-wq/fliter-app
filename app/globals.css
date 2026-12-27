@@ -476,7 +476,10 @@ a {
     display: none;
   }
   /* "לדבר" floats over the page: not over an open list. */
-  body:has(.picker-pop:not([hidden])) .voice-button {
+  body:has(.picker-pop:not([hidden])) .voice-button,
+  /* ... not over a field while Tal types in it, and not over the posts he reads before they go out. */
+  body:has(.app-main :is(textarea, input:not([type="checkbox"], [type="radio"], [type="file"])):focus) .voice-button,
+  body:has(.listing-page) .voice-button {
     visibility: hidden;
   }
 }

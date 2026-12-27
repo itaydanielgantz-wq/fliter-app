@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { renewPostingLink, saveListing, scheduleListing, setListingPosted } from "./actions";
+import { renewPostingLink, saveAskedRent, saveListing, scheduleListing, setListingPosted } from "./actions";
 
 /** Runs one action and shows what went wrong. */
 function useAction() {
@@ -31,6 +31,33 @@ export function ScheduleButton({ id }: { id: string }) {
       </div>
       {note}
     </>
+  );
+}
+
+/** `last`: the rent of the last lease, offered in the field; nothing is saved until the button is pressed. */
+export function RentForm({ id, last }: { id: string; last: number | null }) {
+  const { busy, run, note } = useAction();
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const amount = String(new FormData(e.currentTarget).get("rent") ?? "");
+        run(() => saveAskedRent(id, amount));
+      }}
+    >
+      <div className="field">
+        <label htmlFor={`${id}-rent`}>שכר מבוקש לחודש, בשקלים</label>
+        <input id={`${id}-rent`} name="rent" className="input" inputMode="numeric" autoComplete="off" defaultValue={last ?? ""} />
+        {last !== null ? <p className="field-hint">זה השכר בחוזה הקודם. אפשר לשנות לפני השמירה.</p> : null}
+      </div>
+      <div className="btn-row">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          שמירה וקביעת מועד
+        </button>
+      </div>
+      {note}
+    </form>
   );
 }
 
