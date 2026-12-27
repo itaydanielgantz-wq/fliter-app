@@ -82,7 +82,8 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
 - **Loading:** `app/loading.tsx` shows `.skeleton` blocks in the shape of the screen (soft shimmer, off under reduced motion).
 - **Views:** `.segmented` (a "תצוגה" nav with two links, `aria-current` on the chosen one). Faults: טבלה / לוח לפי שלבים
   (`?view=board`, `.board`: 5 status columns, a long status wraps inside its pill, cards link to the fault; no drag and drop, because each stage has its own
-  step). Apartments: טבלה / כרטיסים (`?view=cards`, `.property-cards`). Table headers are sticky.
+  step). Apartments: טבלה / כרטיסים (`?view=cards`, `.property-cards`; the top of a card is the
+  apartment's cover photo, or the building icon when it has none). Table headers are sticky.
 - **Card:** `.card`, title `.card-title`.
 - **Table:** `<div class="table-wrap"><table class="table">`. Add `.table-stack` to turn rows into stacked cards under 768px;
   each `<td>` then needs `data-label="<column name>"`.

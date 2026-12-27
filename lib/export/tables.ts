@@ -77,7 +77,7 @@ export const EXPORT_TABLES: ExportTable[] = [
   },
   {
     name: "property_photos",
-    columns: [ID, ["property_id", "מזהה דירה"], ["path", "קובץ"], ["kind", "סוג"], ["taken_at", "צולמה"]],
+    columns: [ID, ["property_id", "מזהה דירה"], ["path", "קובץ"], ["kind", "סוג"], ["taken_at", "צולמה"], ["is_cover", "תמונה ראשית"]],
   },
   { name: "vendors", columns: [ID, ["name", "שם"], ["phone", "טלפון"], ["trades", "תחומים"], ["commission_percent", "עמלה (%)"], CREATED] },
   {
