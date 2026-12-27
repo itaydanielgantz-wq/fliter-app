@@ -76,8 +76,6 @@ export const metadata = { title: "לוח בקרה · פליטר" };
 const ACTIVITY_MAX = 5;
 /** How many vacant apartments show on Tal's first card; the link under them opens the rest. */
 const EMPTY_ROWS = 3;
-/** The posting app: a separate app with its own sign-in, until the two are connected. */
-const POSTING_URL = "https://fliter-posting.vercel.app";
 
 type PropertyRef = {
   id: string;
@@ -698,14 +696,9 @@ export default async function HomePage() {
           השלמת פרטים
         </Link>
       ) : (
-        <a
-          className="btn btn-primary btn-sm"
-          href={POSTING_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <Link className="btn btn-primary btn-sm" href="/publishing">
           לפרסום
-        </a>
+        </Link>
       )}
     </li>
   );

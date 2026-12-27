@@ -136,7 +136,23 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["created_by", "נוצר על ידי"],
       CREATED,
       ["done_at", "בוצע"],
+      ["listing_photos", "משימת צילום"],
     ],
+  },
+  {
+    name: "listings",
+    columns: [
+      ["property_id", "מזהה דירה"],
+      ["body", "נוסח הפוסט"],
+      ["publish_on", "תאריך פרסום"],
+      ["publish_at", "שעת פרסום"],
+      ["posted_at", "פורסם"],
+      CREATED,
+    ],
+  },
+  {
+    name: "promotion_approvals",
+    columns: [["post_key", "פוסט"], ["publish_on", "תאריך פרסום"], ["approved_at", "אושר"], ["posted_at", "פורסם"]],
   },
   { name: "tenant_submissions", columns: [ID, ["token", "קוד קישור לדייר"], ["at", "זמן"]] },
   {

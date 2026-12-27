@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
+import { scheduleIfReady } from "@/lib/listings/server";
 import { createClient } from "@/lib/supabase/server";
 import { phoneKey } from "@/lib/tenant/phone";
 import { toWaNumber } from "@/lib/whatsapp/link";
@@ -96,6 +97,11 @@ export async function savePropertyPhotos(propertyId: string, kind: string, paths
     .from("property_photos")
     .insert(paths.map((path) => ({ property_id: pid.data, path, kind: k.data })));
   if (error) return { status: "error", message: "לא הצלחנו לשמור את התמונות. נסו שוב." };
+  if (k.data === "listing") {
+    await scheduleIfReady(supabase, pid.data);
+    revalidatePath("/publishing");
+    revalidatePath("/"); // the photo task is done
+  }
   revalidatePath(`/properties/${pid.data}`);
   return { status: "ok", count: paths.length };
 }

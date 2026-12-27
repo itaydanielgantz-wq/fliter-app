@@ -3205,6 +3205,15 @@ button.kpi-hero {
   margin: 0;
   white-space: pre-line;
 }
+.listing-request {
+  margin-block-start: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.listing-when {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
 
 /* ---------- The dashboard on a laptop screen: the same cards, a little lower, so "לטפל היום" shows ---------- */
 .hero .dash-kpis,
