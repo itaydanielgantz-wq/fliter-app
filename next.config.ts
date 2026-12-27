@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The dev "N" badge covers the phone tab bar (bottom) or the top bar's bell (top). Errors still show in dev.
   devIndicators: false,
+  // The reel (lib/reel/render.ts) runs ffmpeg and a native canvas, and reads its font, logo and music from disk.
+  serverExternalPackages: ["@napi-rs/canvas", "ffmpeg-static"],
+  outputFileTracingIncludes: { "/api/reels/[propertyId]": ["./node_modules/ffmpeg-static/ffmpeg*", "./assets/reel/**"] },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

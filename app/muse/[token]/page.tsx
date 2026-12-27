@@ -42,7 +42,7 @@ export default async function MusePage({ params }: { params: Promise<{ token: st
     );
   }
   const { today, apartments, posts } = await dueToday(admin);
-  const paths = apartments.flatMap((a) => a.photos);
+  const paths = apartments.flatMap((a) => (a.video ? [...a.photos, a.video] : a.photos));
   const { data: signed } = paths.length
     ? await admin.storage.from("private").createSignedUrls(paths, SIGNED_URL_SECONDS)
     : { data: [] };
@@ -60,7 +60,7 @@ export default async function MusePage({ params }: { params: Promise<{ token: st
             <p style={{ margin: 0 }}>
               {apartments.length + posts.length === 0
                 ? "אין מה לפרסם היום."
-                : "לפני כל פרסום מבקשים אישור מטל. מפרסמים את הטקסט כמו שהוא, עם כל התמונות. אחרי שפורסם לוחצים על סימון שפורסם. קישורי התמונות תקפים ל-10 דקות, ורענון הדף מחדש אותם."}
+                : "לפני כל פרסום מבקשים אישור מטל. מפרסמים את הטקסט כמו שהוא, עם כל התמונות. אחרי שפורסם לוחצים על סימון שפורסם. הקישורים לתמונות ולסרטון תקפים ל-10 דקות, ורענון הדף מחדש אותם."}
             </p>
           </header>
 
@@ -81,6 +81,11 @@ export default async function MusePage({ params }: { params: Promise<{ token: st
                   </li>
                 ))}
               </ul>
+              {a.video ? (
+                <p style={{ margin: 0 }}>
+                  <a href={urls.get(a.video) ?? undefined}>סרטון של הדירה (MP4)</a>. אם אפשר לצרף סרטון לפוסט, מצרפים גם אותו.
+                </p>
+              ) : null}
               <Posted token={token} kind="apartment" id={a.id} name={a.area} />
             </article>
           ))}

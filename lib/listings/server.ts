@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { nextSlot, stageOf, type Listing, type ListingApartment, type Slot } from "./listing";
 
 export const LISTING_COLUMNS =
-  "id, address, city, unit, floor, rooms, size_sqm, has_elevator, has_safe_room, balcony, parking, asking_price, vacant_since, status, listings(body, publish_on, publish_at, posted_at), property_photos(path, taken_at)";
+  "id, address, city, unit, floor, rooms, size_sqm, has_elevator, has_safe_room, balcony, parking, asking_price, vacant_since, status, listings(body, publish_on, publish_at, posted_at), property_photos(path, taken_at), reels(path, cover_path, made_from)";
 
 export type ListingRow = ListingApartment & {
   id: string;
@@ -13,6 +13,8 @@ export type ListingRow = ListingApartment & {
   /** One row per apartment, so the API returns an object; null when it has no time yet. */
   listings: (Listing & { body: string | null }) | null;
   property_photos: { path: string }[];
+  /** The apartment's video, if one was made (app/api/reels). */
+  reels: { path: string; cover_path: string; made_from: string } | null;
 };
 
 /** The vacant apartments with their advertising photos (oldest first) and their place in the queue. */

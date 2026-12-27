@@ -3205,6 +3205,14 @@ button.kpi-hero {
   margin: 0;
   white-space: pre-line;
 }
+.reel video {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius-sm);
+  background: #000;
+}
 .listing-request {
   margin-block-start: var(--space-3);
   overflow-wrap: anywhere;
