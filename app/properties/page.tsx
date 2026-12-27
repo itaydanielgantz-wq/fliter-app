@@ -6,10 +6,13 @@ import { requireAppUser } from "@/lib/auth";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { leaseReminders, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
 import { fixHref, isApartmentGap, lacks, MISSING_LABELS, type GapApartment } from "@/lib/dashboard/missing";
+import { coverPath, type CoverPhoto } from "@/lib/properties/cover";
 import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "דירות · פליטר" };
+
+const SIGNED_URL_SECONDS = 10 * 60;
 
 type StatusFilter = "all" | "occupied" | "vacant";
 
@@ -23,6 +26,7 @@ type Row = {
   ownerName: string | null;
   tenants: string[];
   reminders: Reminder[];
+  cover: string | null;
   gap: GapApartment;
 };
 
@@ -63,7 +67,7 @@ export default async function PropertiesPage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("properties")
-    .select("id, address, city, unit, floor, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone))")
+    .select("id, address, city, unit, floor, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone)), property_photos(path, kind, taken_at, is_cover)")
     .order("city")
     .order("address");
 
@@ -82,6 +86,7 @@ export default async function PropertiesPage({
       ownerName: owner?.name ?? null,
       tenants: leases.flatMap((l) => (l.lease_tenants ?? []).map((t) => t.name)),
       reminders: leases.flatMap((l) => leaseReminders(l, today)),
+      cover: coverPath((p.property_photos ?? []) as CoverPhoto[]),
       gap: {
         id: p.id,
         status: p.status,
@@ -97,6 +102,13 @@ export default async function PropertiesPage({
   const shown = rows.filter(
     (r) => (status === "all" || r.status === status) && (!withReminders || r.reminders.length > 0) && (!missing || lacks(missing, r.gap)),
   );
+
+  // Photos live in the private bucket: the cards show them only through signed URLs that last 10 minutes.
+  const covers = view === "cards" && !missing ? shown.flatMap((r) => r.cover ?? []) : [];
+  const { data: signed } = covers.length
+    ? await supabase.storage.from("private").createSignedUrls(covers, SIGNED_URL_SECONDS)
+    : { data: null };
+  const coverUrls = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
 
   return (
     <AppShell current="/properties" user={user}>
@@ -196,7 +208,12 @@ export default async function PropertiesPage({
               <li key={r.id}>
                 <Link className="property-card" href={`/properties/${r.id}`}>
                   <span className="property-photo" aria-hidden="true">
+                    {/* Stays under the photo: seen when there is none, or when it doesn't load. */}
                     <Icon name="building" />
+                    {r.cover && coverUrls.has(r.cover) ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- signed URL from the private bucket
+                      <img src={coverUrls.get(r.cover) ?? undefined} alt="" loading="lazy" />
+                    ) : null}
                   </span>
                   <span className="property-card-body">
                     <span className="status-row">
