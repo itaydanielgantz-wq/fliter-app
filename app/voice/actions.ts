@@ -8,6 +8,7 @@ import { readCommand } from "@/lib/ai/voice-command";
 import type { VoiceCommand } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { todayInIsrael } from "@/lib/leases/reminders";
+import { scheduleIfReady } from "@/lib/listings/server";
 import { apartmentOptions, type ApartmentOption } from "@/lib/properties/apartment-options";
 import { APARTMENT_LABEL_COLUMNS, toApartmentRow, type LabelColumns } from "@/lib/properties/apartment-options-server";
 import { APARTMENT_FORM_FIELDS, readApartmentForm, type ApartmentFormValues } from "@/lib/properties/form";
@@ -76,6 +77,7 @@ export async function savePrice(input: { propertyId: string; price: string; from
   const { data, error: failed } = await (input.from === null ? update.is(column, null) : update.eq(column, input.from)).select("id");
   if (failed) return error("לא הצלחנו לשמור את המחיר. נסו שוב.");
   if (!data?.length) return error("המחיר של הדירה השתנה בינתיים, ולכן לא שמרנו. בדקו את כרטיס הדירה ונסו שוב.");
+  if (!lease) await scheduleIfReady(supabase, read.propertyId);
   revalidatePath("/", "layout");
   return { status: "ok", message: "המחיר החדש נשמר.", href: `/properties/${read.propertyId}` };
 }

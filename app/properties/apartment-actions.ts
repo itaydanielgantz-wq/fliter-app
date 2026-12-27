@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { APARTMENT_FORM_FIELDS, readApartmentForm, type ApartmentFormValues } from "@/lib/properties/form";
+import { scheduleIfReady } from "@/lib/listings/server";
 import { apartmentForEdit } from "@/lib/properties/form-server";
 import { createClient } from "@/lib/supabase/server";
 import { restageApartment } from "@/lib/tickets/stage-server";
@@ -50,6 +51,7 @@ export async function saveApartment(_prev: ApartmentFormState, formData: FormDat
   if (error || typeof data !== "string") return fail("לא הצלחנו לשמור את הדירה. נסו שוב.");
   if (id) await restageApartment(supabase, data);
 
+  await scheduleIfReady(supabase, data);
   revalidatePath("/", "layout"); // the address, the rent and the limit show on many screens
   redirect(`/properties/${data}?updated=${id ? "1" : "new"}`);
 }

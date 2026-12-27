@@ -4,8 +4,8 @@ import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, TENANT_TABS, menuItemFor } from "
 const HEBREW_ONLY = /^[\u0590-\u05FF\s"'׳״/-]+$/;
 
 describe("staff menu", () => {
-  it("keeps the seven screens in the agreed order", () => {
-    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה", "קידום העסק"]);
+  it("keeps the eight screens in the agreed order", () => {
+    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["לוח בקרה", "דירות", "תקלות", "ספקים", "חוזה שכירות חדש", "שאלה על חוזה", "פרסום דירות", "קידום העסק"]);
   });
 
   it("gives every screen an icon and a Hebrew label (icons never stand alone)", () => {
@@ -23,8 +23,8 @@ describe("staff menu", () => {
     expect(MOBILE_TABS.map((i) => i.href)).toEqual(expect.arrayContaining(["/properties", "/tickets", "/ask"]));
   });
 
-  it("puts עוד after the tabs: ספקים, חוזה שכירות חדש and קידום העסק (desk work) live there", () => {
-    expect(MOBILE_MORE.map((i) => i.label)).toEqual(["ספקים", "חוזה שכירות חדש", "קידום העסק"]);
+  it("puts עוד after the tabs: ספקים, חוזה שכירות חדש and the two posting screens (desk work) live there", () => {
+    expect(MOBILE_MORE.map((i) => i.label)).toEqual(["ספקים", "חוזה שכירות חדש", "פרסום דירות", "קידום העסק"]);
   });
 });
 
