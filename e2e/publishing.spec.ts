@@ -97,3 +97,36 @@ test("a wrong Muse link shows nothing", async ({ page }) => {
   await expect(page.getByText("הקישור לא תקין")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(0);
 });
+
+test("a vacated apartment without an asked rent offers the last one, and saving it gives a time", async ({ page, isMobile }, info) => {
+  test.setTimeout(120_000);
+  const release = await acquireLock(ROW_COUNTS_LOCK);
+  const db = serviceClient();
+  const street = `רחוב השכר ${info.project.name === "mobile" ? "הנייד" : "הרחב"}`;
+  const { data } = await db.from("properties").insert({ address: `${street} 5`, city: "חולון", status: "vacant" }).select("id").single();
+  const id = data!.id as string;
+  try {
+    await db.from("leases").insert({ property_id: id, rent: 5800, status: "ended", end_date: addDays(todayInIsrael(), -1) });
+    await db.from("property_photos").insert({ property_id: id, path: `photos/${id}/a.jpg`, kind: "listing" });
+    await signInAs(page, "tal");
+    await page.goto("/publishing");
+    const card = page.getByRole("article", { name: new RegExp(street) });
+    const rent = card.getByLabel("שכר מבוקש לחודש, בשקלים");
+    await expect(rent).toHaveValue("5800");
+    if (isMobile) await expect(page.getByRole("button", { name: "לדבר" })).toBeHidden();
+
+    const save = card.getByRole("button", { name: "שמירה וקביעת מועד" });
+    await rent.fill("2600000"); // a sale price
+    await save.click();
+    await expect(card.getByRole("alert")).toContainText("כתבו את שכר הדירה לחודש");
+    await rent.fill("6,000");
+    await save.click();
+    await expect(card.getByLabel("נוסח הפוסט")).toHaveValue(/6,000 ₪/);
+    expect((await db.from("listings").select("property_id").eq("property_id", id)).data).toHaveLength(1);
+  } finally {
+    await db.from("property_photos").delete().eq("property_id", id);
+    await db.from("leases").delete().eq("property_id", id);
+    await db.from("properties").delete().eq("id", id);
+    release();
+  }
+});
