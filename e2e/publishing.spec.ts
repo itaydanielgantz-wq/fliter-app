@@ -1,12 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { addDays, todayInIsrael } from "../lib/leases/reminders";
+import { formatIsraelDate } from "../lib/tenant/format";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
+import { acquireLock, ROW_COUNTS_LOCK } from "./helpers/lock";
 
 // From an empty apartment to a post: photos → a time by itself → what Muse sees → posted.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 test("an empty apartment gets photos, a time and a place on the Muse link, without a house number", async ({ page, browser, isMobile }, info) => {
+  test.setTimeout(120_000); // it may wait for the lock
+  const release = await acquireLock(ROW_COUNTS_LOCK); // it adds an apartment for a moment
   const db = serviceClient();
   const street = `רחוב הבדיקה ${info.project.name === "mobile" ? "הנייד" : "הרחב"}`;
   const { data } = await db
@@ -60,6 +64,7 @@ test("an empty apartment gets photos, a time and a place on the Muse link, witho
     if (photos?.length) await db.storage.from("private").remove(photos.map((p) => p.path as string));
     await db.from("property_photos").delete().eq("property_id", id);
     await db.from("properties").delete().eq("id", id);
+    release();
   }
 });
 
@@ -74,9 +79,12 @@ test("a business post reaches the Muse link only after it is approved", async ({
     await expect(seen).toHaveCount(0);
     await page.goto("/promotion");
     const card = page.getByRole("article", { name: title });
-    await card.getByLabel("יום הפרסום בעמוד העסקי").fill(todayInIsrael());
-    await card.getByRole("button", { name: /אישור לפרסום/ }).click();
-    await expect(card).toContainText("מאושר ל-");
+    // Right after a load the page may not listen yet, and then the day goes back to the planned one.
+    await expect(async () => {
+      await card.getByLabel("יום הפרסום בעמוד העסקי").fill(todayInIsrael());
+      await card.getByRole("button", { name: /אישור לפרסום|שינוי היום/ }).click();
+      await expect(card).toContainText(`מאושר ל-${formatIsraelDate(todayInIsrael())}`, { timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     await page.goto(`/muse/${data!.token}`);
     await expect(seen).toBeVisible();
   } finally {
