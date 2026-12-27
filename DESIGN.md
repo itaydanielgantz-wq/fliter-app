@@ -190,6 +190,7 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
 | דירות | building | yes | tab |
 | תקלות | wrench | yes | tab (with the new-fault number) |
 | שאלה על חוזה | question | yes | tab |
+| פרסום דירות | calendar | yes | "עוד" sheet |
 | ספקים | people | yes | in "עוד" |
 | חוזה שכירות חדש | file-plus | yes | in "עוד" |
 
