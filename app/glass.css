@@ -849,6 +849,7 @@ body {
 @media (max-width: 1023px) {
   /* The glass reaches a few pixels past its element; the page must not widen for it. */
   .app-shell,
+  .auth-page,
   .tabbar {
     overflow-x: clip;
   }

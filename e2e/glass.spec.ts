@@ -34,6 +34,16 @@ test("the cards and the buttons are drawn as glass, and the page does not grow s
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test("the sign-in page does not grow sideways either", async ({ page }) => {
+  await withGraphicsCard(page);
+  await page.goto("/login");
+  await drawn(page.locator(".auth-card"));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const card = await box(page.locator(".auth-card"));
+  const room = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(Math.abs(card.x - (room - card.x - card.width))).toBeLessThanOrEqual(1);
+});
+
 test("a pressed button gives and comes back; a card stays still", async ({ page, isMobile }) => {
   test.skip(isMobile, "no pointer to rest on a phone");
   await page.emulateMedia({ reducedMotion: "no-preference" });
