@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { renewPostingLink, saveAskedRent, saveListing, scheduleListing, setListingPosted } from "./actions";
 
 /** Runs one action and shows what went wrong. */
@@ -26,6 +27,7 @@ export function ScheduleButton({ id }: { id: string }) {
     <>
       <div className="btn-row">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(() => scheduleListing(id))}>
+          <Glass kind="action" />
           לקבוע מועד
         </button>
       </div>
@@ -53,6 +55,7 @@ export function RentForm({ id, last }: { id: string; last: number | null }) {
       </div>
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={busy}>
+          <Glass kind="action" />
           שמירה וקביעת מועד
         </button>
       </div>
@@ -67,6 +70,7 @@ export function PostedButton({ id, posted }: { id: string; posted: boolean }) {
     <>
       <div className="btn-row">
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => run(() => setListingPosted(id, !posted))}>
+          <Glass kind="soft" />
           {posted ? "להחזיר לתור" : "סימון שפורסם"}
         </button>
       </div>
@@ -103,6 +107,7 @@ export function ListingForm({ id, auto, body, date, time }: { id: string; auto: 
       </div>
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={busy}>
+          <Glass kind="action" />
           שמירה
         </button>
       </div>
@@ -116,6 +121,7 @@ export function RenewLink() {
   return (
     <>
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => run(renewPostingLink, "הקישור הוחלף. צריך לתת ל-Muse את החדש.")}>
+        <Glass kind="soft" />
         החלפת הקישור
       </button>
       {note}

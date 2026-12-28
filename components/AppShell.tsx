@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { ViewTransition, type ReactNode } from "react";
+import { Glass } from "./Glass";
 import type { AppUser } from "@/lib/auth";
 import { signOut } from "@/lib/auth-actions";
 import { greetingFor } from "@/lib/greeting";
@@ -115,6 +116,7 @@ export async function AppShell({
 
   return (
     <div className="app-shell" data-menu-collapsed={collapsed ? "" : undefined}>
+      <Glass kind="frame" />
       <NavigatedFlag />
       <LiveRefresh ids={alertIds} href={alertHref} message={alert.message} />
       {faults ? (
@@ -128,58 +130,63 @@ export async function AppShell({
         </>
       ) : null}
       <nav id="app-menu" className="app-menu" aria-label="תפריט ראשי">
-        <BrandMark />
-        {MENU_ITEMS.map((item) => (
-          <NavLink
-            key={item.href}
-            href={item.href}
-            current={item.href === current}
-            indicator="menu-active"
-            className="menu-link"
-            describedBy={item.href === "/tickets" && faults ? "menu-faults-count" : undefined}
-          >
-            <Icon name={item.icon} />
-            <span className="nav-label">{item.label}</span>
-            {item.href === "/tickets" ? <FaultBadge count={faults} /> : null}
-            {item.href === "/properties" && counts.apartments ? <MenuCount n={counts.apartments} /> : null}
-          </NavLink>
-        ))}
-        {counts.byStatus ? (
-          <div className="menu-live">
-            <p className="menu-section" id="menu-live-title">
-              עכשיו
-            </p>
-            <ul aria-labelledby="menu-live-title">
-              {LIVE.map((l) => (
-                <li key={l.status}>
-                  <Link className="menu-live-link" href={`/tickets?status=${l.status}`}>
-                    <span className={`live-dot live-dot-${l.status}${counts.byStatus![l.status] ? "" : " is-empty"}`} aria-hidden="true" />
-                    <span className="nav-label">{l.label}</span>
-                    <span className="menu-count">{counts.byStatus![l.status]}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        <MenuToggle initialCollapsed={collapsed} />
-        <ThemeToggle initial={theme} />
-        <form action={signOut} className="menu-footer">
-          <span className="menu-user">
-            <span className="avatar" aria-hidden="true">
-              {initials}
+        <Glass />
+        <div className="app-menu-scroll">
+          <BrandMark />
+          {MENU_ITEMS.map((item) => (
+            <NavLink
+              key={item.href}
+              href={item.href}
+              current={item.href === current}
+              indicator="menu-active"
+              className="menu-link"
+              describedBy={item.href === "/tickets" && faults ? "menu-faults-count" : undefined}
+            >
+              <Icon name={item.icon} />
+              <span className="nav-label">{item.label}</span>
+              {item.href === "/tickets" ? <FaultBadge count={faults} /> : null}
+              {item.href === "/properties" && counts.apartments ? <MenuCount n={counts.apartments} /> : null}
+            </NavLink>
+          ))}
+          {counts.byStatus ? (
+            <div className="menu-live">
+              <p className="menu-section" id="menu-live-title">
+                עכשיו
+              </p>
+              <ul aria-labelledby="menu-live-title">
+                {LIVE.map((l) => (
+                  <li key={l.status}>
+                    <Link className="menu-live-link" href={`/tickets?status=${l.status}`}>
+                      <span className={`live-dot live-dot-${l.status}${counts.byStatus![l.status] ? "" : " is-empty"}`} aria-hidden="true" />
+                      <span className="nav-label">{l.label}</span>
+                      <span className="menu-count">{counts.byStatus![l.status]}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <MenuToggle initialCollapsed={collapsed} />
+          <ThemeToggle initial={theme} />
+          <form action={signOut} className="menu-footer">
+            <span className="menu-user">
+              <span className="avatar" aria-hidden="true">
+                {initials}
+              </span>
+              <span className="nav-label">{user.name}</span>
             </span>
-            <span className="nav-label">{user.name}</span>
-          </span>
-          <div className="menu-footer-actions">
-            <Link className="btn btn-secondary" href="/account">
-              החלפת סיסמה
-            </Link>
-            <button type="submit" className="btn btn-secondary">
-              יציאה
-            </button>
-          </div>
-        </form>
+            <div className="menu-footer-actions">
+              <Link className="btn btn-secondary" href="/account">
+                <Glass kind="soft" />
+                החלפת סיסמה
+              </Link>
+              <button type="submit" className="btn btn-secondary">
+                <Glass kind="soft" />
+                יציאה
+              </button>
+            </div>
+          </form>
+        </div>
       </nav>
 
       <div className="app-body">
@@ -205,10 +212,12 @@ export async function AppShell({
                 autoComplete="off"
               />
               <button type="submit" className="btn btn-secondary">
+                <Glass kind="soft" />
                 חיפוש
               </button>
             </form>
             <button type="button" className="btn btn-primary topbar-new" popoverTarget="new-menu" aria-haspopup="menu">
+              <Glass kind="action" />
               <Icon name="plus" />
               חדש
             </button>
@@ -265,6 +274,7 @@ export async function AppShell({
       <VoiceCommand />
 
       <nav className="tabbar" aria-label="תפריט ראשי">
+        <Glass />
         {MOBILE_TABS.map((item) => (
           <NavLink
             key={item.href}
@@ -332,10 +342,12 @@ export async function AppShell({
           <form action={signOut} className="sheet-footer">
             <span className="muted">{user.name}</span>
             <button type="submit" className="btn btn-secondary">
+              <Glass kind="soft" />
               יציאה
             </button>
           </form>
           <button type="button" className="btn btn-secondary sheet-close" popoverTarget="more-sheet" popoverTargetAction="hide">
+            <Glass kind="soft" />
             סגירה
           </button>
         </div>

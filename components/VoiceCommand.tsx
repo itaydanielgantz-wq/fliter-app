@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Glass } from "./Glass";
 import {
   saveFault,
   saveNewApartment,
@@ -161,7 +162,9 @@ export function VoiceCommand() {
 
   return (
     <>
-      <button type="button" className="btn btn-primary voice-button" onClick={open} aria-haspopup="dialog">
+      {/* It floats over the cards: skipped by their glass, or its lime spreads into their corners as they pass under. */}
+      <button type="button" data-glass-skip="" className="btn btn-primary voice-button" onClick={open} aria-haspopup="dialog">
+        <Glass kind="action" />
         <Icon name="mic" />
         לדבר
       </button>
@@ -200,6 +203,7 @@ export function VoiceCommand() {
           />
         ) : state.status === "done" ? (
           <Link className="btn btn-primary" href={state.href} onClick={() => sheet.current?.hidePopover()}>
+            <Glass kind="action" />
             לצפייה
           </Link>
         ) : (
@@ -218,6 +222,7 @@ export function VoiceCommand() {
               <span className="field-hint">מחיר, תקלה, דירה חדשה או תזכורת. שום דבר לא נשמר לפני שתאשרו.</span>
             </div>
             <button type="submit" className="btn btn-primary" disabled={state.status === "thinking" || !text.trim()}>
+              <Glass kind="action" />
               המשך
             </button>
           </form>
@@ -225,11 +230,13 @@ export function VoiceCommand() {
 
         {state.status === "listening" ? null : (
           <button type="button" className="btn btn-secondary" onClick={listen} disabled={state.status === "thinking" || state.status === "saving"}>
+            <Glass kind="soft" />
             <Icon name="mic" />
             {state.status === "done" ? "עוד פקודה" : "להקליט שוב"}
           </button>
         )}
         <button type="button" className="btn btn-secondary sheet-close" popoverTarget="voice-sheet" popoverTargetAction="hide">
+          <Glass kind="soft" />
           סגירה
         </button>
       </div>
@@ -326,6 +333,7 @@ function ConfirmForm({
         </p>
       ) : null}
       <button type="submit" className="btn btn-primary" disabled={busy}>
+        <Glass kind="action" />
         {SAVE_LABELS[command]}
       </button>
     </form>

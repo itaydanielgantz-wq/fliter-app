@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Glass } from "@/components/Glass";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { NEW_APARTMENT, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
 import {
@@ -166,6 +167,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
   const fromCard = apartments.find((a) => a.id === picked);
   return (
     <section className="card" aria-labelledby="upload-title">
+      <Glass />
       <h2 id="upload-title" className="card-title">
         {fromCard ? `חוזה לדירה: ${fromCard.label}` : "העלאת חוזים"}
       </h2>
@@ -186,6 +188,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
             onChange={onPick}
           />
           <label htmlFor="contract-files" className="btn btn-secondary file-pick">
+            <Glass kind="soft" />
             בחירת קבצים
           </label>
           <p id="contract-files-hint" className="field-hint">
@@ -258,6 +261,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
         </p>
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={busy}>
+            <Glass kind="action" />
             {busy ? "עובד על זה…" : "העלאה וקריאה"}
           </button>
         </div>

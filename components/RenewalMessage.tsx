@@ -1,5 +1,6 @@
 "use client";
 
+import { Glass } from "./Glass";
 import { markRenewalAsked } from "@/app/properties/[id]/renewal-actions";
 
 /** One tap from the dashboard to the renewal message, ready in WhatsApp. The lease is then marked as asked. */
@@ -16,6 +17,7 @@ export function RenewalMessage({ leaseId, name, href }: { leaseId: string; name:
         void markRenewalAsked(leaseId).catch(() => undefined);
       }}
     >
+      <Glass kind="action" />
       הודעה לדייר
     </a>
   );

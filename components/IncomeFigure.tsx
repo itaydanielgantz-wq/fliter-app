@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { Glass } from "./Glass";
 import { Icon } from "./Icon";
 import { usePopPanel } from "./usePopPanel";
 
@@ -26,6 +27,7 @@ export function IncomeFigure({ amount, basis, children }: { amount: string; basi
         <div className="pop-panel-head">
           <b aria-hidden="true">ממה מורכב הסכום</b>
           <button type="button" className="btn btn-secondary btn-sm" onClick={dismiss}>
+            <Glass kind="soft" />
             סגירה
           </button>
         </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { Glass } from "@/components/Glass";
 import { ApartmentPicker } from "@/components/ApartmentPicker";
 import { firstMissingRequired } from "@/lib/forms/required";
 import type { ApartmentOption } from "@/lib/properties/apartment-options";
@@ -136,6 +137,7 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
           }}
         />
         <label htmlFor={`${uid}-photos`} className="btn btn-secondary file-pick">
+          <Glass kind="soft" />
           צילום או בחירת תמונות
         </label>
         <p className="field-hint">{picked > 0 ? `נבחרו ${picked} תמונות` : "אפשר לצלם או לבחור מהגלריה."}</p>
@@ -143,6 +145,7 @@ export function NewTicketForm({ apartments }: { apartments: ApartmentOption[] })
 
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={busy}>
+          <Glass kind="action" />
           פתיחת התקלה
         </button>
       </div>

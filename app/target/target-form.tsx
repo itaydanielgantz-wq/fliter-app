@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useId } from "react";
+import { Glass } from "@/components/Glass";
 import { TARGET_LINES, type TargetFormValues } from "@/lib/dashboard/target";
 import { saveTarget, type TargetFormState } from "./actions";
 
@@ -13,6 +14,7 @@ export function TargetForm({ initial }: { initial: TargetFormValues }) {
   const key = state.status === "error" ? JSON.stringify(state.values) : "initial";
   return (
     <form key={key} action={action} noValidate className="card stack">
+      <Glass />
       {TARGET_LINES.map((l) => (
         <div className="field" key={l.key}>
           <label htmlFor={`${uid}-${l.key}`}>{l.label} (₪ לחודש)</label>
@@ -37,9 +39,11 @@ export function TargetForm({ initial }: { initial: TargetFormValues }) {
       ) : null}
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>
+          <Glass kind="action" />
           שמירת היעד
         </button>
         <Link className="btn btn-secondary" href="/">
+          <Glass kind="soft" />
           ביטול
         </Link>
       </div>

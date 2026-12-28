@@ -1,3 +1,4 @@
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { AskContract } from "@/components/AskContract";
 import { requireAppUser } from "@/lib/auth";
@@ -17,6 +18,7 @@ export default async function AskPage() {
         <h1>שאלה על חוזה</h1>
       </header>
       <section className="card stack">
+        <Glass />
         {apartments.length ? (
           <AskContract apartments={apartments} />
         ) : (

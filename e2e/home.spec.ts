@@ -207,9 +207,10 @@ test("resting the mouse on a tile opens its list, leaving closes it, a click kee
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const names = ["תקלות", "דירות לפני סיום חוזה", "דירות פנויות"];
+  // Without what <Glass> adds as it loads (a canvas, its marker, React's placeholder): none of them takes room.
   const boxes = () =>
     page.locator(".pop-tile-button, #home-todo").evaluateAll((els) =>
-      els.flatMap((el) => [el, ...el.children].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })),
+      els.flatMap((el) => [el, ...[...el.children].filter((c) => !c.matches("canvas, i[hidden], template"))].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })),
     );
   const before = await boxes();
   for (const name of names) {

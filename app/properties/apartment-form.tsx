@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
+import { Glass } from "@/components/Glass";
 import { useRequiredCheck } from "@/lib/forms/required";
 import { todayInIsrael } from "@/lib/leases/reminders";
 import { NEW_OWNER, type ApartmentFormValues } from "@/lib/properties/form";
@@ -67,6 +68,7 @@ export function ApartmentForm({
       <input type="hidden" name="loaded" value={loaded} />
 
       <section className="card stack" aria-labelledby={`${uid}-place`}>
+        <Glass />
         <h2 id={`${uid}-place`} className="card-title">
           הדירה
         </h2>
@@ -85,6 +87,7 @@ export function ApartmentForm({
       </section>
 
       <section className="card stack" aria-labelledby={`${uid}-owner`}>
+        <Glass />
         <h2 id={`${uid}-owner`} className="card-title">
           בעל הדירה והתנאים
         </h2>
@@ -117,6 +120,7 @@ export function ApartmentForm({
       </section>
 
       <section className="card stack" aria-labelledby={`${uid}-bedek`}>
+        <Glass />
         <h2 id={`${uid}-bedek`} className="card-title">
           תקופת בדק
         </h2>
@@ -138,9 +142,11 @@ export function ApartmentForm({
       ) : null}
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>
+          <Glass kind="action" />
           {propertyId ? "שמירת השינויים" : "הוספת הדירה"}
         </button>
         <Link className="btn btn-secondary" href={backHref}>
+          <Glass kind="soft" />
           ביטול
         </Link>
       </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { loadApartmentOptions } from "@/lib/properties/apartment-options-server";
@@ -18,11 +19,13 @@ export default async function NewTicketPage() {
         <h1>תקלה חדשה</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/tickets">
+            <Glass kind="soft" />
             חזרה לתקלות
           </Link>
         </div>
       </header>
       <section className="card stack" aria-label="פרטי התקלה">
+        <Glass />
         <p className="muted" style={{ margin: 0 }}>
           דייר התקשר? בחרו את הדירה, את סוג התקלה וכתבו מה קרה.
         </p>

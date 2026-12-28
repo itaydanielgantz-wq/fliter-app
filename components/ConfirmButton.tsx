@@ -1,5 +1,6 @@
 "use client";
 
+import { Glass } from "./Glass";
 import { useId, useRef, type ReactNode, type RefObject } from "react";
 
 /**
@@ -38,6 +39,7 @@ export function ConfirmDialog({
           {confirmLabel}
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => ref.current?.close()}>
+          <Glass kind="soft" />
           ביטול
         </button>
       </div>

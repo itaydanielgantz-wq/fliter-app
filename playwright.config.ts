@@ -30,6 +30,8 @@ export default defineConfig({
   use: {
     baseURL,
     channel: "chrome",
+    // No WebGL, so the liquid glass (components/Glass.tsx) stays off: in software it takes seconds per page. e2e/glass.spec.ts turns it on.
+    launchOptions: { args: ["--disable-webgl", "--disable-webgl2"] },
     locale: "he-IL",
     // The entry animation (.reveal) moves cards for ~1s after load; tests that measure layout run with it off.
     // e2e/home.spec.ts checks the animation itself in a context with motion on.

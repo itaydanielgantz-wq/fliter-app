@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
@@ -83,6 +84,7 @@ function StatusLabel({ status }: { status: string }) {
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className="card stack" aria-labelledby={id}>
+      <Glass />
       <h2 id={id} className="card-title">
         {title}
       </h2>
@@ -193,9 +195,11 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/tickets">
+            <Glass kind="soft" />
             חזרה לתקלות
           </Link>
           <Link className="btn btn-secondary" href={`/properties/${property.id}`}>
+            <Glass kind="soft" />
             כרטיס הדירה
           </Link>
         </div>

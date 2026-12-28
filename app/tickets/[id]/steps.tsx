@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { Glass } from "@/components/Glass";
 import { ConfirmDialog } from "@/components/ConfirmButton";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { useRequiredCheck } from "@/lib/forms/required";
@@ -75,6 +76,7 @@ export function ResolveStep({ ticketId }: { ticketId: string }) {
       </div>
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>
+          <Glass kind="action" />
           פתרתי בשיחה
         </button>
       </div>
@@ -217,6 +219,7 @@ export function CostStep({
         </div>
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={pending}>
+            <Glass kind="action" />
             שמירת העלות
           </button>
         </div>
@@ -258,6 +261,7 @@ export function CostStep({
               </div>
               <div className="btn-row">
                 <button type="submit" className="btn btn-primary" disabled={approving}>
+                  <Glass kind="action" />
                   בעל הדירה אישר
                 </button>
               </div>
@@ -312,6 +316,7 @@ export function ArrivalStep({
         </div>
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={pending}>
+            <Glass kind="action" />
             שמירת המועד
           </button>
         </div>
@@ -474,6 +479,7 @@ export function CloseStep({
       </p>
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>
+          <Glass kind="action" />
           סגירת התקלה
         </button>
       </div>
