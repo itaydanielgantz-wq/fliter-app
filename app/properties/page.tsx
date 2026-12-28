@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
 import { formatAddress } from "@/lib/properties/address";
@@ -116,12 +117,15 @@ export default async function PropertiesPage({
         <h1>דירות</h1>
         <div className="btn-row">
           <a className="btn btn-secondary export-link" href="/api/export" download>
+            <Glass kind="soft" />
             ייצוא כל הנתונים
           </a>
           <Link className="btn btn-secondary" href="/contracts/new">
+            <Glass kind="soft" />
             חוזה שכירות חדש
           </Link>
           <Link className="btn btn-primary" href="/properties/new">
+            <Glass kind="action" />
             דירה חדשה
           </Link>
         </div>
@@ -172,6 +176,7 @@ export default async function PropertiesPage({
           <p className="muted">{rows.length === 0 ? "עדיין אין דירות. אפשר להוסיף דירה דרך חוזה שכירות חדש." : missing ? "הכול הושלם. אין דירות שחסר בהן הפרט הזה." : "אין דירות שמתאימות לסינון."}</p>
         ) : missing ? (
           <section className="card dash-panel" aria-labelledby="missing-title">
+            <Glass />
             <div className="dash-panel-head">
               <h2 id="missing-title" className="card-title">
                 חסר: {MISSING_LABELS[missing]}
@@ -196,6 +201,7 @@ export default async function PropertiesPage({
                     </span>
                   </div>
                   <Link className="btn btn-primary btn-sm" href={fixHref(missing, r.gap)}>
+                    <Glass kind="action" />
                     להשלמה
                   </Link>
                 </li>

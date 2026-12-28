@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { formatAddress, type AddressParts } from "@/lib/properties/address";
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
@@ -107,6 +108,7 @@ export default async function EndOfContractPage({
         <h1>סיום חוזה / חידוש: {title}</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href={cardHref}>
+            <Glass kind="soft" />
             חזרה לכרטיס הדירה
           </Link>
         </div>
@@ -129,6 +131,7 @@ export default async function EndOfContractPage({
 
           {path === "continue" && current && (
             <section className="card stack" aria-labelledby="renewal-title">
+              <Glass />
               <h2 id="renewal-title" className="card-title">
                 חידוש החוזה
               </h2>
@@ -142,6 +145,7 @@ export default async function EndOfContractPage({
 
           {path === "leave" && (
             <section className="card stack" aria-labelledby="moveout-title">
+              <Glass />
               <h2 id="moveout-title" className="card-title">
                 רשימת עזיבה
               </h2>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { approvePost, cancelPost } from "./actions";
 
 /** Tal or Li approve the wording and the day; until then Muse does not see the post. */
@@ -19,10 +20,12 @@ export function ApprovePost({ postKey, date, approved, title }: { postKey: strin
       </div>
       <div className="btn-row">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(() => approvePost(postKey, day))} aria-label={`${approved ? "שינוי היום" : "אישור לפרסום"}: ${title}`}>
+          <Glass kind="action" />
           {approved ? "שינוי היום" : "אישור לפרסום"}
         </button>
         {approved ? (
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => run(() => cancelPost(postKey))} aria-label={`ביטול האישור: ${title}`}>
+            <Glass kind="soft" />
             ביטול האישור
           </button>
         ) : null}

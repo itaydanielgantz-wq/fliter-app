@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { Glass } from "./Glass";
 import { Icon } from "./Icon";
 import { usePopPanel } from "./usePopPanel";
 
@@ -37,6 +38,7 @@ export function PopTile({
         className="pop-tile-button"
         aria-controls={`${uid}-panel`}
       >
+        <Glass />
         <span className="pop-tile-title" id={`${uid}-title`}>
           {title}
         </span>
@@ -65,6 +67,7 @@ export function PopTile({
             className="btn btn-secondary btn-sm"
             onClick={dismiss}
           >
+            <Glass kind="soft" />
             סגירה
           </button>
         </div>

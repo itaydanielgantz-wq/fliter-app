@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { formatAddress } from "@/lib/properties/address";
@@ -56,6 +57,7 @@ export default async function ContractQueuePage({
         <h1>חוזים לבדיקה</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/contracts/new">
+            <Glass kind="soft" />
             העלאת חוזה שכירות חדש
           </Link>
         </div>
@@ -111,6 +113,7 @@ export default async function ContractQueuePage({
                     <td data-label="פעולות">
                       <div className="btn-row">
                         <Link className="btn btn-primary" href={`/contracts/queue/${d.id}`}>
+                          <Glass kind="action" />
                           בדיקה
                         </Link>
                         {d.status === "failed" && (

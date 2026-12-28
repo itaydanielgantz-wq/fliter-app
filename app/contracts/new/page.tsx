@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { contractApartments } from "@/lib/contracts/apartments-server";
@@ -27,6 +28,7 @@ export default async function NewContractPage({
         <h1>חוזה שכירות חדש</h1>
         <div className="btn-row">
           <Link className="btn btn-secondary" href="/contracts/queue">
+            <Glass kind="soft" />
             חוזים לבדיקה
           </Link>
         </div>

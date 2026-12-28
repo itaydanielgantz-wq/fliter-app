@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { Glass } from "@/components/Glass";
 import { PHOTO_KIND_LABELS, type PhotoKind } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/browser";
 import { savePropertyPhotos } from "./actions";
@@ -113,12 +114,14 @@ export function PropertyPhotoUpload({ propertyId, kind: fixedKind }: { propertyI
           }}
         />
         <label htmlFor={`${uid}-files`} className="btn btn-secondary file-pick">
+          <Glass kind="soft" />
           צילום או בחירת תמונות
         </label>
         <p className="field-hint">{picked > 0 ? `נבחרו ${picked} תמונות` : "אפשר לצלם עכשיו או לבחור כמה תמונות מהגלריה."}</p>
       </div>
       <div className="btn-row">
         <button type="button" className="btn btn-primary" onClick={upload} disabled={busy}>
+          <Glass kind="action" />
           העלאת התמונות
         </button>
       </div>

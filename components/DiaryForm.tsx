@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { Glass } from "./Glass";
 import { addEntry } from "@/app/diary/actions";
 import { Icon } from "@/components/Icon";
 import { ASSIGNEE_LABELS, ASSIGNEES, ENTRY_KIND_LABELS, ENTRY_KINDS, MAX_ENTRY, type EntryInput } from "@/lib/diary/entries";
@@ -45,6 +46,7 @@ export function DiaryForm({ today }: { today: string }) {
         />
       </div>
       <button type="submit" className="btn btn-primary" disabled={saving}>
+        <Glass kind="action" />
         {saving ? "שומר…" : "הוספה"}
       </button>
       <button type="button" className="diary-more" aria-expanded={more} aria-controls="diary-details" onClick={() => setMore((m) => !m)}>

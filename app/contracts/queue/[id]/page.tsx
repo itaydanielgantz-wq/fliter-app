@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { ContractFieldsSchema, type ContractFields } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
@@ -45,10 +46,12 @@ export default async function ReviewContractPage({ params }: { params: Promise<{
         <div className="btn-row">
           {signed?.signedUrl && (
             <a className="btn btn-secondary" href={signed.signedUrl} target="_blank" rel="noopener noreferrer">
+              <Glass kind="soft" />
               צפייה בקובץ
             </a>
           )}
           <Link className="btn btn-secondary" href="/contracts/queue">
+            <Glass kind="soft" />
             חזרה לרשימה
           </Link>
         </div>

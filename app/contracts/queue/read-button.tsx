@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { extractDraft } from "@/app/contracts/new/actions";
 
 /**
@@ -29,6 +30,7 @@ export function ReadButton({ draftId, label, fileName }: { draftId: string; labe
           })
         }
       >
+        <Glass kind="action" />
         {pending ? "קורא…" : label}
       </button>
       {failedAgain && (

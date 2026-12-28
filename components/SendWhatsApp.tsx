@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Glass } from "./Glass";
 import { waLink } from "@/lib/whatsapp/link";
 
 type Props = {
@@ -49,6 +50,7 @@ export function SendWhatsApp({ name, phone, message, onSend, label = "נוסח �
                   });
               }}
             >
+              <Glass kind="action" />
               {buttonText}
             </a>
             <span className="muted">נפתח בוואטסאפ</span>
@@ -56,6 +58,7 @@ export function SendWhatsApp({ name, phone, message, onSend, label = "נוסח �
         ) : (
           <>
             <button type="button" className="btn btn-whatsapp" disabled>
+              <Glass kind="action" />
               {buttonText}
             </button>
             <span className="field-error">חסר טלפון</span>

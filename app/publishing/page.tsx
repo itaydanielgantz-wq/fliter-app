@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { CopyPost } from "@/app/promotion/copy-post";
 import { PropertyPhotoUpload } from "@/app/properties/[id]/photos";
@@ -87,6 +88,7 @@ export default async function PublishingPage() {
                 const text = l?.body ?? auto;
                 return (
                   <article key={r.id} className="card stack" aria-label={address}>
+                    <Glass />
                     <div className="promo-head">
                       <h3 className="card-title">
                         <Link href={`/properties/${r.id}`}>{address}</Link>
@@ -114,6 +116,7 @@ export default async function PublishingPage() {
                     {g.stage === "price" && r.asking_price !== null ? (
                       <div className="btn-row">
                         <Link className="btn btn-primary" href={`/properties/${r.id}/edit`}>
+                          <Glass kind="action" />
                           השלמת שכר מבוקש
                         </Link>
                       </div>
@@ -139,6 +142,7 @@ export default async function PublishingPage() {
         ))}
 
         <section className="card stack" aria-labelledby="muse-title">
+          <Glass />
           <h2 id="muse-title" className="card-title">
             החיבור ל-Muse
           </h2>
@@ -155,6 +159,7 @@ export default async function PublishingPage() {
               <CopyPost text={museRequest(link)} title="ל-Muse" label="העתקת ההודעה" />
               <div className="btn-row">
                 <a className="btn btn-secondary" href={link} target="_blank" rel="noopener noreferrer">
+                  <Glass kind="soft" />
                   מה Muse רואה היום
                 </a>
                 <RenewLink />

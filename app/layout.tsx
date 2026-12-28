@@ -48,7 +48,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = themeFrom((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <html lang="he" dir="rtl" data-theme={theme} className={`${openSansHebrew.variable} ${heebo.variable}`}>
-      <body>{children}</body>
+      <body>
+        {/* Real elements, not ::before / ::after: the glass draws what is behind it, and it cannot see those. */}
+        <div className="room" aria-hidden="true" />
+        <div className="room-veil" aria-hidden="true" />
+        {children}
+      </body>
     </html>
   );
 }

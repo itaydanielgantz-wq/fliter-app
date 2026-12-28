@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { tenantLinkMessage } from "@/lib/messages/templates";
 import { waLink } from "@/lib/whatsapp/link";
 import { regenerateTenantToken } from "./actions";
@@ -68,6 +69,7 @@ export function TenantLink({
               : null;
             return href ? (
               <a key={t.name} className="btn btn-whatsapp" href={href} target="_blank" rel="noopener noreferrer">
+                <Glass kind="action" />
                 שלח את הקישור בוואטסאפ ל{t.name}
               </a>
             ) : null;
@@ -77,6 +79,7 @@ export function TenantLink({
       )}
       <div className="btn-row">
         <button type="button" className="btn btn-secondary" onClick={copy}>
+          <Glass kind="soft" />
           העתק קישור
         </button>
         {!confirming && (
@@ -88,6 +91,7 @@ export function TenantLink({
               setConfirming(true);
             }}
           >
+            <Glass kind="soft" />
             צור קישור חדש
           </button>
         )}
@@ -100,6 +104,7 @@ export function TenantLink({
               כן, צור קישור חדש
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)} disabled={pending}>
+              <Glass kind="soft" />
               ביטול
             </button>
           </div>

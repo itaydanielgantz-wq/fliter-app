@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { formatAddress } from "@/lib/properties/address";
 import { requireAppUser } from "@/lib/auth";
@@ -47,6 +48,7 @@ function uniqueById<T extends { id: string }>(...lists: (T[] | null)[]): T[] {
 function Group({ id, title, index, children }: { id: string; title: string; index: number; children: ReactNode }) {
   return (
     <section className="card stack reveal" aria-labelledby={id} style={{ "--i": index } as CSSProperties}>
+      <Glass />
       <h2 id={id} className="card-title">
         {title}
       </h2>
