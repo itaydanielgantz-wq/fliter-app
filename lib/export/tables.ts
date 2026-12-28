@@ -154,6 +154,10 @@ export const EXPORT_TABLES: ExportTable[] = [
     name: "promotion_approvals",
     columns: [["post_key", "פוסט"], ["publish_on", "תאריך פרסום"], ["approved_at", "אושר"], ["posted_at", "פורסם"]],
   },
+  {
+    name: "reels",
+    columns: [["property_id", "מזהה דירה"], ["path", "קובץ סרטון"], ["cover_path", "תמונת שער"], ["made_from", "טביעת תוכן"], CREATED],
+  },
   { name: "tenant_submissions", columns: [ID, ["token", "קוד קישור לדייר"], ["at", "זמן"]] },
   {
     name: "contract_drafts",

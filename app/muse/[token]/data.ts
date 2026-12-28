@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayInIsrael } from "@/lib/leases/reminders";
 import { isDue, listingText, publicArea, stageOf } from "@/lib/listings/listing";
 import { vacantListings } from "@/lib/listings/server";
+import { reelSource } from "@/lib/reel/reel";
 import { duePosts, type Approval } from "@/lib/promotion/schedule";
 
 /** Muse has no session: the token is the only gate. */
@@ -36,6 +37,8 @@ export async function dueToday(admin: SupabaseClient) {
       at: r.listings!.publish_at.slice(0, 5),
       text: r.listings!.body ?? listingText(r),
       photos: r.property_photos.map((p) => p.path),
+      // An old reel (another rent, other photos) is not given out.
+      video: r.reels && r.reels.made_from === reelSource(r, r.property_photos.map((p) => p.path)) ? r.reels.path : null,
     }));
   return { today, apartments, posts: duePosts((approvals ?? []) as Approval[], today) };
 }

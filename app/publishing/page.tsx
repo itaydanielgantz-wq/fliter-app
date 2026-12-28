@@ -9,10 +9,12 @@ import { todayInIsrael } from "@/lib/leases/reminders";
 import { monthlyRent, vacancies } from "@/lib/dashboard/tiles";
 import { listingText, stageOf, type Stage } from "@/lib/listings/listing";
 import { vacantListings, type ListingRow } from "@/lib/listings/server";
+import { reelSource } from "@/lib/reel/reel";
 import { formatAddress } from "@/lib/properties/address";
 import { createClient } from "@/lib/supabase/server";
 import { formatShekels } from "@/lib/tickets/format";
 import { formatIsraelDate } from "@/lib/tenant/format";
+import { ReelBox } from "./reel";
 import { ListingForm, PostedButton, RenewLink, RentForm, ScheduleButton } from "./controls";
 
 export const metadata = { title: "פרסום דירות · פליטר" };
@@ -48,7 +50,7 @@ export default async function PublishingPage() {
   const proto = head.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const link = linkRow ? `${proto}://${host}/muse/${linkRow.token as string}` : null;
 
-  const paths = rows.flatMap((r) => r.property_photos.map((p) => p.path));
+  const paths = rows.flatMap((r) => [...r.property_photos.map((p) => p.path), ...(r.reels ? [r.reels.path, r.reels.cover_path] : [])]);
   const { data: signed } = paths.length
     ? await supabase.storage.from("private").createSignedUrls(paths, SIGNED_URL_SECONDS)
     : { data: [] };
@@ -110,6 +112,21 @@ export default async function PublishingPage() {
                           </li>
                         ))}
                       </ul>
+                    ) : null}
+                    {g.stage !== "photos" && g.stage !== "price" ? (
+                      <ReelBox
+                        id={r.id}
+                        name={address}
+                        photos={r.property_photos.length}
+                        reel={
+                          r.reels && {
+                            path: r.reels.path,
+                            url: urls.get(r.reels.path),
+                            cover: urls.get(r.reels.cover_path),
+                            current: r.reels.made_from === reelSource(r, r.property_photos.map((p) => p.path)),
+                          }
+                        }
+                      />
                     ) : null}
                     {g.stage === "photos" ? <PropertyPhotoUpload propertyId={r.id} kind="listing" /> : null}
                     {g.stage === "price" && r.asking_price === null ? <RentForm id={r.id} last={rents.get(r.id) ?? null} /> : null}

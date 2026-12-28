@@ -21,6 +21,7 @@ export const TABLES = [
   "month_rents",
   "listings",
   "promotion_approvals",
+  "reels",
 ] as const;
 export type Table = (typeof TABLES)[number];
 export const NOT_MOVED = ["app_users", "tenant_submissions", "posting_link"] as const;

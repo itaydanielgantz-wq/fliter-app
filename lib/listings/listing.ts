@@ -3,7 +3,8 @@ import { addDays, todayInIsrael } from "@/lib/leases/reminders";
 import { monthlyRent } from "@/lib/dashboard/tiles";
 import { formatShekels } from "@/lib/tickets/format";
 
-export const LISTING_CONTACT = "טל פליטר, 054-660-4032";
+export const LISTING_PHONE = "054-660-4032";
+export const LISTING_CONTACT = `טל פליטר, ${LISTING_PHONE}`;
 export const MAX_LISTING_TEXT = 4000;
 /** Two posts a day (my choice until Tal says how many): the groups remove whoever floods them. */
 export const SLOTS = ["10:00", "18:00"] as const;

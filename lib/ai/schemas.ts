@@ -191,3 +191,21 @@ export const VoiceCommandSchema = z.object({
   dueDate: isoDate("set_reminder only"),
 });
 export type VoiceCommand = z.infer<typeof VoiceCommandSchema>;
+
+/** The advertising photos of one apartment → what the reel needs to know about each (lib/ai/reel-plan.ts). */
+export const REEL_ROOMS = ["living", "kitchen", "bedroom", "bathroom", "balcony", "view", "exterior", "other"] as const;
+const score = (what: string) => z.number().int().describe(`${what}, 1 to 10`);
+export const ReelPhotosSchema = z.object({
+  photos: z.array(
+    z.object({
+      index: z.number().int().describe("The photo's number, as given"),
+      room: z.enum(REEL_ROOMS),
+      label: z.string().describe("One or two Hebrew words, for example: סלון, מטבח, חדר שינה, חדר הורים, מקלחת, מרפסת, נוף"),
+      size: score("How large the room looks"),
+      wow: score("How impressive the photo is as an opening shot"),
+      brightness: score("How bright the photo is"),
+      tidy: score("How tidy and uncluttered the room looks"),
+      usable: z.boolean().describe("false if blurred, a repeat of another photo, or not of the apartment"),
+    }),
+  ),
+});
