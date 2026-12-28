@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { Glass } from "@/components/Glass";
 import { MIN_REEL_PHOTOS } from "@/lib/reel/limits";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -77,11 +78,13 @@ export function ReelBox({ id, name, photos, reel }: { id: string; name: string; 
       <div className="btn-row">
         {reel?.current ? (
           <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => save(reel.path)}>
+            <Glass kind="action" />
             שמירת הסרטון
           </button>
         ) : null}
         {photos >= MIN_REEL_PHOTOS ? (
           <button type="button" className={`btn ${reel?.current ? "btn-secondary" : "btn-primary"}`} disabled={busy !== null} onClick={make}>
+            <Glass key={reel?.current ? "soft" : "action"} kind={reel?.current ? "soft" : "action"} />
             {reel ? "יצירת הסרטון מחדש" : "יצירת סרטון מהתמונות"}
           </button>
         ) : null}

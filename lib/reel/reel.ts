@@ -10,6 +10,12 @@ export type ReelTexts = { dealLabel: string; priceText: string; hookLine: string
 export type ShotPlan = { hook: number; cover: number; order: { index: number; label: string }[] };
 type ReelApartment = Pick<ListingApartment, "address" | "city" | "rooms" | "size_sqm" | "asking_price">;
 
+/** The neighbourhood when the card has one ("תל אביב (נווה שאנן)"), else the city and the street. No house number. */
+function place(p: ReelApartment): string {
+  const [, city, area] = p.city.match(/^(.+?)\s*\((.+)\)$/) ?? [];
+  return area ? `${area}, ${city}` : publicArea(p);
+}
+
 /** The words on the video, from the apartment's card. Null without a monthly rent: the reel opens with it. */
 export function reelTexts(p: ReelApartment): ReelTexts | null {
   const rent = monthlyRent(p.asking_price);
@@ -20,7 +26,7 @@ export function reelTexts(p: ReelApartment): ReelTexts | null {
   return {
     dealLabel: "להשכרה",
     priceText: price,
-    hookLine: [rooms, publicArea(p)].filter(Boolean).join(" · "),
+    hookLine: [rooms, place(p)].filter(Boolean).join(" · "),
     strip: [rooms, size, price].filter(Boolean).join(" · "),
     phone: LISTING_PHONE,
   };

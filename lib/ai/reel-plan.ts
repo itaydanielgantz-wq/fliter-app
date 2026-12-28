@@ -28,23 +28,27 @@ function logFailure(reason: string, error?: unknown) {
 export async function planReel(photos: Buffer[], client?: AiClient): Promise<ShotPlan | null> {
   try {
     const ai = client ?? getAiClient();
-    const response = await ai.beta.messages.parse({
-      model: EXTRACT_MODEL,
-      max_tokens: 6000,
-      betas: [FALLBACK_BETA],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(ReelPhotosSchema) },
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: photos.flatMap((data, i) => [
-            { type: "text" as const, text: `תמונה ${i}:` },
-            { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: data.toString("base64") } },
-          ]),
-        },
-      ],
-    });
+    const response = await ai.beta.messages.parse(
+      {
+        model: EXTRACT_MODEL,
+        max_tokens: 6000,
+        betas: [FALLBACK_BETA],
+        fallbacks: "default",
+        output_config: { effort: "low", format: betaZodOutputFormat(ReelPhotosSchema) },
+        system: SYSTEM_PROMPT,
+        messages: [
+          {
+            role: "user",
+            content: photos.flatMap((data, i) => [
+              { type: "text" as const, text: `תמונה ${i}:` },
+              { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: data.toString("base64") } },
+            ]),
+          },
+        ],
+      },
+      // Someone waits for the reel: after this it is made without Claude, in upload order.
+      { timeout: 45_000, maxRetries: 1 },
+    );
     if (response.stop_reason !== "end_turn") {
       logFailure(`stop_reason=${response.stop_reason}`);
       return null;

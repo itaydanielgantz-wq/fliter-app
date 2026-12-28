@@ -17,6 +17,9 @@ describe("reelTexts", () => {
     expect(reelTexts({ ...apartment, rooms: null, size_sqm: null })).toMatchObject({ hookLine: "תל אביב, דיזנגוף", strip: "6,500 ₪" });
     expect(reelTexts({ ...apartment, rooms: 1 })?.hookLine).toBe("חדר אחד · תל אביב, דיזנגוף");
   });
+  it("puts the neighbourhood first when the card has one", () => {
+    expect(reelTexts({ ...apartment, address: "איגר 14", city: "תל אביב (נווה שאנן)" })?.hookLine).toBe("3 חדרים · נווה שאנן, תל אביב");
+  });
   it("never shows the house number", () => {
     expect(JSON.stringify(reelTexts(apartment))).not.toContain("120");
   });
