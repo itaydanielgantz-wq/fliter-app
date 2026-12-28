@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
 import { mentionsAddress, type ContractApartment } from "@/lib/contracts/apartment";
@@ -102,6 +103,7 @@ export function ReviewForm({
   return (
     <form className="stack" onSubmit={onApprove} aria-label="פרטי החוזה" noValidate>
       <section className="card stack" aria-labelledby="apartment-title">
+        <Glass />
         <h2 id="apartment-title" className="card-title">
           הדירה של החוזה
         </h2>
@@ -143,6 +145,7 @@ export function ReviewForm({
       </section>
 
       <section className="card stack" aria-labelledby="details-title">
+        <Glass />
         <h2 id="details-title" className="card-title">
           {chosen ? "פרטי החוזה" : "פרטי הדירה והחוזה"}
         </h2>
@@ -189,6 +192,7 @@ export function ReviewForm({
       </section>
 
       <section className="card stack" aria-labelledby="tenants-title">
+        <Glass />
         <h2 id="tenants-title" className="card-title">
           דיירים
         </h2>
@@ -241,12 +245,14 @@ export function ReviewForm({
             className="btn btn-secondary"
             onClick={() => setTenants((rows) => [...rows, { name: "", phone: "", idNumber: "" }])}
           >
+            <Glass kind="soft" />
             הוספת דייר
           </button>
         </div>
       </section>
 
       <section className="card stack" aria-labelledby="guarantees-title">
+        <Glass />
         <h2 id="guarantees-title" className="card-title">
           בטוחות
         </h2>
@@ -323,6 +329,7 @@ export function ReviewForm({
             className="btn btn-secondary"
             onClick={() => setGuarantees((rows) => [...rows, { kind: "", amount: "", notes: "" }])}
           >
+            <Glass kind="soft" />
             הוספת בטוחה
           </button>
         </div>
@@ -335,6 +342,7 @@ export function ReviewForm({
       )}
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>
+          <Glass kind="action" />
           אשר ושמור
         </button>
         <ConfirmButton

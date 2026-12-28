@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Glass } from "@/components/Glass";
 import { createClient } from "@/lib/supabase/browser";
 import { checkNewPassword, MIN_PASSWORD_LENGTH } from "@/lib/username";
 
@@ -53,6 +54,7 @@ export function PasswordForm() {
 
   return (
     <form className="card stack" method="post" onSubmit={save} noValidate>
+      <Glass />
       {FIELDS.map((f) => (
         <div className="field" key={f.name}>
           <label htmlFor={`password-${f.name}`}>{f.label}</label>
@@ -86,9 +88,11 @@ export function PasswordForm() {
       ) : null}
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={busy}>
+          <Glass kind="action" />
           שמירת הסיסמה
         </button>
         <Link className="btn btn-secondary" href="/">
+          <Glass kind="soft" />
           חזרה
         </Link>
       </div>

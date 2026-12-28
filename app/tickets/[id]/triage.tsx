@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Glass } from "@/components/Glass";
 import { URGENCY_LABELS, type Triage } from "@/lib/ai/schemas";
 import { confirmTriage, suggestTriage, type TriageState } from "./triage-actions";
 
@@ -76,6 +77,7 @@ export function TriagePanel({
           <form action={confirm}>
             <input type="hidden" name="ticketId" value={ticketId} />
             <button type="submit" className="btn btn-primary" disabled={confirming}>
+              <Glass kind="action" />
               אישור המיון
             </button>
           </form>
@@ -83,6 +85,7 @@ export function TriagePanel({
         <form action={suggest}>
           <input type="hidden" name="ticketId" value={ticketId} />
           <button type="submit" className="btn btn-secondary" disabled={suggesting}>
+            <Glass kind="soft" />
             {suggesting ? "חושב…" : triage ? "הצעה חדשה" : "הצעת מיון"}
           </button>
         </form>

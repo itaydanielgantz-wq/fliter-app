@@ -83,12 +83,42 @@
 body {
   background: var(--color-bg);
 }
-body::before {
-  content: "";
+.room {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   background: var(--room) center / cover no-repeat;
+}
+
+.room-veil {
+  display: none;
+}
+
+/* ---------- Liquid glass (components/Glass.tsx): what the page around it needs ---------- */
+[data-glass-host]:focus-visible {
+  outline-color: var(--color-ink);
+}
+/* The drawn glass replaces the button's own shadow, so the lime glow comes back as a filter. */
+:is(.btn-primary, .btn-whatsapp)[data-glass-ready]:not(:disabled, [aria-disabled="true"]) {
+  filter: drop-shadow(0 0 7px rgb(200 243 110 / 0.45));
+}
+.dash-panel-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+.app-menu {
+  overflow: visible;
+}
+.app-menu-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 /* ---------- Glass on every card, on every screen ---------- */
@@ -384,7 +414,8 @@ body::before {
   /* The rail: an icon with its word under it. */
   .app-menu,
   .app-shell[data-menu-collapsed] .app-menu {
-    position: static;
+    position: relative;
+    inset: auto;
     align-items: stretch;
     gap: 2px;
     block-size: 100%;
@@ -397,7 +428,6 @@ body::before {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: var(--pane-shadow);
-    scrollbar-width: none;
   }
   .app-menu .brand-mark {
     margin: 0 auto var(--space-3) !important;
@@ -600,14 +630,26 @@ body::before {
   }
   .dash-col .card,
   .dash-col .hero {
-    padding: var(--space-4) var(--space-5);
+    --panel-pad: var(--space-4);
+    padding: var(--panel-pad) var(--space-5);
     border-radius: 24px;
   }
   #home-recurring {
     flex: none;
     max-block-size: 40%;
+  }
+  /* To the card's own top and bottom edge, where its list is cut. */
+  :is(#home-recurring, #home-todo, #home-activity) > .dash-panel-scroll {
+    flex: 1;
+    min-block-size: 0;
+    margin-block: calc(-1 * var(--panel-pad));
+    padding-block: var(--panel-pad);
     overflow-y: auto;
     scrollbar-width: thin;
+    scrollbar-color: var(--dial-track) transparent;
+  }
+  #home-activity > .dash-panel-scroll {
+    scrollbar-width: none;
   }
   .hero {
     flex: 1;
@@ -685,9 +727,6 @@ body::before {
     flex: 1;
     gap: var(--space-2);
     min-block-size: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--dial-track) transparent;
   }
   .diary-form label {
     margin-block-end: 2px;
@@ -709,8 +748,6 @@ body::before {
   #home-activity {
     flex: 1;
     min-block-size: 0;
-    overflow-y: auto;
-    scrollbar-width: none;
   }
 }
 
@@ -725,7 +762,8 @@ body::before {
   }
   .dash-col .card,
   .dash-col .hero {
-    padding: var(--space-3) var(--space-4);
+    --panel-pad: var(--space-3);
+    padding: var(--panel-pad) var(--space-4);
   }
   #home-portfolio .donut-legend {
     font-size: 0.9375rem;
@@ -809,14 +847,20 @@ body::before {
 
 /* ---------- Phone and tablet: the cards are the glass, straight over the room ---------- */
 @media (max-width: 1023px) {
+  /* The glass reaches a few pixels past its element; the page must not widen for it. */
+  .app-shell,
+  .auth-page,
+  .tabbar {
+    overflow-x: clip;
+  }
   .card,
   .hero,
   .pop-tile-button {
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
   }
-  body::after {
-    content: "";
+  .room-veil {
+    display: block;
     position: fixed;
     inset: 0;
     z-index: -1;

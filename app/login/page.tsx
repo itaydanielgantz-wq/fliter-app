@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Glass } from "@/components/Glass";
 import { createClient } from "@/lib/supabase/server";
 import { LoginForm } from "./login-form";
 import { BrandMark } from "@/components/BrandMark";
@@ -17,6 +18,7 @@ export default async function LoginPage() {
   return (
     <main className="auth-page">
       <section className="card auth-card stack">
+        <Glass />
         <BrandMark />
         <h1>כניסה</h1>
         <LoginForm />

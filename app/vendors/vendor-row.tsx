@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Glass } from "@/components/Glass";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
 import { useRequiredCheck } from "@/lib/forms/required";
 import { vendorGreetingMessage } from "@/lib/messages/templates";
@@ -48,6 +49,7 @@ export function VendorRow({ vendor }: { vendor: VendorRowData }) {
               aria-expanded={open === "edit"}
               onClick={() => setOpen(open === "edit" ? "none" : "edit")}
             >
+              <Glass kind="soft" />
               עריכה
             </button>
             <button
@@ -56,6 +58,7 @@ export function VendorRow({ vendor }: { vendor: VendorRowData }) {
               aria-expanded={open === "message"}
               onClick={() => setOpen(open === "message" ? "none" : "message")}
             >
+              <Glass kind="soft" />
               שלח הודעה
             </button>
           </div>
@@ -88,9 +91,11 @@ export function VendorRow({ vendor }: { vendor: VendorRowData }) {
               )}
               <div className="btn-row">
                 <button type="submit" className="btn btn-primary" disabled={pending}>
+                  <Glass kind="action" />
                   שמירה
                 </button>
                 <button type="button" className="btn btn-secondary" onClick={() => setOpen("none")}>
+                  <Glass kind="soft" />
                   ביטול
                 </button>
               </div>

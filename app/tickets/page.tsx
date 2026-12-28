@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { ApartmentPicker } from "@/components/ApartmentPicker";
 import { Icon } from "@/components/Icon";
@@ -113,6 +114,7 @@ export default async function TicketsPage({
         <h1>תקלות</h1>
         <div className="btn-row">
           <Link className="btn btn-primary" href="/tickets/new">
+            <Glass kind="action" />
             תקלה חדשה
           </Link>
         </div>
@@ -161,6 +163,7 @@ export default async function TicketsPage({
             />
           </div>
           <button type="submit" className="btn btn-secondary">
+            <Glass kind="soft" />
             סינון
           </button>
         </form>
@@ -260,6 +263,7 @@ export default async function TicketsPage({
                       </td>
                       <td data-label="פעולות">
                         <Link className="btn btn-primary" href={`/tickets/${t.id}`}>
+                          <Glass kind="action" />
                           פתח תקלה
                         </Link>
                       </td>

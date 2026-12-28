@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -38,6 +39,7 @@ export default async function VendorsPage({
         {/* The top bar's "+ חדש" is hidden on a phone. */}
         <div className="btn-row phone-only">
           <Link className="btn btn-primary" href="/vendors/new">
+            <Glass kind="action" />
             + ספק חדש
           </Link>
         </div>

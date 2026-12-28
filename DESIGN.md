@@ -72,7 +72,7 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
 
 ## Components (classes in `app/globals.css`)
 
-- **Buttons:** `.btn` plus one of `.btn-primary` (glowing lime pill: every action, in lists too; it never moves on hover or press), `.btn-secondary` (white pill, light gray border, ink text),
+- **Buttons:** `.btn` plus one of `.btn-primary` (glowing lime pill: every action, in lists too; since 28.12.2026 it swells a little under the pointer and gives when pressed, see "Glass"), `.btn-secondary` (white pill, light gray border, ink text),
   `.btn-danger` (red outline), `.btn-whatsapp` (green, for "שלח בוואטסאפ"; show "נפתח בוואטסאפ" next to it).
   Disabled: the `disabled` attribute or `aria-disabled="true"`, with the reason in text next to it (for example "חסר טלפון").
   Group with `.btn-row`; `.btn-sm` for row buttons inside dashboard lists.
@@ -82,7 +82,8 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
 - **Loading:** `app/loading.tsx` shows `.skeleton` blocks in the shape of the screen (soft shimmer, off under reduced motion).
 - **Views:** `.segmented` (a "תצוגה" nav with two links, `aria-current` on the chosen one). Faults: טבלה / לוח לפי שלבים
   (`?view=board`, `.board`: 5 status columns, a long status wraps inside its pill, cards link to the fault; no drag and drop, because each stage has its own
-  step). Apartments: טבלה / כרטיסים (`?view=cards`, `.property-cards`). Table headers are sticky.
+  step). Apartments: טבלה / כרטיסים (`?view=cards`, `.property-cards`; the top of a card is the
+  apartment's cover photo, or the building icon when it has none). Table headers are sticky.
 - **Card:** `.card`, title `.card-title`.
 - **Table:** `<div class="table-wrap"><table class="table">`. Add `.table-stack` to turn rows into stacked cards under 768px;
   each `<td>` then needs `data-label="<column name>"`.
@@ -198,7 +199,7 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
   with the blue bar in the desktop menu; a light-blue pill behind the icon on a tab, with the word in bold dark text). The indicator has one
   shared view-transition name, so it **glides** from the old tab to the new one (0.32s, `cubic-bezier(0.32, 0.72, 0, 1)`).
   A sub-page lights its screen's tab (`/tickets/new` → תקלות). A screen inside "עוד" lights the "עוד" tab.
-- **The tap registered:** hover and press change color or shadow only; nothing you tap ever moves or changes size. While a dynamic
+- **The tap registered:** the buttons (`.btn`) swell a little under the pointer and give when pressed (Itay, 28.12.2026, see "Glass"); everything else changes color or shadow only and never moves or changes size. While a dynamic
   screen loads, the pressed link shows a soft blue tint (`.nav-pending`, after 80ms so fast loads don't flash).
 - **New faults:** the תקלות link carries `.nav-badge`, the number of new faults in a lime chip; the same number in words
   sits in a visually hidden span next to the link (outside it, so the link's name stays "תקלות").
@@ -210,12 +211,36 @@ everywhere: Li's desktop menu, Tal's phone tab bar and the tenant link. An icon 
   brand, the cards, and the same tab bar (`.tabbar-always`, `SectionTabs`) for its two sections "פתיחת תקלה" and
   "התקלות שלי". A tap scrolls to the section; the blue pill follows the section on screen (`aria-current="location"`).
 
+## Glass
+
+Itay, 28.12.2026: the **milky** Liquid Glass with moving buttons. `<Glass>` (`components/Glass.tsx`) goes in as the **first
+child** of the element it covers, and draws it in WebGL with the third-party files in `components/liquid-glass/` (MIT, copied
+as is, never edited).
+
+| `kind` | On | Moves |
+|---|---|---|
+| `card` (default) | `.card`, `.hero`, `.pop-tile-button`, `.app-menu`, `.tabbar` | never |
+| `frame` | `.app-shell`, from 1024px | never |
+| `action` | `.btn-primary`, `.btn-whatsapp` | swells under the pointer, gives when pressed |
+| `soft` | `.btn-secondary` | the same |
+
+- Every new card and button on Li's and Tal's screens needs it (`tests/glass-hosts.test.ts` checks).
+- Without it, on purpose: `.btn-danger` (keeps its red outline), tables, `.property-card` (it clips its photo), lists that open, sheets and fields (they keep the CSS
+  glass), and the tenant link and the Muse page (they stay light to load).
+- The code loads after the page. Until then, and on a computer without a graphics card for WebGL2 (where scrolling would
+  stutter), the CSS glass of `app/glass.css` shows.
+- A button that floats over the cards (`.voice-button`) carries `data-glass-skip`, so its lime does not spread into them.
+- The glass reaches a few pixels past its element, so that element must not clip or scroll. A long list scrolls in a child
+  (`.dash-panel-scroll`, `.app-menu-scroll`).
+- It draws what is behind it, but cannot see `::before` / `::after`: the room is a real element (`.room` in `app/layout.tsx`).
+- "Less motion" in the device's settings keeps the buttons still.
+
 ## Motion
 
 Cards enter in reading order with a short rise: `.reveal` on a card plus `style="--i:N"` (0, 1, 2… in reading order).
 Opacity 0→1, `translateY(26px)`→0, `scale(.985)`→1, 0.8s, expo-out (`--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1)`),
 each card delayed `--i × 60ms` (`--reveal-stagger`). CSS only, no animation library. Only on the first load: after the first move between screens `<html data-navigated>`
-is set (`NavigatedFlag`) and cards no longer rise in, so switching tabs never feels slow. Nothing moves while Li works.
+is set (`NavigatedFlag`) and cards no longer rise in, so switching tabs never feels slow. While Li works only the button under the pointer moves.
 
 **Between screens** (React `<ViewTransition>` in `AppShell`): the old page fades out in 0.12s, the new one fades in and
 settles 8px in 0.24s (expo-out). The menu stays put; only the indicator glides. Browsers without view transitions

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { DiaryForm } from "@/components/DiaryForm";
 import { Dial } from "@/components/Dial";
@@ -185,18 +186,22 @@ function Panel({
       style={order(index)}
       aria-labelledby={`${id}-title`}
     >
-      <div className="dash-panel-head">
-        <h2 id={`${id}-title`} className="card-title">
-          {title}
-        </h2>
-        {count ? (
-          <span className="count-chip" aria-hidden="true">
-            {count}
-          </span>
-        ) : null}
-        {more ? <Link href={more.href}>{more.label}</Link> : null}
+      <Glass />
+      {/* A long list scrolls in here, so the glass around it stays put. */}
+      <div className="dash-panel-scroll">
+        <div className="dash-panel-head">
+          <h2 id={`${id}-title`} className="card-title">
+            {title}
+          </h2>
+          {count ? (
+            <span className="count-chip" aria-hidden="true">
+              {count}
+            </span>
+          ) : null}
+          {more ? <Link href={more.href}>{more.label}</Link> : null}
+        </div>
+        {children}
       </div>
-      {children}
     </section>
   );
 }
@@ -510,6 +515,7 @@ export default async function HomePage() {
       </span>
       {action ?? (
         <Link className="btn btn-primary btn-sm" href={`/tickets/${t.id}`}>
+          <Glass kind="action" />
           לטפל
         </Link>
       )}
@@ -556,6 +562,7 @@ export default async function HomePage() {
         <form action={finishReminder}>
           <input type="hidden" name="id" value={e.id} />
           <button type="submit" className="btn btn-primary btn-sm">
+            <Glass kind="action" />
             בוצע
           </button>
         </form>
@@ -597,6 +604,7 @@ export default async function HomePage() {
     if (message?.href) return <RenewalMessage leaseId={lease.id} name={message.name} href={message.href} />;
     return card ? (
       <Link className="btn btn-primary btn-sm" href={card}>
+        <Glass kind="action" />
         לכרטיס הדירה
       </Link>
     ) : null;
@@ -630,6 +638,7 @@ export default async function HomePage() {
         `הסתיים לפני ${countLabel(row.days)}`,
         p ? (
           <Link className="btn btn-primary btn-sm" href={`/properties/${p.id}/end`}>
+            <Glass kind="action" />
             לטפל
           </Link>
         ) : null,
@@ -693,10 +702,12 @@ export default async function HomePage() {
           className="btn btn-primary btn-sm"
           href={`/properties/${p.id}/edit`}
         >
+          <Glass kind="action" />
           השלמת פרטים
         </Link>
       ) : (
         <Link className="btn btn-primary btn-sm" href="/publishing">
+          <Glass kind="action" />
           לפרסום
         </Link>
       )}
@@ -711,6 +722,7 @@ export default async function HomePage() {
       style={order(0)}
       aria-labelledby="home-chart-title"
     >
+      <Glass />
       <div className="hero-head">
         <h2 id="home-chart-title" className="hero-title">
           הכנסה צפויה לפי חודש
@@ -953,6 +965,7 @@ export default async function HomePage() {
                   </span>
                 ) : null}
                 <Link className="btn btn-primary btn-sm" href="/target">
+                  <Glass kind="action" />
                   {target ? "עדכון היעד" : "קביעת יעד"}
                 </Link>
               </div>
@@ -1046,6 +1059,7 @@ export default async function HomePage() {
                             className="btn btn-primary btn-sm"
                             href={`/properties/${p.id}/end`}
                           >
+                            <Glass kind="action" />
                             לחידוש או לסיום
                           </Link>
                         ) : null}
@@ -1154,6 +1168,7 @@ export default async function HomePage() {
                         <span className="muted">{m.detail}</span>
                       </div>
                       <Link className="btn btn-primary btn-sm" href={m.href}>
+                        <Glass kind="action" />
                         להשלמה
                       </Link>
                     </li>
@@ -1182,6 +1197,7 @@ export default async function HomePage() {
                       className="btn btn-primary btn-sm"
                       href={`/tickets/${last.id}`}
                     >
+                      <Glass kind="action" />
                       לתקלה האחרונה
                     </Link>
                   </li>

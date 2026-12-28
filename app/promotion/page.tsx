@@ -1,3 +1,4 @@
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { PROMOTION_WEEKS, type PromotionPost } from "@/lib/promotion/posts";
@@ -17,6 +18,7 @@ function Post({ network, post, plan }: { network: string; post: PromotionPost; p
   const title = `${network}: ${post.title}`;
   return (
     <article className="card stack" aria-label={title}>
+      <Glass />
       <div className="promo-head">
         <h3 className="card-title">{title}</h3>
         <span className={`status${approval ? " status-closed" : ""}`}>

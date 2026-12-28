@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Glass } from "./Glass";
 import { useEffect, useState } from "react";
 
 const EVERY_MS = 30_000;
@@ -40,9 +41,11 @@ export function LiveRefresh({ ids, href, message }: { ids: string[] | null; href
         <div className="alert-toast">
           <span className="status status-attention">{message}</span>
           <Link className="btn btn-primary btn-sm" href={href} onClick={() => setShown(false)}>
+            <Glass kind="action" />
             לרשימה
           </Link>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShown(false)}>
+            <Glass kind="soft" />
             סגירה
           </button>
         </div>

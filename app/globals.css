@@ -2422,6 +2422,7 @@ a {
   box-shadow: var(--shadow-raised);
 }
 .property-photo {
+  position: relative;
   display: grid;
   place-items: center;
   block-size: 120px;
@@ -2431,6 +2432,13 @@ a {
 .property-photo .icon {
   inline-size: 40px;
   block-size: 40px;
+}
+.property-photo img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
 }
 .property-card-body {
   display: flex;

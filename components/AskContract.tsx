@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
+import { Glass } from "./Glass";
 import { askAboutContract, type ContractFile } from "@/app/ask/actions";
 import type { ContractAnswer } from "@/lib/ai/contract-qa";
 import type { ApartmentOption } from "@/lib/properties/apartment-options";
@@ -75,6 +76,7 @@ export function AskContract(props: Props) {
         </div>
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={pending}>
+            <Glass kind="action" />
             {pending ? "מחפש בחוזה…" : "שאל"}
           </button>
         </div>
@@ -110,6 +112,7 @@ function NoContract({ propertyId }: { propertyId: string }) {
       <p style={{ margin: 0 }}>לדירה הזו עוד לא הועלה חוזה, ולכן אין איפה לחפש.</p>
       <div className="btn-row">
         <Link className="btn btn-primary" href={`/contracts/new?property=${propertyId}`}>
+          <Glass kind="action" />
           העלאת חוזה
         </Link>
       </div>
@@ -131,6 +134,7 @@ function PhotoOnly({ files }: { files: ContractFile[] }) {
             target="_blank"
             rel="noopener noreferrer"
           >
+            <Glass kind="soft" />
             {files.length > 1 ? `פתח חוזה (${f.title})` : "פתח חוזה"}
           </a>
         ))}
@@ -171,6 +175,7 @@ function Answer({ result }: { result: ContractAnswer }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
+                <Glass kind="soft" />
                 פתח חוזה
               </a>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { CONTRACT_ACCEPT, checkContractFile, contentTypeOf, contractExtension } from "@/lib/contracts/drafts";
 import { noticePeriodText, type NoticePeriod } from "@/lib/leases/option-notice";
 import { createClient } from "@/lib/supabase/browser";
@@ -138,6 +139,7 @@ export function RenewalForm({
             }}
           />
           <label htmlFor={`${uid}-file`} className="btn btn-secondary file-pick">
+            <Glass kind="soft" />
             בחירת קובץ
           </label>
           <p id={`${uid}-file-hint`} className="field-hint">
@@ -160,6 +162,7 @@ export function RenewalForm({
         </p>
         <div className="btn-row">
           <button type="button" className="btn btn-primary" onClick={uploadAndRead} disabled={busy}>
+            <Glass kind="action" />
             העלאה וקריאה
           </button>
         </div>
@@ -221,9 +224,11 @@ export function RenewalForm({
       )}
       <div className="btn-row">
         <button type="button" className="btn btn-primary" onClick={save} disabled={saving || cancelling}>
+          <Glass kind="action" />
           {saving ? "שומר…" : "אשר ושמור"}
         </button>
         <button type="button" className="btn btn-secondary" onClick={cancel} disabled={saving || cancelling}>
+          <Glass kind="soft" />
           ביטול
         </button>
       </div>

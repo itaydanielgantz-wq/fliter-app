@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { AskContract } from "@/components/AskContract";
 import { ReminderLabels } from "@/components/ReminderLabels";
@@ -73,6 +74,7 @@ async function siteOrigin(): Promise<string> {
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section className="card stack" aria-labelledby={id}>
+      <Glass />
       <h2 id={id} className="card-title">
         {title}
       </h2>
@@ -157,18 +159,22 @@ export default async function PropertyCardPage({
         <div className="btn-row">
           {!documents.some((d) => d.kind === "contract") && (
             <Link className="btn btn-primary" href={`/contracts/new?property=${property.id as string}`}>
+              <Glass kind="action" />
               העלאת חוזה
             </Link>
           )}
           {lease && (
             <Link className="btn btn-secondary" href={`/properties/${property.id as string}/end`}>
+              <Glass kind="soft" />
               סיום חוזה / חידוש
             </Link>
           )}
           <Link className="btn btn-primary" href={`/properties/${property.id as string}/edit`}>
+            <Glass kind="action" />
             עריכת הדירה
           </Link>
           <Link className="btn btn-secondary" href="/properties">
+            <Glass kind="soft" />
             חזרה לדירות
           </Link>
         </div>
@@ -241,6 +247,7 @@ export default async function PropertyCardPage({
 
         {lease && showRenewal && (
           <section id="renewal" className={`card stack${renewalWhy ? " dash-urgent" : ""}`} aria-labelledby="renewal-title">
+            <Glass />
             <h2 id="renewal-title" className="card-title">
               חידוש חוזה
             </h2>
@@ -297,6 +304,7 @@ export default async function PropertyCardPage({
                     className={`btn ${c === renewal ? "btn-primary" : "btn-secondary"}`}
                     aria-pressed={c === renewal}
                   >
+                    <Glass kind={c === renewal ? "action" : "soft"} />
                     {RENEWAL_LABELS[c]}
                   </button>
                 ))}
@@ -377,6 +385,7 @@ export default async function PropertyCardPage({
                         <>
                           {" "}
                           <a className="btn btn-whatsapp" href={wa} target="_blank" rel="noopener noreferrer">
+                            <Glass kind="action" />
                             וואטסאפ ל{t.name}
                           </a>
                         </>
@@ -467,6 +476,7 @@ export default async function PropertyCardPage({
                       {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{formatDateTime(d.uploaded_at)}</span>
                     </span>
                     <a className="btn btn-primary" href={`/api/contract-file/${d.id}`} target="_blank" rel="noopener noreferrer">
+                      <Glass kind="action" />
                       פתח
                     </a>
                   </li>
@@ -558,6 +568,7 @@ export default async function PropertyCardPage({
                       </td>
                       <td data-label="פעולות">
                         <Link className="btn btn-primary" href={`/tickets/${t.id}`}>
+                          <Glass kind="action" />
                           פתח תקלה
                         </Link>
                       </td>

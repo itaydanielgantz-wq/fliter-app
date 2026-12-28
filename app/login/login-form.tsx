@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Glass } from "@/components/Glass";
 import { createClient } from "@/lib/supabase/browser";
 import { usernameToEmail } from "@/lib/username";
 
@@ -87,6 +88,7 @@ export function LoginForm() {
         </p>
       )}
       <button type="submit" className="btn btn-primary" disabled={busy}>
+        <Glass kind="action" />
         כניסה
       </button>
     </form>

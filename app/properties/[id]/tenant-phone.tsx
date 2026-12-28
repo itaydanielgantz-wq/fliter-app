@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Glass } from "@/components/Glass";
 import { saveOwnerPhone, saveTenantPhone, type PhoneState } from "./actions";
 
 type SavePhone = (prev: PhoneState, formData: FormData) => Promise<PhoneState>;
@@ -60,6 +61,7 @@ function PhoneForm({ id, name, phone, hint, save }: { id: string; name: string; 
       )}
       <div className="btn-row">
         <button type="submit" className="btn btn-primary" disabled={pending}>
+          <Glass kind="action" />
           שמירת הטלפון
         </button>
       </div>

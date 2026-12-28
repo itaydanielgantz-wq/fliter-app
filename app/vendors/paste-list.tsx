@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Glass } from "@/components/Glass";
 import { parseVendorList, type ParsedVendor } from "@/lib/vendors/parse";
 import { toWaNumber } from "@/lib/whatsapp/link";
 import { addVendorList, type PasteListState } from "./actions";
@@ -27,6 +28,7 @@ export function PasteList() {
 
   return (
     <section className="card" aria-labelledby="paste-list-title">
+      <Glass />
       <h2 id="paste-list-title" className="card-title">
         הדבקת רשימה
       </h2>
@@ -56,6 +58,7 @@ export function PasteList() {
             setPreview(parseVendorList(text));
           }}
         >
+          <Glass kind="soft" />
           תצוגה מקדימה
         </button>
       </div>
@@ -111,6 +114,7 @@ export function PasteList() {
           {toSave.length > 0 && (
             <div className="btn-row">
               <button type="button" className="btn btn-primary" disabled={pending} onClick={save}>
+                <Glass kind="action" />
                 {toSave.length === 1 ? "שמירת ספק אחד" : `שמירת ${toSave.length} ספקים`}
               </button>
             </div>

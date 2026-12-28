@@ -1,5 +1,6 @@
 "use client";
 
+import { Glass } from "@/components/Glass";
 import { useState } from "react";
 
 /** "העתקה": puts the post's text on the clipboard. Posting it is done by hand, in Facebook or LinkedIn. */
@@ -16,6 +17,7 @@ export function CopyPost({ text, title, label = "העתקה" }: { text: string; 
   return (
     <div className="btn-row" style={{ alignItems: "center" }}>
       <button type="button" className="btn btn-primary" onClick={copy} aria-label={`${label}: ${title}`}>
+        <Glass kind="action" />
         {label}
       </button>
       <span className="muted" role="status">
