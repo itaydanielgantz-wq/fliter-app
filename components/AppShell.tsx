@@ -4,6 +4,7 @@ import { ViewTransition, type ReactNode } from "react";
 import { Glass } from "./Glass";
 import type { AppUser } from "@/lib/auth";
 import { signOut } from "@/lib/auth-actions";
+import { googleSignInOn } from "@/lib/google-sign-in";
 import { greetingFor } from "@/lib/greeting";
 import { MENU_ITEMS, MOBILE_MORE, MOBILE_TABS, type MenuHref } from "@/lib/nav/menu";
 import { createClient } from "@/lib/supabase/server";
@@ -101,7 +102,7 @@ export async function AppShell({
   query?: string;
   children: ReactNode;
 }) {
-  const counts = await shellCounts();
+  const [counts, google] = await Promise.all([shellCounts(), googleSignInOn()]);
   const faults = counts.faults;
   const alert = ALERTS[user.role];
   const alertIds = counts.open?.filter((t) => t.status === alert.status).map((t) => t.id) ?? null;
@@ -176,10 +177,12 @@ export async function AppShell({
               <span className="nav-label">{user.name}</span>
             </span>
             <div className="menu-footer-actions">
-              <Link className="btn btn-secondary" href="/account">
-                <Glass kind="soft" />
-                החלפת סיסמה
-              </Link>
+              {google ? null : (
+                <Link className="btn btn-secondary" href="/account">
+                  <Glass kind="soft" />
+                  החלפת סיסמה
+                </Link>
+              )}
               <button type="submit" className="btn btn-secondary">
                 <Glass kind="soft" />
                 יציאה
@@ -332,12 +335,14 @@ export async function AppShell({
                 <span className="nav-label">ייצוא כל הנתונים</span>
               </a>
             </li>
-            <li>
-              <Link className="sheet-link" href="/account">
-                <Icon name="lock" />
-                <span className="nav-label">החלפת סיסמה</span>
-              </Link>
-            </li>
+            {google ? null : (
+              <li>
+                <Link className="sheet-link" href="/account">
+                  <Icon name="lock" />
+                  <span className="nav-label">החלפת סיסמה</span>
+                </Link>
+              </li>
+            )}
           </ul>
           <form action={signOut} className="sheet-footer">
             <span className="muted">{user.name}</span>

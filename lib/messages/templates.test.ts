@@ -106,6 +106,7 @@ describe("tenantLinkMessage", () => {
     expect(msg).toContain("https://fliter.example/t/abc");
     expect(msg).toContain("תקלה");
     expect(msg).toContain("מספר הטלפון שלך");
+    expect(msg).toContain("קוד אישי של 6 ספרות");
     expect(msg.trim().endsWith(SIGNATURE)).toBe(true);
   });
 });

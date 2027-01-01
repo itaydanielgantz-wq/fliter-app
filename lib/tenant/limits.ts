@@ -5,7 +5,7 @@ export const MAX_PHOTOS = 5;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 /** Submissions allowed per link per hour. The next one (the 6th) is refused. */
 export const MAX_SUBMISSIONS_PER_HOUR = 5;
-/** Wrong phone numbers allowed per link per hour on its first screen. */
+/** Wrong phone numbers and wrong codes, together, allowed per link per hour on its first screens. */
 export const MAX_PHONE_TRIES_PER_HOUR = 10;
 export const MAX_DESCRIPTION_LENGTH = 1000;
 /**

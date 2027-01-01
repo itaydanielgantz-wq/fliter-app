@@ -54,6 +54,18 @@ Each prints a password once. Tal and Li change it under "החלפת סיסמה".
 4. From here the hosted database is the real one. The PC copy is old: don't work in it.
 5. Only now send tenants their links. They point to the online address when copied from the online app.
 
+## Signing in with Google
+
+/login shows "כניסה עם גוגל" by itself once the Google provider is on in Supabase (`lib/google-sign-in.ts`, read once a minute), and the username and password form until then. Sign-ups stay off, so only an address that is already a user's gets in. Order matters:
+
+1. Google Cloud Console: an OAuth client of type "Web application" with the redirect URI `https://<project ref>.supabase.co/auth/v1/callback`. The consent screen must be published ("In production"), or only its test users get in.
+2. Supabase → Authentication → URL Configuration: Site URL is the app's address, and `<app address>/auth/callback` is in the redirect URLs.
+3. Each user's Google address: `npm run user:set -- tal --google <address> --allow-remote`, the same for the others. From this moment until step 4 they type that address instead of the username.
+4. Supabase → Authentication → Sign In / Providers → Google: paste the client id and secret, and turn it on.
+5. After all of them signed in with Google once: turn the Email provider off, so no password opens the app.
+
+Going back: turn Email on and Google off. Within a minute the password form is there again, with the Google address as the username.
+
 ## Going back
 
 - App: Vercel → Deployments → the previous one → Promote.

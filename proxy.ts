@@ -1,11 +1,11 @@
 // Next.js 16 renamed `middleware.ts` to `proxy.ts` (see node_modules/next/dist/docs/.../file-conventions/proxy.md).
 // Refreshes the Supabase session cookie on every request and sends signed-out visitors to /login.
-// Public: /login, the tenant link /t/*, the Muse link /muse/*, and static assets (excluded by the matcher).
+// Public: /login, the way back from Google (/auth/callback), the tenant link /t/*, the Muse link /muse/*, and static assets (excluded by the matcher).
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 function isPublic(pathname: string): boolean {
-  return pathname === "/login" || pathname.startsWith("/t/") || pathname.startsWith("/muse/");
+  return pathname === "/login" || pathname === "/auth/callback" || pathname.startsWith("/t/") || pathname.startsWith("/muse/");
 }
 
 export async function proxy(request: NextRequest) {
