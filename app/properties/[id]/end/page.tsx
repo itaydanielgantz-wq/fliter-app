@@ -6,6 +6,7 @@ import { formatAddress, type AddressParts } from "@/lib/properties/address";
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { dayText } from "@/lib/dates";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { formatArrival } from "@/lib/tickets/israel-time";
 import { MoveOutChecklist } from "./move-out";
@@ -16,9 +17,7 @@ export const metadata = { title: "סיום חוזה / חידוש · פליטר" 
 type Path = "continue" | "leave";
 
 function formatDate(date: string | null): string | null {
-  if (!date) return null;
-  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "UTC" }).format(d);
+  return dayText(date) || null;
 }
 
 // End of contract: "ממשיכים" (renewal: upload the addendum, approve the new dates and rent) or

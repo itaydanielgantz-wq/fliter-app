@@ -17,14 +17,15 @@ describe("targetFor", () => {
 
 describe("monthActuals", () => {
   const properties = [
-    { status: "occupied", management_fee: 300 },
-    { status: "occupied", management_fee: "250.50" },
-    { status: "occupied", management_fee: null },
-    { status: "vacant", management_fee: 900 },
+    { status: "occupied", management_fee: 300, management_percent: null, rent: 5000 },
+    { status: "occupied", management_fee: "250.50", management_percent: null, rent: null },
+    { status: "occupied", management_fee: null, management_percent: "8", rent: "5000" },
+    { status: "occupied", management_fee: null, management_percent: null, rent: 5000 },
+    { status: "vacant", management_fee: 900, management_percent: null, rent: null },
   ];
   it("counts fees of rented apartments only, and says how many have none", () => {
     const a = monthActuals({ rent: 13000, properties, closed: [], today: "2026-12-21" });
-    expect(a).toEqual({ rent: 13000, management: 550.5, commission: 0, feesMissing: 1 });
+    expect(a).toEqual({ rent: 13000, management: 950.5, commission: 0, feesMissing: 1 });
   });
   it("counts commissions of faults closed this month, by the date in Israel", () => {
     const closed = [

@@ -94,3 +94,34 @@ test("a fault that came back three times shows under recurring faults, for both"
     }
   });
 });
+
+test("the year's target is set once and always shows on the income card, for both", async ({ page, isMobile }) => {
+  test.setTimeout(90_000);
+  await withLock("yearly-target", async () => {
+    const clear = () => db.from("yearly_targets").delete().gte("year", 2000);
+    await clear();
+    try {
+      await signInAs(page, isMobile ? "tal" : "li");
+      await page.goto("/");
+      const goal = page.getByRole("group", { name: /^יעד שנתי/ });
+      await expect(goal).toContainText("עוד לא נקבע יעד");
+      await goal.getByRole("link", { name: "קביעת יעד שנתי" }).click();
+
+      await page.getByLabel("יעד הכנסה לשנה (₪)").fill("הרבה");
+      await page.getByRole("button", { name: "שמירת יעד שנתי" }).click();
+      await expect(page.locator(".notice-error")).toContainText("במספרים");
+      await page.getByLabel("יעד הכנסה לשנה (₪)").fill("30,000,000");
+      await page.getByRole("button", { name: "שמירת יעד שנתי" }).click();
+
+      await expect(page).toHaveURL(/\/(#home-chart)?$/);
+      await expect(goal).toContainText("30,000,000");
+      await expect(goal).toContainText("חסרים");
+      await expect(goal.getByRole("link", { name: "עדכון היעד השנתי" })).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    } finally {
+      await clear();
+    }
+  });
+});

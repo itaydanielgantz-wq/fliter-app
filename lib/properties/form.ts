@@ -1,6 +1,10 @@
 // The apartment form ("עריכת דירה" / "דירה חדשה"): what was typed → the fields save_apartment takes, or what is wrong.
+import { z } from "zod";
+import { GUARANTEE_KINDS, type GuaranteeKind } from "@/lib/ai/schemas";
+import { isDate } from "@/lib/dates";
 import { readMoney } from "@/lib/forms/money";
 import { todayInIsrael } from "@/lib/leases/reminders";
+import { readPercent } from "@/lib/vendors/parse";
 import { toWaNumber } from "@/lib/whatsapp/link";
 
 export const DEFAULT_APPROVAL_LIMIT = 500;
@@ -11,10 +15,16 @@ const MAX_TEXT = 120;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const APARTMENT_FORM_FIELDS = [
-  "address", "city", "unit", "ownerId", "ownerName", "ownerPhone", "approvalLimit", "managementFee", "rent",
-  "bedekStart", "bedekEnd", "bedekContractorName", "bedekContractorPhone", "vacantSince",
+  "address", "city", "unit", "ownerId", "ownerName", "ownerPhone", "approvalLimit", "managementFee", "managementPercent", "rent",
+  "bedekStart", "bedekEnd", "bedekContractorName", "bedekContractorPhone", "vacantSince", "guarantees",
 ] as const;
 export type ApartmentFormValues = Record<(typeof APARTMENT_FORM_FIELDS)[number], string>;
+
+/** One guarantee as the form holds it; the whole list travels in the `guarantees` field as JSON. No id = a new one. */
+export type GuaranteeRow = { id: string | null; kind: string; amount: string; notes: string };
+const GuaranteeRows = z
+  .array(z.object({ id: z.uuid().nullable(), kind: z.string(), amount: z.string().max(20), notes: z.string().max(300) }))
+  .max(30);
 
 export type ApartmentFields = {
   address: string;
@@ -24,7 +34,9 @@ export type ApartmentFields = {
   ownerName: string | null;
   ownerPhone: string | null;
   approvalLimit: number;
+  /** ₪ per month, or a percent of the rent: one of the two, or none when not known. */
   managementFee: number | null;
+  managementPercent: number | null;
   rent: number | null;
   bedekStart: string | null;
   bedekEnd: string | null;
@@ -32,15 +44,30 @@ export type ApartmentFields = {
   bedekContractorPhone: string | null;
   /** The day a vacant apartment became empty. Null when nobody said, and for a rented one. */
   vacantSince: string | null;
+  /** The active lease's full list. Null when the form had none to show (a vacant apartment): nothing changes. */
+  guarantees: { id: string | null; kind: GuaranteeKind; amount: number | null; notes: string | null }[] | null;
 };
 
 export type ApartmentFormResult = { ok: true; fields: ApartmentFields } | { ok: false; message: string };
 
-/** "2026-02-30" is the right shape and still not a day. */
-function isDate(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const d = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+/** The typed list → the rows to save, null for no list, or a Hebrew message. */
+function readGuarantees(json: string): ApartmentFields["guarantees"] | string {
+  if (json === "") return null;
+  let rows: GuaranteeRow[];
+  try {
+    rows = GuaranteeRows.parse(JSON.parse(json));
+  } catch {
+    return "לא הצלחנו לקרוא את הבטוחות. רעננו את הדף ונסו שוב.";
+  }
+  const out: NonNullable<ApartmentFields["guarantees"]> = [];
+  for (const row of rows) {
+    const kind = GUARANTEE_KINDS.find((k) => k === row.kind);
+    if (!kind) return "בחרו סוג לכל בטוחה.";
+    const amount = readMoney(row.amount);
+    if (amount === undefined) return "כתבו את סכום הבטוחה במספרים, למשל 10,000.";
+    out.push({ id: row.id, kind, amount, notes: row.notes.trim() || null });
+  }
+  return out;
 }
 
 export function readApartmentForm(values: ApartmentFormValues): ApartmentFormResult {
@@ -64,6 +91,9 @@ export function readApartmentForm(values: ApartmentFormValues): ApartmentFormRes
   if (approvalLimit === undefined) return no("כתבו את סף האישור במספרים, למשל 500.");
   const managementFee = readMoney(v.managementFee);
   if (managementFee === undefined) return no("כתבו את דמי הניהול במספרים, למשל 350.");
+  const managementPercent = readPercent(v.managementPercent);
+  if (managementPercent === undefined) return no("כתבו את העמלה באחוזים, מספר בין 0 ל-100.");
+  if (managementFee !== null && managementPercent !== null) return no("מלאו רק אחד מהשניים: עמלה באחוזים או מחיר קבוע.");
   const rent = readMoney(v.rent);
   if (rent === undefined) return no("כתבו את שכר הדירה במספרים, למשל 5500.");
 
@@ -76,6 +106,9 @@ export function readApartmentForm(values: ApartmentFormValues): ApartmentFormRes
   if (v.vacantSince && !isDate(v.vacantSince)) return no('התאריך של "פנויה מאז" לא תקין.');
   if (v.vacantSince && v.vacantSince > todayInIsrael()) return no('התאריך של "פנויה מאז" עוד לא הגיע.');
 
+  const guarantees = readGuarantees(v.guarantees);
+  if (typeof guarantees === "string") return no(guarantees);
+
   return {
     ok: true,
     fields: {
@@ -87,12 +120,14 @@ export function readApartmentForm(values: ApartmentFormValues): ApartmentFormRes
       ownerPhone: newOwner ? v.ownerPhone || null : null,
       approvalLimit: approvalLimit ?? DEFAULT_APPROVAL_LIMIT,
       managementFee,
+      managementPercent,
       rent,
       bedekStart: v.bedekStart || null,
       bedekEnd: v.bedekEnd || null,
       bedekContractorName: v.bedekContractorName || null,
       bedekContractorPhone: v.bedekContractorPhone || null,
       vacantSince: v.vacantSince || null,
+      guarantees,
     },
   };
 }

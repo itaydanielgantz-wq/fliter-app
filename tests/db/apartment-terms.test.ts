@@ -50,6 +50,32 @@ describe("save_apartment (0008)", () => {
     expect(p).toMatchObject({ asking_price: 6100, approval_limit: 0, owner_id: owners[0] });
   });
 
+  it("keeps the fee as a percent, and the whole list of guarantees of the active lease (0022)", async () => {
+    const id = created[0];
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    const { data: lease } = await db.from("leases").select("id").eq("property_id", id).single();
+    const { data: old } = await db
+      .from("guarantees")
+      .insert([{ lease_id: lease!.id, kind: "cheque", amount: 1, returned: true }, { lease_id: lease!.id, kind: "deposit", amount: 2, returned: false }])
+      .select("id, kind");
+    const cheque = old!.find((g) => g.kind === "cheque")!.id;
+    const save = (more: object) =>
+      li.rpc("save_apartment", { p_property_id: id, p_fields: { ...fields, ownerName: null, ownerId: owners[0], managementFee: null, managementPercent: 7.5, ...more } });
+    const list = async () =>
+      (await db.from("guarantees").select("id, kind, amount, notes, returned").eq("lease_id", lease!.id).order("kind")).data;
+
+    expect((await save({})).error).toBeNull(); // no list: nothing changes
+    expect(await list()).toHaveLength(2);
+    const guarantees = [{ id: cheque, kind: "cheque", amount: 900, notes: " ערב " }, { id: null, kind: "bank", amount: null, notes: null }];
+    expect((await save({ guarantees })).error).toBeNull();
+    expect(await list()).toEqual([
+      { id: expect.any(String), kind: "bank", amount: null, notes: null, returned: false },
+      { id: cheque, kind: "cheque", amount: 900, notes: "ערב", returned: true },
+    ]);
+    const { data: p } = await db.from("properties").select("management_fee, management_percent").eq("id", id).single();
+    expect(p).toEqual({ management_fee: null, management_percent: 7.5 });
+  });
+
   it("a stranger can't use it", async () => {
     const stranger = await signedInClient(SEED_USERS.stranger.email, SEED_USERS.stranger.password);
     const { error } = await stranger.rpc("save_apartment", { p_property_id: null, p_fields: fields });

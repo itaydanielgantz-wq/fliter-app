@@ -87,3 +87,14 @@ test("tenant link: the same tab bar, with its two sections", async ({ page, isMo
     await expect(tabs.getByRole("link", { name: "התקלות שלי" })).toHaveAttribute("aria-current", "location");
   });
 });
+
+test("חדש on the vendors screen opens the whole menu, not only a new vendor", async ({ page }) => {
+  await signInAs(page, "tal");
+  await page.goto("/vendors");
+  await page.getByRole("button", { name: "חדש", exact: true }).click();
+  const menu = page.locator("#new-menu");
+  for (const name of ["תקלה חדשה", "דירה חדשה", "חוזה שכירות חדש", "ספק חדש", "שאלה על חוזה"]) {
+    await expect(menu.getByRole("link", { name })).toBeVisible();
+    await expect(menu.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+  }
+});

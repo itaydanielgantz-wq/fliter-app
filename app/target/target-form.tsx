@@ -15,6 +15,10 @@ export function TargetForm({ initial }: { initial: TargetFormValues }) {
   return (
     <form key={key} action={action} noValidate className="card stack">
       <Glass />
+      <h2 className="card-title">יעד חודשי</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        שורה ריקה: בלי יעד.
+      </p>
       {TARGET_LINES.map((l) => (
         <div className="field" key={l.key}>
           <label htmlFor={`${uid}-${l.key}`}>{l.label} (₪ לחודש)</label>

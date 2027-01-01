@@ -17,6 +17,7 @@ export const TABLES = [
   "ticket_events",
   "contract_drafts",
   "monthly_targets",
+  "yearly_targets",
   "reminders",
   "month_rents",
   "listings",
@@ -31,6 +32,7 @@ export const USER_COLUMNS: Partial<Record<Table, string>> = {
   ticket_events: "by_user",
   contract_drafts: "created_by",
   monthly_targets: "updated_by",
+  yearly_targets: "updated_by",
   reminders: "created_by",
 };
 
