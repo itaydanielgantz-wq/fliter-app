@@ -8,7 +8,7 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { isVerified } from "./access";
 import { findLeaseByToken } from "./lease";
 import { LINK_ENDED, LINK_INVALID } from "./messages";
-import { PhoneForm } from "./phone-form";
+import { EntryForm } from "./entry-form";
 import { TenantTicketForm } from "./ticket-form";
 import { BrandMark } from "@/components/BrandMark";
 
@@ -37,7 +37,7 @@ function Message({ text }: { text: string }) {
 }
 
 /**
- * The public tenant link. First screen: the tenant's phone number (./access.ts). After it matches: the apartment's address, "פתיחת תקלה" and "התקלות שלי".
+ * The public tenant link. First the tenant's phone number and permanent code (./access.ts). After they match: the apartment's address, "פתיחת תקלה" and "התקלות שלי".
  * The only public surface. It reads with the service role (the tenant has no session), always scoped
  * by the token's lease, and selects nothing the tenant doesn't need.
  */
@@ -53,8 +53,7 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
       <main className="auth-page">
         <section className="card auth-card stack">
           <BrandMark />
-          <h1>כניסה לדיירים</h1>
-          <PhoneForm token={token} />
+          <EntryForm token={token} />
         </section>
       </main>
     );

@@ -32,7 +32,8 @@ export function LoginForm() {
       setError("נא להזין שם משתמש וסיסמה.");
       return;
     }
-    const email = usernameToEmail(username);
+    // A user whose Google address was already set signs in with that address while Google is off.
+    const email = username.includes("@") ? username.trim().toLowerCase() : usernameToEmail(username);
     if (!email) {
       setError(WRONG);
       return;
@@ -63,7 +64,7 @@ export function LoginForm() {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={64}
+          maxLength={254}
           required
           {...described}
         />
