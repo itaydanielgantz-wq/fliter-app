@@ -96,6 +96,7 @@ export function VendorStep({
   description,
   tenantName,
   tenantPhone,
+  photosUrl,
 }: {
   ticketId: string;
   vendors: VendorOption[];
@@ -104,6 +105,8 @@ export function VendorStep({
   description: string;
   tenantName: string;
   tenantPhone: string;
+  /** The link to the fault's photos, or null when it has none. */
+  photosUrl: string | null;
 }) {
   const uid = useId();
   const trades = useMemo(
@@ -156,7 +159,7 @@ export function VendorStep({
           key={vendor.id}
           name={vendor.name}
           phone={vendor.phone}
-          message={vendorMessage({ vendorName: vendor.name, address, description, tenantName, tenantPhone })}
+          message={vendorMessage({ vendorName: vendor.name, address, description, tenantName, tenantPhone, photosUrl })}
           onSend={() => logVendorMessage(ticketId, vendor.id)}
         />
       ) : (
