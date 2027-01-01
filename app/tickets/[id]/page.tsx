@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Glass } from "@/components/Glass";
@@ -56,6 +57,7 @@ type Ticket = {
   owner_charge: number | string | null;
   commission: number | string | null;
   opened_by: "tenant" | "staff";
+  photo_token: string;
   urgency: Urgency | null;
   triage: unknown;
   triage_confirmed_at: string | null;
@@ -104,7 +106,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { data: row } = await supabase
     .from("tickets")
     .select(
-      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, floor, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
+      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, photo_token, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, floor, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -171,6 +173,12 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     : [];
   const urlByPath = new Map(signed.filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
 
+  // The vendor and the bedek contractor get the photos as a link in the message.
+  const head = await headers();
+  const host = head.get("x-forwarded-host") ?? head.get("host") ?? "";
+  const proto = head.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const photosUrl = photos.length ? `${proto}://${host}/f/${ticket.photo_token}` : null;
+
   const estimate = toMoney(ticket.estimated_cost);
   const limit = toMoney(property.approval_limit) ?? DEFAULT_APPROVAL_LIMIT;
   const vendorCost = toMoney(ticket.vendor_cost);
@@ -227,6 +235,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
                 contractorName: property.bedek_contractor_name ?? "",
                 address,
                 description,
+                photosUrl,
               })}
             />
           </aside>
@@ -329,6 +338,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
                 description={triageConfirmed && triage ? triage.vendorNote : description}
                 tenantName={tenant?.name ?? "לא ידוע"}
                 tenantPhone={tenant?.phone ?? "לא ידוע"}
+                photosUrl={photosUrl}
               />
             </>
           )}

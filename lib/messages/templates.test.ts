@@ -40,6 +40,20 @@ describe("vendorMessage", () => {
   });
 });
 
+describe("the link to the fault's photos", () => {
+  const url = "https://example.com/f/abc";
+  const vendor = { vendorName: "יוסי", address: "הרצל 2", description: "נזילה", tenantName: "דנה", tenantPhone: "050-1234567" };
+  const contractor = { contractorName: "שמעון", address: "הרצל 2", description: "נזילה" };
+  it("is on its own line for the vendor and for the bedek contractor", () => {
+    expect(vendorMessage({ ...vendor, photosUrl: url }).split("\n")).toContain(url);
+    expect(bedekContractorMessage({ ...contractor, photosUrl: url }).split("\n")).toContain(url);
+  });
+  it("is left out when the fault has no photos", () => {
+    expect(vendorMessage({ ...vendor, photosUrl: null })).not.toContain("תמונות");
+    expect(bedekContractorMessage(contractor)).not.toContain("תמונות");
+  });
+});
+
 describe("tenantArrivalMessage", () => {
   const msg = tenantArrivalMessage({ tenantName: "דנה", vendorName: "יוסי", when: "יום שלישי 14:00" });
   it("contains the vendor name and the time", () => {
