@@ -15,7 +15,7 @@ const FIELDS: ContractFields = {
   unit: "2",
   ownerName: "אורי בן דוד",
   ownerPhone: "050-7771111",
-  tenants: [{ name: "נועה כץ", phone: "052-8882222", idNumber: "123456782" }],
+  tenants: [{ name: "נועה כץ", phone: "052-8882222" }],
   startDate: "2027-01-01",
   endDate: "2027-12-31",
   rent: 5200,
@@ -89,6 +89,29 @@ describe("extractContract", () => {
     const format = (parse.mock.calls[0][0] as Params).output_config.format as unknown as { schema: { required: string[]; properties: object } };
     expect([...format.schema.required].sort()).toEqual(Object.keys(format.schema.properties).sort());
     expect(format.schema.required).toContain("optionNoticeBefore");
+  });
+
+  it("never asks for ID numbers, and stays under the API's limit of 16 nullable fields", async () => {
+    const { client, parse } = mockClient(() => ok(FIELDS));
+    await extractContract(PDF, client);
+    const schema = JSON.stringify((parse.mock.calls[0][0] as Params).output_config.format);
+    expect(schema).not.toMatch(/idNumber|ת\.ז/);
+    expect(schema.match(/"anyOf"|"type":\[/g)!.length).toBeLessThanOrEqual(16);
+  });
+
+  it("reads the builder's warranty; a length is turned into the last day", async () => {
+    const bedek = { start: "2026-06-01", end: "", months: 12, contractorName: "אלון בנייה", contractorPhone: "" };
+    const { client } = mockClient(() => ok({ ...FIELDS, bedek }));
+    expect(await extractContract(PDF, client)).toEqual({
+      ...FIELDS,
+      bedekStart: "2026-06-01",
+      bedekEnd: "2027-05-31",
+      bedekMonths: 12,
+      bedekContractorName: "אלון בנייה",
+      bedekContractorPhone: null,
+    });
+    const none = mockClient(() => ok({ ...FIELDS, bedek: null }));
+    expect(await extractContract(PDF, none.client)).toEqual(FIELDS);
   });
 
   it("sends claude-opus-5-5, effort low, fallbacks default and the fallback beta", async () => {

@@ -11,7 +11,7 @@ export const MOCK_FAIL_ONCE_MARKER = "FLITER-MOCK-FLAKY";
 export const MOCK_NOT_LEASE_MARKER = "FLITER-MOCK-NOT-LEASE";
 
 /** What the mock "reads" from e2e/fixtures/contract.pdf. The option fields are not found (null). */
-export const MOCK_CONTRACT_FIELDS: ContractFields = {
+export const MOCK_CONTRACT_FIELDS: ContractFields & { bedekStart: string; bedekEnd: string } = {
   isLease: true,
   address: "המייסדים 7",
   city: "חיפה",
@@ -19,8 +19,8 @@ export const MOCK_CONTRACT_FIELDS: ContractFields = {
   ownerName: "אורי בן דוד",
   ownerPhone: "050-7771111",
   tenants: [
-    { name: "נועה כץ", phone: "052-8882222", idNumber: "123456782" },
-    { name: "עמית כץ", phone: null, idNumber: null },
+    { name: "נועה כץ", phone: "052-8882222" },
+    { name: "עמית כץ", phone: null },
   ],
   startDate: "2027-01-01",
   endDate: "2027-12-31",
@@ -31,7 +31,18 @@ export const MOCK_CONTRACT_FIELDS: ContractFields = {
     { kind: "cheque", amount: 15600, notes: null },
     { kind: "promissory", amount: 30000, notes: "ערב: דוד כץ" },
   ],
+  bedekStart: "2026-06-01",
+  bedekEnd: "2027-05-31",
+  bedekMonths: 12,
+  bedekContractorName: "אלון בנייה",
+  bedekContractorPhone: "04-8001234",
 };
+
+/** What the mock answers in the `bedek` object; lib/ai/contract-extract.ts turns it into the fields above. */
+export const MOCK_BEDEK = { start: "2026-06-01", end: "", months: 12, contractorName: "אלון בנייה", contractorPhone: "04-8001234" };
+
+/** AI_MOCK=1 Q&A over the saved details: how the answer starts. The line it cites follows. */
+export const MOCK_SAVED_ANSWER = "לפי הנתונים במערכת:";
 
 /** AI_MOCK=1 contract Q&A: a question containing this gets a refusal (askContract returns null). */
 export const MOCK_QA_FAIL_MARKER = "בדיקת-כשל";

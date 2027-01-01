@@ -13,7 +13,7 @@ const fields = {
   unit: null,
   ownerName: null,
   ownerPhone: null,
-  tenants: [{ name: "דייר בדיקה", phone: null, idNumber: null }],
+  tenants: [{ name: "דייר בדיקה", phone: null }],
   startDate: "2027-01-01",
   endDate: "2027-12-31",
   rent: 1000,
@@ -137,8 +137,8 @@ describe("save_approved_contract into an existing apartment", () => {
     const { id, leaseId, token } = await apartment({ end_date: "2027-06-30", rent: 900 });
     const { data, error } = await save(id, {
       tenants: [
-        { name: "דייר בדיקה", phone: "050-9999999", idNumber: null },
-        { name: "דייר שני", phone: null, idNumber: null },
+        { name: "דייר בדיקה", phone: "050-9999999" },
+        { name: "דייר שני", phone: null },
       ],
     });
     expect(error).toBeNull();
@@ -156,6 +156,50 @@ describe("save_approved_contract into an existing apartment", () => {
     expect(error?.code).toBe("FL002");
     const { data: lease } = await service.from("leases").select("end_date, rent").eq("id", leaseId!).single();
     expect(lease).toEqual({ end_date: "2026-12-31", rent: 900 });
+  });
+
+  it("the builder's warranty goes into the apartment; what the contract does not say stays as on the card", async () => {
+    const { id } = await apartment();
+    await service.from("properties").update({ bedek_contractor_name: "מהכרטיס", bedek_end: "2027-01-31" }).eq("id", id);
+    const { error } = await save(id, { bedekStart: "2026-06-01", bedekEnd: "2027-05-31", bedekContractorName: null, bedekContractorPhone: "04-8001234" });
+    expect(error).toBeNull();
+    const { data } = await service.from("properties").select("bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone").eq("id", id).single();
+    expect(data).toEqual({ bedek_start: "2026-06-01", bedek_end: "2027-05-31", bedek_contractor_name: "מהכרטיס", bedek_contractor_phone: "04-8001234" });
+  });
+
+  const addendum = async (propertyId: string, over: object) => {
+    const li = await signedInClient(SEED_USERS.li.email, SEED_USERS.li.password);
+    return li.rpc("save_contract_addendum", { p_document_path: await draft(), p_fields: over, p_property_id: propertyId });
+  };
+
+  it("an addendum updates the same lease and is kept beside the contract; tenants, guarantees and the link stay", async () => {
+    const { id } = await apartment();
+    const leaseId = (await save(id)).data.leaseId as string;
+    await service.from("leases").update({ renewal_status: "renewing" }).eq("id", leaseId);
+    const read = async () =>
+      (await service.from("leases").select("token, start_date, end_date, rent, renewal_status, lease_tenants(name), guarantees(kind), lease_documents(kind)").eq("id", leaseId).single()).data!;
+    const before = await read();
+
+    expect((await addendum(id, { rent: 1100 })).error).toBeNull();
+    expect(await read()).toMatchObject({ rent: 1100, end_date: before.end_date, renewal_status: "renewing" });
+
+    const { data, error } = await addendum(id, { endDate: "2028-12-31", tenants: [{ name: "אחר" }] });
+    expect(error).toBeNull();
+    expect(data).toEqual({ propertyId: id, leaseId });
+    const after = await read();
+    expect(after).toMatchObject({ ...before, rent: 1100, end_date: "2028-12-31", renewal_status: null, lease_documents: expect.anything() });
+    expect(after.lease_documents.map((d) => d.kind).sort()).toEqual(["addendum", "addendum", "contract"]);
+    const { data: d } = await service.from("contract_drafts").select("status, property_id").eq("path", paths.at(-1)!).single();
+    expect(d).toEqual({ status: "approved", property_id: id });
+  });
+
+  it("an addendum is refused without a contract to add to, and when it would end before the start; nothing changes", async () => {
+    const { id, leaseId } = await apartment({ end_date: "2026-12-31", rent: 900 });
+    expect((await addendum(id, { rent: 1 })).error?.code).toBe("FL003");
+    await save(id, { startDate: null });
+    expect((await addendum(id, { endDate: "2020-01-01", rent: 1 })).error?.code).toBe("23514");
+    const { data } = await service.from("leases").select("rent, lease_documents(kind)").eq("id", leaseId!).single();
+    expect(data).toEqual({ rent: 1000, lease_documents: [{ kind: "contract" }] });
   });
 
   it("an apartment that does not exist is refused", async () => {

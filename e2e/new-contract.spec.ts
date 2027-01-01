@@ -178,7 +178,12 @@ test("upload a contract: the form is prefilled, not-found fields are marked, lea
   // Tenants and guarantees are editable rows.
   const tenant1 = page.getByRole("group", { name: "דייר 1" });
   await expect(tenant1.getByLabel("שם")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[0].name);
-  await expect(tenant1.getByLabel("ת.ז.")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[0].idNumber!);
+  await expect(page.getByLabel(/ת\.ז|תעודת זהות/)).toHaveCount(0);
+
+  // The builder's warranty: the contract gives a first day and a length, and the last day says it was worked out.
+  await expect(page.getByLabel("תחילת הבדק")).toHaveValue(MOCK_CONTRACT_FIELDS.bedekStart);
+  await expect(page.getByLabel("סוף הבדק")).toHaveValue(MOCK_CONTRACT_FIELDS.bedekEnd);
+  await expect(page.getByLabel("סוף הבדק")).toHaveAccessibleDescription("חושב לפי החוזה: 12 חודשים מתחילת הבדק");
   await expect(page.getByRole("group", { name: "דייר 2" }).getByLabel("שם")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[1].name);
   await expect(page.getByRole("group", { name: "בטוחה 1" }).getByLabel("סוג")).toHaveValue("cheque");
   await expect(page.getByRole("group", { name: "בטוחה 2" }).getByLabel("הערות")).toHaveValue("ערב: דוד כץ");
@@ -246,12 +251,16 @@ test("אשר ושמור creates the property, lease, tenants, guarantees and doc
     city: MOCK_CONTRACT_FIELDS.city,
     unit: MOCK_CONTRACT_FIELDS.unit,
     status: "occupied",
+    bedek_start: MOCK_CONTRACT_FIELDS.bedekStart,
+    bedek_end: MOCK_CONTRACT_FIELDS.bedekEnd,
+    bedek_contractor_name: MOCK_CONTRACT_FIELDS.bedekContractorName,
+    bedek_contractor_phone: MOCK_CONTRACT_FIELDS.bedekContractorPhone,
     owners: { name: MOCK_CONTRACT_FIELDS.ownerName, phone: MOCK_CONTRACT_FIELDS.ownerPhone },
   });
   const { data: tenants } = await db.from("lease_tenants").select("name, phone, id_number").eq("lease_id", lease!.id).order("name");
   expect(tenants).toEqual(
     expect.arrayContaining([
-      { name: "נועה כץ", phone: "052-8882222", id_number: "123456782" },
+      { name: "נועה כץ", phone: "052-8882222", id_number: null },
       { name: "עמית כץ", phone: null, id_number: null },
     ]),
   );
@@ -502,7 +511,7 @@ test("every contract needs an apartment: nothing is uploaded without one, or wit
   }
 });
 
-test("from the apartment's card: the contract is saved into that apartment, and it takes no second one", async ({ page }) => {
+test("from the apartment's card: the contract is saved into that apartment; a second file is its addendum", async ({ page }) => {
   const id = await makeApartment(`כתובת אחרת ${RUN} 9`);
   try {
     const before = await counts();
@@ -527,14 +536,33 @@ test("from the apartment's card: the contract is saved into that apartment, and 
     const after = await counts();
     expect(after).toMatchObject({ properties: before.properties, leases: before.leases + 1, lease_documents: before.lease_documents + 1 });
 
-    await page.goto(`/contracts/new?property=${id}`);
-    await setFiles(page, [{ name: "x.pdf", buffer: CONTRACT, mimeType: "application/pdf" }]);
-    const picker = apartmentOf(page, "x.pdf");
+    // The apartment has a contract now: it can still be chosen, and the file is saved as its addendum.
+    const db = serviceClient();
+    await db.from("leases").update({ rent: 4000, end_date: "2027-06-30" }).eq("property_id", id);
+    const second = fileName("נספח");
+    await page.goto("/contracts/new");
+    await setFiles(page, [{ name: second, buffer: CONTRACT, mimeType: "application/pdf" }]);
+    const picker = apartmentOf(page, second);
     await picker.fill(`כתובת אחרת ${RUN}`);
-    await expect(apartmentChoices(picker).filter({ hasText: "כבר יש חוזה" })).toHaveAttribute("data-value", id);
-    await expect(apartmentChoices(picker).filter({ hasText: "כבר יש חוזה" })).toBeDisabled();
-    await apartmentChoices(picker).filter({ hasText: "כבר יש חוזה" }).click({ force: true });
-    await expectApartment(picker, "");
+    await expect(apartmentChoices(picker).filter({ hasText: "יש חוזה, הקובץ יצורף כנספח" })).toHaveAttribute("data-value", id);
+    await pickApartment(picker, id);
+    await expect(pickedFile(page, second)).toContainText("הקובץ יצורף כנספח ויעדכן אותו");
+    await page.getByRole("button", { name: "העלאה וקריאה" }).click();
+    await expect(page).toHaveURL(/\/contracts\/queue$/, { timeout: 30_000 });
+    await openReview(page, second);
+    await expect(page.getByRole("status").filter({ hasText: "הקובץ יישמר כנספח" })).toBeVisible();
+    await expect(field(page, "rent")).toContainText("רשום עכשיו: 4,000 ₪");
+    await expect(field(page, "endDate")).toContainText("רשום עכשיו: 30/06/2027");
+    await expect(page.getByRole("heading", { name: "דיירים" })).toHaveCount(0);
+    await page.getByLabel("תחילת השכירות").fill("");
+    await page.getByRole("button", { name: "אשר ושמור" }).click();
+    await expect(page).toHaveURL(new RegExp(`/properties/${id}\\?saved=addendum$`));
+    await expect(page.getByText("הנספח נשמר במסמכים")).toBeVisible();
+    await expect(page.getByRole("region", { name: "מסמכים" }).getByRole("listitem")).toHaveCount(2);
+    const { data: leases } = await db.from("leases").select("start_date, end_date, rent, lease_tenants(name)").eq("property_id", id);
+    expect(leases).toHaveLength(1);
+    expect(leases![0]).toMatchObject({ start_date: MOCK_CONTRACT_FIELDS.startDate, end_date: MOCK_CONTRACT_FIELDS.endDate, rent: MOCK_CONTRACT_FIELDS.rent });
+    expect(leases![0].lease_tenants).toHaveLength(2);
   } finally {
     await serviceClient().from("leases").delete().eq("property_id", id);
     await serviceClient().from("properties").delete().eq("id", id);

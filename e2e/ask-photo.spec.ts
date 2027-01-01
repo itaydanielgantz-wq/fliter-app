@@ -38,7 +38,7 @@ test("a lease with only a contract photo says it can't be searched and links to 
       try {
         await page.goto("/ask");
         await pickApartment(page.getByLabel("דירה", { exact: true }), SEED_PROPERTIES.bialik.id);
-        await page.getByLabel("השאלה").fill("כמה שכר הדירה?");
+        await page.getByLabel("השאלה").fill("מי צובע את הדירה ביציאה?");
         await page.getByRole("button", { name: "שאל" }).click();
         const answer = page.getByTestId("ask-answer");
         await expect(answer).toContainText("החוזה שמור כתמונה ולכן אי אפשר לחפש בו. פתחו את החוזה");
@@ -71,7 +71,7 @@ test("a Word contract is answered with the cited clause, without a page number",
       try {
         await page.goto("/ask");
         await pickApartment(page.getByLabel("דירה", { exact: true }), SEED_PROPERTIES.bialik.id);
-        await page.getByLabel("השאלה").fill("כמה שכר הדירה?");
+        await page.getByLabel("השאלה").fill("מי צובע את הדירה ביציאה?");
         await page.getByRole("button", { name: "שאל" }).click();
         const answer = page.getByTestId("ask-answer");
         await expect(answer).toContainText(MOCK_QA_QUOTE);

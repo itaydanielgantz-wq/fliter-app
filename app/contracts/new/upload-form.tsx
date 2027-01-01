@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Glass } from "@/components/Glass";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
+import { ContractPhotos, type ContractPhoto } from "@/components/ContractPhotos";
 import { NEW_APARTMENT, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
 import {
   CONTRACT_ACCEPT,
@@ -14,14 +15,26 @@ import {
   contractExtension,
   runPool,
 } from "@/lib/contracts/drafts";
+import { photosToPdf } from "@/lib/contracts/photo-pdf";
 import { createClient } from "@/lib/supabase/browser";
 import type { DraftItem } from "@/lib/contracts/drafts-server";
 import { createDrafts } from "./actions";
 
 type Phase = "ready" | "uploading" | "uploaded" | "failed";
 /** `apartment`: "" until picked. `guessed`: filled in from the file name, so Li is asked to check it. */
-type Row = { file: File; error: string | null; phase: Phase; apartment: string; guessed: boolean; apartmentError: string | null };
+/** `pages`: a contract photographed page by page; its `file` is made from them when it is uploaded. */
+type Row = {
+  file: File;
+  pages?: ContractPhoto[];
+  error: string | null;
+  phase: Phase;
+  apartment: string;
+  guessed: boolean;
+  apartmentError: string | null;
+};
 type Stage = "idle" | "uploading" | "saving" | "reading" | "done";
+
+const PHOTO_CONTRACT = "חוזה מצולם.pdf";
 
 const PHASE_LABELS: Record<Phase, string> = {
   ready: "מוכן להעלאה",
@@ -58,33 +71,52 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     setError(files.length > MAX_CONTRACTS_PER_UPLOAD ? `אפשר להעלות עד ${MAX_CONTRACTS_PER_UPLOAD} קבצים בכל פעם.` : null);
-    const free = apartments.filter((a) => !a.hasContract);
-    setRows(
-      files.map((file) => {
-        const guess = guessApartment(file.name.replace(/\.[^.]+$/, ""), free)?.id ?? "";
-        const fromCard = files.length === 1 && picked ? picked : "";
-        return {
-          file,
-          error: checkContractFile(file),
-          phase: "ready",
-          apartment: fromCard || guess,
-          guessed: !fromCard && guess !== "",
-          apartmentError: null,
-        };
-      }),
-    );
+    const picks = files.map((file): Row => {
+      const guess = guessApartment(file.name.replace(/\.[^.]+$/, ""), apartments)?.id ?? "";
+      const fromCard = files.length === 1 && picked ? picked : "";
+      return {
+        file,
+        error: checkContractFile(file),
+        phase: "ready",
+        apartment: fromCard || guess,
+        guessed: !fromCard && guess !== "",
+        apartmentError: null,
+      };
+    });
+    setRows((rs) => [...picks, ...rs.filter((r) => r.pages)]);
+  }
+
+  /** The photographed pages are one more row, until the last page is removed. */
+  function onPages(pages: ContractPhoto[]) {
+    setError(null);
+    setRows((rs) => {
+      const files = rs.filter((r) => !r.pages);
+      if (pages.length === 0) return files;
+      const before = rs.find((r) => r.pages);
+      const empty = {
+        file: new File([], PHOTO_CONTRACT),
+        error: null,
+        apartment: picked ?? "",
+        guessed: false,
+        apartmentError: null,
+      };
+      return [...files, { ...(before ?? empty), pages, phase: "ready" }];
+    });
   }
 
   const setApartment = (i: number, apartment: string) =>
-    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, apartment, guessed: false } : r)).map((r) => ({ ...r, apartmentError: null })));
+    setRows((rs) =>
+      rs.map((r, j) => (j === i ? { ...r, apartment, guessed: false } : r)).map((r) => ({ ...r, apartmentError: null })),
+    );
 
-  /** Every file needs an apartment, and an apartment takes one contract. */
+  /** Every file needs an apartment, and an apartment takes one contract. Addenda can be several. */
   function apartmentErrors(): (string | null)[] {
     const good = rows.filter((r) => !r.error);
     return rows.map((r) => {
       if (r.error) return null;
       if (!r.apartment) return "בחרו לאיזו דירה החוזה שייך.";
-      if (r.apartment !== NEW_APARTMENT && good.filter((o) => o.apartment === r.apartment).length > 1) {
+      const hasContract = apartments.find((a) => a.id === r.apartment)?.hasContract;
+      if (r.apartment !== NEW_APARTMENT && !hasContract && good.filter((o) => o.apartment === r.apartment).length > 1) {
         return "הדירה הזו נבחרה ליותר מקובץ אחד. לכל דירה חוזה אחד.";
       }
       return null;
@@ -96,7 +128,7 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
-    if (rows.length === 0) return setError("בחרו לפחות קובץ אחד.");
+    if (rows.length === 0) return setError("בחרו קובץ או צלמו חוזה.");
     if (rows.length > MAX_CONTRACTS_PER_UPLOAD) return setError(`אפשר להעלות עד ${MAX_CONTRACTS_PER_UPLOAD} קבצים בכל פעם.`);
     const valid = rows.map((r, i) => ({ ...r, i })).filter((r) => !r.error);
     if (valid.length === 0) return setError("אף אחד מהקבצים אינו PDF, Word או תמונה עד 20 מגה.");
@@ -114,8 +146,14 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
     setStage("uploading");
     const storage = createClient().storage.from("private");
     const uploaded: DraftItem[] = [];
-    await runPool(valid, CONTRACT_CONCURRENCY, async ({ file, apartment, i }) => {
+    let tooBig = false;
+    await runPool(valid, CONTRACT_CONCURRENCY, async ({ file: picked, pages, apartment, i }) => {
       setPhase(i, "uploading");
+      const file = pages ? new File([photosToPdf(pages)], PHOTO_CONTRACT, { type: "application/pdf" }) : picked;
+      if (pages && checkContractFile(file)) {
+        tooBig = true;
+        return setPhase(i, "failed");
+      }
       const ext = contractExtension(file)!;
       const path = `contracts/${crypto.randomUUID()}.${ext}`;
       const { error: uploadError } = await storage
@@ -128,7 +166,9 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
     let notUploaded = rows.length - uploaded.length;
     if (uploaded.length === 0) {
       setStage("idle");
-      return setError("ההעלאה נכשלה. בדקו את החיבור ונסו שוב.");
+      return setError(
+        tooBig ? "החוזה המצולם גדול מ-20 מגה. הסירו עמודים שלא צריך ונסו שוב." : "ההעלאה נכשלה. בדקו את החיבור ונסו שוב.",
+      );
     }
 
     // 2. One "waiting" draft per uploaded file.
@@ -163,13 +203,14 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
     router.push(notUploaded > 0 ? `/contracts/queue?uploadFailed=${notUploaded}` : "/contracts/queue");
   }
 
+  const fileCount = rows.filter((r) => !r.pages).length;
   const hasBadFiles = rows.some((r) => r.error);
   const fromCard = apartments.find((a) => a.id === picked);
   return (
     <section className="card" aria-labelledby="upload-title">
       <Glass />
       <h2 id="upload-title" className="card-title">
-        {fromCard ? `חוזה לדירה: ${fromCard.label}` : "העלאת חוזים"}
+        {fromCard ? `${fromCard.hasContract ? "נספח" : "חוזה"} לדירה: ${fromCard.label}` : "העלאת חוזים"}
       </h2>
       <form onSubmit={onSubmit} aria-labelledby="upload-title" noValidate>
         <div className="field">
@@ -192,26 +233,32 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
             בחירת קבצים
           </label>
           <p id="contract-files-hint" className="field-hint">
-            {rows.length > 0 ? `נבחרו ${rows.length} קבצים. ` : ""}
-            <bdi dir="ltr">PDF, Word, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה לקובץ. אפשר לבחור הרבה קבצים יחד.
+            {fileCount > 0 ? `נבחרו ${fileCount} קבצים. ` : ""}
+            <bdi dir="ltr">PDF, Word, JPEG</bdi> או <bdi dir="ltr">PNG</bdi>, עד 20 מגה לקובץ. כל קובץ הוא חוזה נפרד.
           </p>
         </div>
+        <ContractPhotos pages={rows.find((r) => r.pages)?.pages ?? []} onChange={onPages} disabled={busy} />
 
         {rows.length > 0 && (
           <ul className="upload-list" aria-label="הקבצים שנבחרו">
             {rows.map((r, i) => {
               const id = `contract-apartment-${i}`;
-              const lease = apartments.find((a) => a.id === r.apartment)?.lease;
+              const chosen = apartments.find((a) => a.id === r.apartment);
               const hint = [
                 r.guessed ? "זוהתה לפי שם הקובץ, בדקו שזו הדירה הנכונה." : "",
-                lease ? "החוזה ישלים את השכירות שכבר רשומה בדירה." : "",
+                chosen?.hasContract
+                  ? "לדירה הזו כבר יש חוזה. הקובץ יצורף כנספח ויעדכן אותו."
+                  : chosen?.lease
+                    ? "החוזה ישלים את השכירות שכבר רשומה בדירה."
+                    : "",
               ]
                 .filter(Boolean)
                 .join(" ");
               return (
                 <li key={i} data-file={r.file.name}>
                   <div className="upload-file">
-                    <bdi>{r.file.name}</bdi>
+                    <bdi>{r.pages ? "חוזה מצולם" : r.file.name}</bdi>
+                    {r.pages && <span className="muted">{r.pages.length === 1 ? "עמוד אחד" : `${r.pages.length} עמודים`}</span>}
                     {r.error ? (
                       <span className="field-error">{r.error} הקובץ לא יועלה.</span>
                     ) : (

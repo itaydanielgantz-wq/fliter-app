@@ -17,7 +17,7 @@ const NoticePeriodSchema = z.object({
 });
 
 export const ContractFieldsSchema = z.object({
-  isLease: z.boolean().describe("true only if the document is a residential lease (חוזה שכירות)"),
+  isLease: z.boolean().describe("true only if the document is a residential lease (חוזה שכירות), or an addendum or extension of one (נספח, הארכה)"),
   address: text("Street and house number of the rented apartment, without the city"),
   city: text("City of the rented apartment"),
   unit: text("Apartment number / floor designation, as written"),
@@ -28,7 +28,6 @@ export const ContractFieldsSchema = z.object({
       z.object({
         name: z.string().describe("Tenant full name"),
         phone: text("Tenant phone, as written"),
-        idNumber: text("Tenant ID number (ת.ז.), as written"),
       }),
     )
     .describe("Every tenant (השוכר / השוכרים) named in the contract; empty if none"),
@@ -50,13 +49,37 @@ export const ContractFieldsSchema = z.object({
       }),
     )
     .describe("Every security / guarantee in the contract; empty if none"),
+  // The builder's warranty (lib/ai/contract-extract.ts fills these from `bedek` below). Drafts read before 1.2027 don't have them.
+  bedekStart: z.string().nullable().optional(),
+  bedekEnd: z.string().nullable().optional(),
+  /** Set only when bedekEnd was worked out from it. */
+  bedekMonths: z.number().nullable().optional(),
+  bedekContractorName: z.string().nullable().optional(),
+  bedekContractorPhone: z.string().nullable().optional(),
 });
 
-/** What Claude is asked for: the same fields, with every one required. */
-export const ContractReadSchema = ContractFieldsSchema.extend({
+// One nullable object with plain strings inside ("" = not written), not five nullable fields: the API refuses a schema
+// with more than 16 nullable fields in all.
+export const BedekReadSchema = z.object({
+  start: z.string().describe('First day of the warranty (usually the day the apartment was handed over by the builder). YYYY-MM-DD, or ""'),
+  end: z.string().describe('Last day of the warranty. YYYY-MM-DD, or "" when no date is written'),
+  months: z.number().describe("Length of the warranty in months, when a length is written and not a last day; else 0"),
+  contractorName: z.string().describe('The builder or contractor responsible for repairs in the warranty, or ""'),
+  contractorPhone: z.string().describe('Their phone, as written, or ""'),
+});
+
+/** What Claude is asked for: the same fields, with every one required, and the warranty as one object. */
+export const ContractReadSchema = ContractFieldsSchema.omit({
+  bedekStart: true,
+  bedekEnd: true,
+  bedekMonths: true,
+  bedekContractorName: true,
+  bedekContractorPhone: true,
+}).extend({
   optionNoticeBefore: NoticePeriodSchema.nullable().describe(
     "How long before the end of the lease the notice must be given, when the contract writes a period and not a date",
   ),
+  bedek: BedekReadSchema.nullable().describe("The builder's warranty period of the apartment (תקופת בדק / שנת בדק), or null if the document says nothing about it"),
 });
 
 export type ContractFields = z.infer<typeof ContractFieldsSchema>;
@@ -123,7 +146,6 @@ export const ApprovedContractSchema = z
         z.object({
           name: z.string().trim().min(1, "חסר שם דייר").max(120),
           phone: optionalText(40),
-          idNumber: optionalText(20),
         }),
       )
       .max(10),
@@ -141,10 +163,18 @@ export const ApprovedContractSchema = z
         }),
       )
       .max(10),
+    bedekStart: optionalDate,
+    bedekEnd: optionalDate,
+    bedekContractorName: optionalText(120),
+    bedekContractorPhone: optionalText(40),
   })
   .refine((f) => !f.startDate || !f.endDate || f.startDate <= f.endDate, {
     message: "תאריך הסיום לפני תאריך ההתחלה",
     path: ["endDate"],
+  })
+  .refine((f) => !f.bedekStart || !f.bedekEnd || f.bedekStart <= f.bedekEnd, {
+    message: "סוף תקופת הבדק לפני ההתחלה",
+    path: ["bedekEnd"],
   });
 
 export type ApprovedContract = z.output<typeof ApprovedContractSchema>;
