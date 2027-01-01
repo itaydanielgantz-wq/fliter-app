@@ -9,6 +9,11 @@ function lines(...parts: (string | null | false | undefined)[]): string {
   return parts.filter((p): p is string => typeof p === "string").join("\n");
 }
 
+/** wa.me can't attach files, so the photos go as a link that opens without a sign-in (app/f/[token]). */
+function photoLines(url: string | null | undefined): (string | null)[] {
+  return url ? ["תמונות של התקלה:", url] : [];
+}
+
 export function vendorMessage({
   vendorName,
   address,
@@ -17,6 +22,7 @@ export function vendorMessage({
   description,
   tenantName,
   tenantPhone,
+  photosUrl,
 }: {
   vendorName: string;
   address: string;
@@ -25,12 +31,14 @@ export function vendorMessage({
   description: string;
   tenantName: string;
   tenantPhone: string;
+  photosUrl?: string | null;
 }): string {
   return lines(
     `היי ${vendorName}, מה שלומך?`,
     "יש לנו תקלה ונשמח שתטפל בה:",
     `כתובת: ${formatAddress({ address, unit, city })}`,
     `מה קרה: ${description}`,
+    ...photoLines(photosUrl),
     `הדייר/ת: ${tenantName}, טלפון ${tenantPhone}`,
     "אפשר לתאם איתם ישירות, ותעדכן אותנו מתי אתה מגיע ומה המחיר המשוער.",
     "תודה רבה!",
@@ -82,14 +90,17 @@ export function bedekContractorMessage({
   contractorName,
   address,
   description,
+  photosUrl,
 }: {
   contractorName: string;
   address: string;
   description: string;
+  photosUrl?: string | null;
 }): string {
   return lines(
     `שלום ${contractorName},`,
     `בדירה ב${address}, שנמצאת בתקופת הבדק, התגלתה תקלה: ${description}.`,
+    ...photoLines(photosUrl),
     "נשמח שתתאמו הגעה לתיקון במסגרת הבדק.",
     "תודה!",
     SIGNATURE,

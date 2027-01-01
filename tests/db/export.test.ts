@@ -3,7 +3,7 @@ import { EXPORT_TABLES } from "@/lib/export/tables";
 import { localSupabaseEnv } from "./env";
 
 // Owners' approval limit has not been used since migration 0008 (it is on the apartment).
-const NOT_EXPORTED = ["owners.approval_limit", "posting_link.id", "posting_link.token"];
+const NOT_EXPORTED = ["owners.approval_limit", "posting_link.id", "posting_link.token", "tickets.photo_token"];
 
 it("the export has every table and every column of the public schema", async () => {
   const { url, serviceRoleKey } = localSupabaseEnv();

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 // One look everywhere (DESIGN.md "Glass"): every card and every action button on Li's and Tal's screens has <Glass> as
 // its first child. The tenant link and the Muse page stay light, without it; .btn-danger keeps its red outline.
-const LIGHT = [/^app\/t\//, /^app\/muse\//, /^app\/global-error\.tsx$/];
+const LIGHT = [/^app\/t\//, /^app\/muse\//, /^app\/f\//, /^app\/global-error\.tsx$/];
 const files = ["app", "components"]
   .flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((f) => join(dir, f)))
   .filter((f) => f.endsWith(".tsx") && !f.includes("liquid-glass") && !LIGHT.some((l) => l.test(f)));
