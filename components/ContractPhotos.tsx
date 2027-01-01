@@ -9,6 +9,10 @@ export type ContractPhoto = PhotoPage & { id: string; url: string };
 /** A lease is rarely longer, and the file has to stay under the upload limit. */
 const MAX_PAGES = 30;
 
+/** Without `capture` (no picker forces the camera), Chrome on Android 14 and up offers only the gallery for "image/*".
+ *  A second, made-up type brings its camera choice back. A file that is not a photo is refused in toPhotoPage. */
+const CAMERA_ACCEPT = "image/*,android/allowCamera";
+
 /** "חוזה מצולם": photograph a contract page after page, or pick its photos. They make one contract, in this order. */
 export function ContractPhotos({
   pages,
@@ -62,8 +66,7 @@ export function ContractPhotos({
           <input
             id={`${id}-camera`}
             type="file"
-            accept="image/*"
-            capture="environment"
+            accept={CAMERA_ACCEPT}
             className="visually-hidden file-pick-input"
             disabled={off}
             onChange={add}

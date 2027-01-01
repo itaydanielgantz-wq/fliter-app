@@ -15,7 +15,8 @@ test("photographed pages make one contract, in order, and a page can be removed"
   const started = new Date(Date.now() - 1000).toISOString();
   await page.goto("/contracts/new");
   const camera = page.getByLabel("צילום עמוד");
-  await expect(camera).toHaveAttribute("capture", "environment");
+  // No picker forces the camera (file-pickers.spec.ts); the extra type keeps the camera offered on Android 14 and up.
+  await expect(camera).toHaveAttribute("accept", "image/*,android/allowCamera");
   const pages = page.getByRole("list", { name: "עמודי החוזה" }).getByRole("listitem");
   await expect(async () => {
     await camera.setInputFiles(PHOTO);
