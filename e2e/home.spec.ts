@@ -64,7 +64,9 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     await expect(chart.getByRole("listitem").first()).toHaveClass(/is-current/);
     await expect(chart.locator(".bar-tag")).toHaveCount(1);
     await expect(section(page, "הכנסה צפויה לפי חודש")).toContainText("ההיסטוריה נבנית מהחודש");
-    await expect(section(page, "הכנסה צפויה לפי חודש")).not.toContainText("%");
+    // The only percent on the card is the year's target (e2e/target.spec.ts).
+    await expect(chart).not.toContainText("%");
+    await expect(page.locator(".income-figure")).not.toContainText("%");
 
     // Leases ending: bialik, nobody asked the tenant yet; dizengoff (355 days) is not there.
     const ending = tile(page, "דירות לפני סיום חוזה");

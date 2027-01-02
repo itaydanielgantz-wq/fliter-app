@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const [command, dir] = args.filter((a) => !a.startsWith("--"));
 
 /** The primary key: id, except for the monthly and the posting tables. Reading in its order keeps the pages stable. */
-const KEYS: Partial<Record<Table, string[]>> = { monthly_targets: ["month"], month_rents: ["month", "property_id"], listings: ["property_id"], promotion_approvals: ["post_key"], reels: ["property_id"] };
+const KEYS: Partial<Record<Table, string[]>> = { monthly_targets: ["month"], yearly_targets: ["year"], month_rents: ["month", "property_id"], listings: ["property_id"], promotion_approvals: ["post_key"], reels: ["property_id"] };
 const keyOf = (table: Table) => KEYS[table] ?? ["id"];
 
 async function readAll(client: SupabaseClient, table: Table): Promise<Row[]> {

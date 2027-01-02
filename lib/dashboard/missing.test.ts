@@ -5,6 +5,7 @@ const apt = (more: Partial<GapApartment> = {}): GapApartment => ({
   id: "p1",
   status: "occupied",
   management_fee: 300,
+  management_percent: null,
   asking_price: null,
   vacant_since: null,
   bedek_end: "2027-01-01",

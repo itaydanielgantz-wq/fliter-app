@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Glass } from "@/components/Glass";
+import { Icon } from "@/components/Icon";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -36,12 +37,13 @@ export default async function VendorsPage({
     <AppShell current="/vendors" user={user}>
       <header className="page-header">
         <h1>ספקים</h1>
-        {/* The top bar's "+ חדש" is hidden on a phone. */}
+        {/* The top bar's "+ חדש" is hidden on a phone: here it opens the same menu (AppShell's #new-menu). */}
         <div className="btn-row phone-only">
-          <Link className="btn btn-primary" href="/vendors/new">
+          <button type="button" className="btn btn-primary" popoverTarget="new-menu" aria-haspopup="menu">
             <Glass kind="action" />
-            + ספק חדש
-          </Link>
+            <Icon name="plus" />
+            חדש
+          </button>
         </div>
       </header>
 

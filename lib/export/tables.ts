@@ -23,6 +23,7 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["status", "סטטוס"],
       ["approval_limit", "סף אישור"],
       ["management_fee", "דמי ניהול לחודש"],
+      ["management_percent", "דמי ניהול (% משכר הדירה)"],
       ["bedek_start", "תחילת בדק"],
       ["bedek_end", "סוף בדק"],
       ["bedek_contractor_name", "קבלן בדק"],
@@ -122,6 +123,10 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["updated_at", "עודכן"],
       ["updated_by", "עודכן על ידי"],
     ],
+  },
+  {
+    name: "yearly_targets",
+    columns: [["year", "שנה"], ["rent", "יעד הכנסה שנתי"], ["updated_at", "עודכן"], ["updated_by", "עודכן על ידי"]],
   },
   {
     name: "reminders",

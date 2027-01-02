@@ -13,6 +13,8 @@ import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, typ
 import { renewalMessage, tenantGreetingMessage } from "@/lib/messages/templates";
 import { toWaNumber, waLink } from "@/lib/whatsapp/link";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
+import { dayText, instantDayText } from "@/lib/dates";
+import { monthlyFee } from "@/lib/properties/fee";
 import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
@@ -47,13 +49,7 @@ type Lease = {
 };
 
 function formatDate(date: string | null): string {
-  if (!date) return "לא ידוע";
-  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "UTC" }).format(d);
-}
-
-function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "Asia/Jerusalem" }).format(new Date(iso));
+  return dayText(date) || "לא ידוע";
 }
 
 function formatMoney(v: number | string | null): string | null {
@@ -102,7 +98,7 @@ export default async function PropertyCardPage({
   const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
     supabase
       .from("properties")
-      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
+      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, management_percent, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -126,6 +122,10 @@ export default async function PropertyCardPage({
   const owner = one(property.owners as Owner | Owner[] | null);
   const lease = ((leaseRows ?? []) as Lease[])[0] ?? null;
   const today = todayInIsrael();
+  const fee = monthlyFee(
+    { management_fee: property.management_fee as number | null, management_percent: property.management_percent as number | null },
+    lease?.rent ?? null,
+  );
   const reminders = lease ? leaseReminders(lease, today) : [];
   const bedek = inBedek(
     { bedek_start: property.bedek_start as string | null, bedek_end: property.bedek_end as string | null },
@@ -358,9 +358,19 @@ export default async function PropertyCardPage({
               </dd>
               <dt>דמי ניהול</dt>
               <dd>
-                {formatMoney(property.management_fee as number | string | null) ? (
+                {property.management_percent !== null && property.management_fee === null ? (
                   <>
-                    <span className="ltr">{formatMoney(property.management_fee as number | string)}</span> לחודש
+                    <span className="ltr">{Number(property.management_percent)}%</span> משכר הדירה
+                    {fee === null ? null : (
+                      <>
+                        {" · "}
+                        <span className="ltr">{formatMoney(fee)}</span> לחודש
+                      </>
+                    )}
+                  </>
+                ) : fee !== null ? (
+                  <>
+                    <span className="ltr">{formatMoney(fee)}</span> לחודש
                   </>
                 ) : (
                   <span className="muted">לא ידוע</span>
@@ -477,7 +487,7 @@ export default async function PropertyCardPage({
                 {documents.map((d) => (
                   <li key={d.id} className="btn-row" style={{ alignItems: "center" }}>
                     <span>
-                      {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{formatDateTime(d.uploaded_at)}</span>
+                      {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{instantDayText(d.uploaded_at)}</span>
                     </span>
                     <a className="btn btn-primary" href={`/api/contract-file/${d.id}`} target="_blank" rel="noopener noreferrer">
                       <Glass kind="action" />
@@ -526,7 +536,7 @@ export default async function PropertyCardPage({
             <ul className="photo-grid">
               {photos.map((p) => {
                 const url = urlByPath.get(p.path);
-                const alt = `תמונת ${PHOTO_KIND_LABELS[p.kind] ?? ""} מ-${formatDateTime(p.taken_at)}`;
+                const alt = `תמונת ${PHOTO_KIND_LABELS[p.kind] ?? ""} מ-${instantDayText(p.taken_at)}`;
                 return (
                   <li key={p.id}>
                     {url ? (
@@ -564,7 +574,7 @@ export default async function PropertyCardPage({
                   {tickets.map((t) => (
                     <tr key={t.id}>
                       <td data-label="נפתחה">
-                        <span className="ltr">{formatDateTime(t.created_at)}</span>
+                        <span className="ltr">{instantDayText(t.created_at)}</span>
                       </td>
                       <td data-label="תחום">{t.category}</td>
                       <td data-label="תיאור">{t.description ?? ""}</td>
