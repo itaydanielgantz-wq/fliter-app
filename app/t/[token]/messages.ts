@@ -3,8 +3,13 @@ import type { UploadCheck } from "@/lib/tenant/limits";
 
 export const LINK_INVALID = "הקישור לא תקין";
 export const LINK_ENDED = "הקישור כבר לא פעיל, דברו עם טל ולי";
-export const PHONE_MESSAGES = {
+export const ENTRY_MESSAGES = {
   mismatch: "המספר לא מתאים לקישור הזה. בדקו אותו, או דברו עם טל ולי",
+  wrongCode: "הקוד לא נכון. נסו שוב, או דברו עם טל ולי כדי לאפס אותו",
+  exists: "כבר נבחר קוד למספר הזה. הקלידו אותו, או דברו עם טל ולי כדי לאפס אותו",
+  shape: "הקוד צריך להיות 6 ספרות",
+  weak: "הקוד הזה קל מדי לניחוש. בחרו קוד אחר, בלי רצף ובלי חלק ממספר הטלפון",
+  differs: "שני הקודים לא זהים. הקלידו את אותו קוד פעמיים",
   rate: "יותר מדי ניסיונות. נסו שוב בעוד שעה או התקשרו לטל ולי",
   ended: LINK_ENDED,
   error: "משהו השתבש. נסו שוב או התקשרו לטל ולי",
@@ -22,7 +27,7 @@ export const PHOTOS_TOO_BIG_TOGETHER = "התמונות כבדות מדי לשל�
 
 export const SUBMIT_MESSAGES = {
   token: LINK_INVALID,
-  phone: "צריך להקליד שוב את מספר הטלפון. רעננו את הדף",
+  phone: "צריך להיכנס שוב עם הטלפון והקוד. רעננו את הדף",
   ended: LINK_ENDED,
   rate: "שלחתם הרבה תקלות בשעה האחרונה, נסו שוב מאוחר יותר או התקשרו לטל ולי",
   form: "בחרו סוג תקלה וכתבו מה קרה",

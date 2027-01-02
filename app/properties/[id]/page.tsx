@@ -22,6 +22,7 @@ import { phoneKey } from "@/lib/tenant/phone";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { PropertyPhotoUpload } from "./photos";
 import { markRenewalAsked, setRenewalStatus } from "./renewal-actions";
+import { TenantCodeReset } from "./tenant-code";
 import { TenantLink } from "./tenant-link";
 import { OwnerPhone, TenantPhone } from "./tenant-phone";
 
@@ -138,6 +139,9 @@ export default async function PropertyCardPage({
   const showRenewal = Boolean(lease && (endReminder || renewal));
   const renewalWhy = endReminder ? renewalAttention(endReminder.daysLeft, renewal) : null;
   const tenants = lease?.lease_tenants ?? [];
+  // Who already chose a code for the tenant link, by phone. The code itself can't be read here (migration 0024).
+  const { data: codes } = lease ? await supabase.from("tenant_codes").select("phone_key").eq("lease_id", lease.id) : { data: null };
+  const codeKeys = new Set<string | null>((codes ?? []).map((c) => c.phone_key as string));
   const guarantees = lease?.guarantees ?? [];
   const documents = [...(lease?.lease_documents ?? [])].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
   const tickets = (ticketRows ?? []) as { id: string; category: string; description: string | null; status: string; created_at: string }[];
@@ -507,8 +511,8 @@ export default async function PropertyCardPage({
         {lease && (
           <Section id="tenant-link" title="קישור לדייר">
             <p className="muted" style={{ margin: 0 }}>
-              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו. בכניסה הראשונה הוא מקליד את מספר הטלפון שלו, ורק מספר של דייר
-              בדירה הזו פותח את הקישור.
+              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו. בכניסה הראשונה הוא מקליד את מספר הטלפון שלו ובוחר קוד
+              קבוע, ובכל כניסה אחר כך הוא מקליד את המספר ואת הקוד. רק מספר של דייר בדירה הזו פותח את הקישור.
             </p>
             <TenantLink
               leaseId={lease.id}
@@ -519,6 +523,11 @@ export default async function PropertyCardPage({
               city={property.city as string}
               tenants={tenants.map((t) => ({ name: t.name, phone: t.phone }))}
             />
+            {tenants
+              .filter((t) => codeKeys.has(phoneKey(t.phone)))
+              .map((t) => (
+                <TenantCodeReset key={t.id} tenantId={t.id} name={t.name} />
+              ))}
           </Section>
         )}
 
