@@ -37,8 +37,8 @@ async function shellCounts(): Promise<ShellCounts> {
   try {
     const supabase = await createClient();
     const [tickets, apartments] = await Promise.all([
-      supabase.from("tickets").select("id, status").neq("status", "closed").order("created_at"),
-      supabase.from("properties").select("id", { count: "exact", head: true }),
+      supabase.from("tickets").select("id, status, properties!inner(archived_at)").is("properties.archived_at", null).neq("status", "closed").order("created_at"),
+      supabase.from("properties").select("id", { count: "exact", head: true }).is("archived_at", null),
     ]);
     const rows = tickets.error ? null : ((tickets.data ?? []) as OpenFault[]);
     const byStatus = rows

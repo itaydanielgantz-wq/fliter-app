@@ -37,7 +37,8 @@ export async function loadApartmentOptions(supabase: SupabaseClient, only?: { st
   const { data } = await supabase
     .from("properties")
     .select(`${APARTMENT_LABEL_COLUMNS}, status, leases(lease_tenants(name))`)
-    .eq("leases.status", "active");
+    .eq("leases.status", "active")
+    .is("archived_at", null);
   const rows = (data ?? []) as unknown as (LabelColumns & { status: string })[];
   const shown = new Set(rows.filter((p) => !only || p.status === only.status).map((p) => p.id));
   return apartmentOptions(rows.map(toApartmentRow)).filter((o) => shown.has(o.id));

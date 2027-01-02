@@ -17,6 +17,13 @@ export const SEED_USERS = {
     password: "seed-password-li",
     name: "לי",
   },
+  /** App user with the role "admin": the only one who can delete an archived apartment for good. */
+  itay: {
+    id: "00000000-0000-4000-8000-0000000000a4",
+    email: "itay@users.fliter.internal",
+    password: "seed-password-itay",
+    name: "איתי",
+  },
   /** Signed-in auth user who is NOT in app_users ("אין לך גישה"). */
   stranger: {
     id: "00000000-0000-4000-8000-0000000000a3",

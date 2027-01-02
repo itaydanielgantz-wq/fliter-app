@@ -28,6 +28,7 @@ const DAY_MS = 86_400_000;
 type Owner = { name: string; phone: string | null };
 type Property = {
   id: string;
+  archived_at: string | null;
   address: string;
   city: string;
   unit: string | null;
@@ -106,7 +107,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { data: row } = await supabase
     .from("tickets")
     .select(
-      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, photo_token, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, address, city, unit, floor, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
+      "id, property_id, category, description, status, vendor_id, estimated_cost, owner_approved_at, owner_approval_note, scheduled_at, vendor_cost, payer, owner_charge, commission, opened_by, photo_token, urgency, triage, triage_confirmed_at, created_at, closed_at, properties(id, archived_at, address, city, unit, floor, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, owners(name, phone)), leases(id, lease_tenants(name, phone))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -133,6 +134,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const tenant = lease?.lease_tenants?.[0] ?? null; // the lease's first tenant
   const status = ticket.status as TicketStatus;
   const closed = status === "closed";
+  const archived = property.archived_at !== null;
   const now = new Date().toISOString();
   const today = todayInIsrael();
   const createdOn = todayInIsrael(new Date(ticket.created_at));
@@ -214,7 +216,12 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       </header>
 
       <div className="stack">
-        {bedek && (
+        {archived && (
+          <p className="notice" role="note">
+            הדירה בארכיון, ולכן התקלה לצפייה בלבד.
+          </p>
+        )}
+        {bedek && !archived && (
           <aside className="notice notice-warning stack" role="note" aria-label="תקופת בדק">
             <p style={{ margin: 0 }}>
               <strong>הדירה בתקופת בדק.</strong> תקלות בנייה עוברות לקבלן
@@ -306,6 +313,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           )}
         </Section>
 
+        {/* The management ended with the fault open: there is nothing left to do with it here. */}
+        {archived && !closed ? null : (
+        <>
         {!closed && (
           <Section id="resolve" title="פתרתי בשיחה">
             <p className="muted" style={{ margin: 0 }}>
@@ -422,6 +432,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             />
           )}
         </Section>
+        </>
+        )}
 
         <Section id="timeline" title="ציר זמן">
           {events.length ? (

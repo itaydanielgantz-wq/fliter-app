@@ -20,6 +20,7 @@ export const TABLES = [
   "yearly_targets",
   "reminders",
   "month_rents",
+  "month_rents_removed",
   "listings",
   "promotion_approvals",
   "reels",

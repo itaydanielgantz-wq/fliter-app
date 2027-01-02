@@ -18,13 +18,14 @@ type PropertyRef = {
   unit: string | null;
   floor: string | null;
 };
+type FoundProperty = PropertyRef & { archived_at: string | null };
 type TenantRow = {
   id: string;
   name: string;
   phone: string | null;
   leases:
-    | { status: string; properties: PropertyRef | PropertyRef[] | null }
-    | { status: string; properties: PropertyRef | PropertyRef[] | null }[]
+    | { status: string; properties: FoundProperty | FoundProperty[] | null }
+    | { status: string; properties: FoundProperty | FoundProperty[] | null }[]
     | null;
 };
 type VendorRow = {
@@ -66,7 +67,7 @@ export default async function SearchPage({
   const user = await requireAppUser();
   const q = normalizeQuery((await searchParams).q);
 
-  let properties: PropertyRef[] = [];
+  let properties: FoundProperty[] = [];
   let tenants: TenantRow[] = [];
   let vendors: VendorRow[] = [];
   let failed = false;
@@ -76,17 +77,17 @@ export default async function SearchPage({
     // (lib/search/query.ts), and separate filters avoid building a PostgREST `or=` string from user text.
     const supabase = await createClient();
     const pattern = ilikePattern(q);
-    const tenantSelect = "id, name, phone, leases(status, properties(id, address, city, unit, floor))";
+    const tenantSelect = "id, name, phone, leases(status, properties(id, address, city, unit, floor, archived_at))";
     const [byAddress, byCity, byName, byPhone, vendorRows] = await Promise.all([
       supabase
         .from("properties")
-        .select("id, address, city, unit, floor")
+        .select("id, address, city, unit, floor, archived_at")
         .ilike("address", pattern)
         .order("address")
         .limit(LIMIT),
       supabase
         .from("properties")
-        .select("id, address, city, unit, floor")
+        .select("id, address, city, unit, floor, archived_at")
         .ilike("city", pattern)
         .order("address")
         .limit(LIMIT),
@@ -97,7 +98,7 @@ export default async function SearchPage({
       supabase.from("vendors").select("id, name, phone, trades").order("name"),
     ]);
     failed = [byAddress, byCity, byName, byPhone, vendorRows].some((r) => r.error);
-    properties = uniqueById(byAddress.data as PropertyRef[] | null, byCity.data as PropertyRef[] | null);
+    properties = uniqueById(byAddress.data as FoundProperty[] | null, byCity.data as FoundProperty[] | null);
     tenants = uniqueById(byName.data as TenantRow[] | null, byPhone.data as TenantRow[] | null);
     const needle = q.toLocaleLowerCase("he");
     vendors = ((vendorRows.data ?? []) as VendorRow[])
@@ -138,6 +139,7 @@ export default async function SearchPage({
                 {properties.map((p) => (
                   <li key={p.id}>
                     <Link href={`/properties/${p.id}`}>{formatAddress(p)}</Link>
+                    {p.archived_at && <span className="muted">בארכיון</span>}
                   </li>
                 ))}
               </Group>
@@ -159,6 +161,7 @@ export default async function SearchPage({
                         <span className="muted">דירה לא ידועה</span>
                       )}
                       {lease?.status === "ended" && <span className="muted">חוזה שהסתיים</span>}
+                      {p?.archived_at && <span className="muted">בארכיון</span>}
                     </li>
                   );
                 })}

@@ -28,7 +28,8 @@ export async function contractApartments(supabase: SupabaseClient): Promise<Cont
     .select(
       `${APARTMENT_LABEL_COLUMNS}, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, leases(status, start_date, end_date, rent, option_months, option_notice_date, lease_tenants(name), lease_documents(kind))`,
     )
-    .eq("leases.status", "active");
+    .eq("leases.status", "active")
+    .is("archived_at", null);
   if (error) return null;
   const byId = new Map(((data ?? []) as unknown as Row[]).map((p) => [p.id, p]));
   const rows = [...byId.values()].map(toApartmentRow);

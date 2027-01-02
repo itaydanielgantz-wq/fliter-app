@@ -22,6 +22,7 @@ export async function apartmentForEdit(supabase: SupabaseClient, id: string): Pr
         "address, city, unit, owner_id, approval_limit, management_fee, management_percent, asking_price, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, vacant_since",
       )
       .eq("id", id)
+      .is("archived_at", null)
       .maybeSingle(),
     supabase
       .from("leases")

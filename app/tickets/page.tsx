@@ -80,7 +80,8 @@ export default async function TicketsPage({
   const supabase = await createClient();
   let query = supabase
     .from("tickets")
-    .select("id, property_id, category, description, status, opened_by, created_at, scheduled_at, properties(id, address, city, unit, floor), vendors(name), ticket_events(at)")
+    .select("id, property_id, category, description, status, opened_by, created_at, scheduled_at, properties!inner(id, address, city, unit, floor), vendors(name), ticket_events(at)")
+    .is("properties.archived_at", null)
     .order("created_at", { ascending: false })
     // Only the newest line of each timeline: when something was last done.
     .order("at", { referencedTable: "ticket_events", ascending: false })

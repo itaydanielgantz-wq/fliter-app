@@ -7,7 +7,7 @@
 set time zone 'Asia/Jerusalem';
 
 -- ---------------------------------------------------------------------------
--- Auth users: Tal and Li (app users) and a stranger (signed in, NOT an app user).
+-- Auth users: Tal, Li and the admin Itay (app users) and a stranger (signed in, NOT an app user).
 -- Passwords are for tests only; the username is the part before the @ (lib/username.ts).
 -- ---------------------------------------------------------------------------
 
@@ -25,6 +25,7 @@ select
 from (values
   ('00000000-0000-4000-8000-0000000000a1'::uuid, 'tal@users.fliter.internal', 'seed-password-tal'),
   ('00000000-0000-4000-8000-0000000000a2'::uuid, 'li@users.fliter.internal', 'seed-password-li'),
+  ('00000000-0000-4000-8000-0000000000a4'::uuid, 'itay@users.fliter.internal', 'seed-password-itay'),
   ('00000000-0000-4000-8000-0000000000a3'::uuid, 'stranger@users.fliter.internal', 'seed-password-stranger')
 ) as u (id, email, password);
 
@@ -37,12 +38,14 @@ from auth.users u
 where u.id in (
   '00000000-0000-4000-8000-0000000000a1',
   '00000000-0000-4000-8000-0000000000a2',
-  '00000000-0000-4000-8000-0000000000a3'
+  '00000000-0000-4000-8000-0000000000a3',
+  '00000000-0000-4000-8000-0000000000a4'
 );
 
 insert into public.app_users (user_id, name, role) values
   ('00000000-0000-4000-8000-0000000000a1', 'טל', 'tal'),
-  ('00000000-0000-4000-8000-0000000000a2', 'לי', 'li');
+  ('00000000-0000-4000-8000-0000000000a2', 'לי', 'li'),
+  ('00000000-0000-4000-8000-0000000000a4', 'איתי', 'admin');
 
 -- ---------------------------------------------------------------------------
 -- Owners
