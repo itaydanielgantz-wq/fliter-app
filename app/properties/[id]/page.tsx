@@ -20,6 +20,7 @@ import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type Propert
 import { createClient } from "@/lib/supabase/server";
 import { phoneKey } from "@/lib/tenant/phone";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
+import { RestoreButton } from "../archive/buttons";
 import { PropertyPhotoUpload } from "./photos";
 import { markRenewalAsked, setRenewalStatus } from "./renewal-actions";
 import { TenantCodeReset } from "./tenant-code";
@@ -90,7 +91,7 @@ export default async function PropertyCardPage({
 }) {
   const user = await requireAppUser();
   const { id } = await params;
-  const { saved, renewed, ended, updated } = await searchParams;
+  const { saved, renewed, ended, updated, restored } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   // RLS client (signed-in app user) for everything, including signed URLs from the private bucket.
@@ -98,7 +99,7 @@ export default async function PropertyCardPage({
   const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
     supabase
       .from("properties")
-      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, management_percent, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
+      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, archived_at, approval_limit, management_fee, management_percent, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -107,7 +108,8 @@ export default async function PropertyCardPage({
         "id, start_date, end_date, rent, option_months, option_notice_date, option_terms, status, renewal_status, token, lease_tenants(id, name, phone), guarantees(id, kind, amount, notes, returned), lease_documents(id, kind, uploaded_at)",
       )
       .eq("property_id", id)
-      .eq("status", "active")
+      // An archived apartment shows the contract it had when its management ended.
+      .in("status", ["active", "archived"])
       .order("created_at", { ascending: false })
       .limit(1),
     supabase.from("property_photos").select("id, path, kind, taken_at").eq("property_id", id).order("taken_at", { ascending: false }),
@@ -122,11 +124,12 @@ export default async function PropertyCardPage({
   const owner = one(property.owners as Owner | Owner[] | null);
   const lease = ((leaseRows ?? []) as Lease[])[0] ?? null;
   const today = todayInIsrael();
+  const archivedAt = property.archived_at as string | null;
   const fee = monthlyFee(
     { management_fee: property.management_fee as number | null, management_percent: property.management_percent as number | null },
     lease?.rent ?? null,
   );
-  const reminders = lease ? leaseReminders(lease, today) : [];
+  const reminders = lease && !archivedAt ? leaseReminders(lease, today) : [];
   const bedek = inBedek(
     { bedek_start: property.bedek_start as string | null, bedek_end: property.bedek_end as string | null },
     today,
@@ -136,7 +139,7 @@ export default async function PropertyCardPage({
   // Lease renewal (90/60 days before the end): shown while the end is near or a status was recorded.
   const endReminder = reminders.find((r) => r.kind === "end90" || r.kind === "end60") ?? null;
   const renewal: RenewalStatus | null = lease && isRenewalStatus(lease.renewal_status) ? lease.renewal_status : null;
-  const showRenewal = Boolean(lease && (endReminder || renewal));
+  const showRenewal = Boolean(lease && !archivedAt && (endReminder || renewal));
   const renewalWhy = endReminder ? renewalAttention(endReminder.daysLeft, renewal) : null;
   const tenants = lease?.lease_tenants ?? [];
   // Who already chose a code for the tenant link, by phone. The code itself can't be read here (migration 0024).
@@ -160,6 +163,15 @@ export default async function PropertyCardPage({
         <h1>
           {formatAddress(property as AddressParts)}
         </h1>
+        {archivedAt ? (
+          <div className="btn-row">
+            <RestoreButton propertyId={property.id as string} />
+            <Link className="btn btn-secondary" href="/properties/archive">
+              <Glass kind="soft" />
+              חזרה לארכיון
+            </Link>
+          </div>
+        ) : (
         <div className="btn-row">
           {!documents.some((d) => d.kind === "contract") && (
             <Link className="btn btn-primary" href={`/contracts/new?property=${property.id as string}`}>
@@ -182,9 +194,21 @@ export default async function PropertyCardPage({
             חזרה לדירות
           </Link>
         </div>
+        )}
       </header>
 
       <div className="stack">
+        {archivedAt && (
+          <p className="notice" role="note">
+            <strong>הדירה בארכיון</strong> מאז <span className="ltr">{instantDayText(archivedAt)}</span>. הניהול הסתיים, והקישור
+            לדייר לא פעיל. הפרטים כאן לצפייה בלבד.
+          </p>
+        )}
+        {restored === "1" && (
+          <p className="notice" role="status">
+            הדירה חזרה לניהול, והקישור לדייר שוב פעיל אם יש חוזה.
+          </p>
+        )}
         {saved === "1" && (
           <p className="notice" role="status">
             החוזה נשמר בכרטיס הדירה, עם הדיירים והבטוחות.
@@ -212,7 +236,11 @@ export default async function PropertyCardPage({
         )}
 
         <p className="status-row">
-          <span className={`status status-${status}`}>{PROPERTY_STATUS_LABELS[status]}</span>
+          {archivedAt ? (
+            <span className="status">בארכיון</span>
+          ) : (
+            <span className={`status status-${status}`}>{PROPERTY_STATUS_LABELS[status]}</span>
+          )}
         </p>
 
         {bedek && (
@@ -353,7 +381,7 @@ export default async function PropertyCardPage({
             ) : (
               <p className="muted">לא ידוע.</p>
             )}
-            {owner && !toWaNumber(owner.phone ?? "") ? (
+            {owner && !archivedAt && !toWaNumber(owner.phone ?? "") ? (
               <OwnerPhone ownerId={owner.id} name={owner.name} phone={owner.phone ?? ""} />
             ) : null}
             <dl className="facts">
@@ -382,13 +410,21 @@ export default async function PropertyCardPage({
                 )}
               </dd>
             </dl>
+            {!archivedAt && (
+              <div className="btn-row">
+                <Link className="btn btn-secondary" href={`/properties/${property.id as string}/archive`}>
+                  <Glass kind="soft" />
+                  סיום ניהול
+                </Link>
+              </div>
+            )}
           </Section>
 
           <Section id="tenants" title="דיירים">
             {tenants.length ? (
               <ul className="stack" style={{ margin: 0, paddingInlineStart: "var(--space-5)" }}>
                 {tenants.map((t) => {
-                  const wa = t.phone ? waLink(t.phone, tenantGreetingMessage({ tenantName: t.name.split(" ")[0] })) : null;
+                  const wa = t.phone && !archivedAt ? waLink(t.phone, tenantGreetingMessage({ tenantName: t.name.split(" ")[0] })) : null;
                   return (
                     <li key={t.id}>
                       {t.name}
@@ -409,7 +445,7 @@ export default async function PropertyCardPage({
                           </a>
                         </>
                       ) : null}
-                      {phoneKey(t.phone) ? null : <TenantPhone tenantId={t.id} name={t.name} phone={t.phone ?? ""} />}
+                      {archivedAt || phoneKey(t.phone) ? null : <TenantPhone tenantId={t.id} name={t.name} phone={t.phone ?? ""} />}
                     </li>
                   );
                 })}
@@ -507,13 +543,13 @@ export default async function PropertyCardPage({
           </Section>
         )}
 
-        {lease && (
+        {lease && !archivedAt && (
           <Section id="ask" title="שאלה על חוזה">
             <AskContract propertyId={property.id as string} />
           </Section>
         )}
 
-        {lease && (
+        {lease && !archivedAt && (
           <Section id="tenant-link" title="קישור לדייר">
             <p className="muted" style={{ margin: 0 }}>
               בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו. בכניסה הראשונה הוא מקליד את מספר הטלפון שלו ובוחר קוד
@@ -559,7 +595,7 @@ export default async function PropertyCardPage({
           ) : (
             <p className="muted">עדיין אין תמונות.</p>
           )}
-          <PropertyPhotoUpload propertyId={property.id as string} />
+          {!archivedAt && <PropertyPhotoUpload propertyId={property.id as string} />}
         </Section>
 
         <Section id="faults" title="היסטוריית תקלות">

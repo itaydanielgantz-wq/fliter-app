@@ -42,6 +42,7 @@ export const EXPORT_TABLES: ExportTable[] = [
       ["contract_note", "הערת חוזה"],
       ["parking_rental", "השכרת חניה"],
       ["has_photos", "יש תמונות"],
+      ["archived_at", "הועברה לארכיון"],
       CREATED,
     ],
   },
@@ -113,6 +114,7 @@ export const EXPORT_TABLES: ExportTable[] = [
     columns: [ID, ["ticket_id", "מזהה תקלה"], ["kind", "סוג"], ["text", "טקסט"], ["at", "זמן"], ["by_user", "מזהה משתמש"]],
   },
   { name: "month_rents", columns: [["month", "חודש"], ["property_id", "מזהה דירה"], ["rent", "שכר דירה צפוי"]] },
+  { name: "month_rents_removed", columns: [["month", "חודש"], ["rent", "שכר דירה של דירות שנמחקו"]] },
   {
     name: "monthly_targets",
     columns: [

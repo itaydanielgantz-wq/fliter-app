@@ -31,6 +31,7 @@ async function voiceApartments(supabase: SupabaseClient): Promise<VoiceApartment
     .from("properties")
     .select(`${APARTMENT_LABEL_COLUMNS}, asking_price, leases(rent, created_at, lease_tenants(name))`)
     .eq("leases.status", "active")
+    .is("archived_at", null)
     .order("created_at", { referencedTable: "leases", ascending: false });
   type Row = LabelColumns & { asking_price: number | null; leases: { rent: number | null }[] };
   const byId = new Map(((data ?? []) as unknown as Row[]).map((p) => [p.id, p]));
@@ -98,8 +99,9 @@ export async function saveNewApartment(input: { address: string; city: string; u
   const { address, city, unit } = read.fields;
 
   const supabase = await createClient();
-  const same = supabase.from("properties").select("id").eq("address", address).eq("city", city);
+  const same = supabase.from("properties").select("id, archived_at").eq("address", address).eq("city", city);
   const { data: existing } = await (unit ? same.eq("unit", unit) : same.is("unit", null)).limit(1);
+  if (existing?.[0]?.archived_at) return error("הדירה הזו נמצאת בארכיון. אפשר להחזיר אותה משם: דירות, ואז ארכיון.");
   if (existing?.length) return error("הדירה הזו כבר קיימת במערכת.");
   const { data, error: failed } = await supabase.rpc("save_apartment", { p_property_id: null, p_fields: read.fields });
   if (failed || typeof data !== "string") return error("לא הצלחנו לשמור את הדירה. נסו שוב.");

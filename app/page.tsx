@@ -11,6 +11,7 @@ import { PopTile } from "@/components/PopTile";
 import { RenewalMessage } from "@/components/RenewalMessage";
 import { finishReminder } from "@/app/voice/actions";
 import { formatAddress } from "@/lib/properties/address";
+import { overdueBefore } from "@/lib/properties/archive";
 import { requireAppUser } from "@/lib/auth";
 import { attentionItems } from "@/lib/dashboard/attention";
 import {
@@ -124,11 +125,12 @@ type RecentRow = {
   property_id: string;
   properties: PropertyRef | PropertyRef[] | null;
 };
+type ReminderProperty = PropertyRef & { archived_at: string | null };
 type EntryRow = DiaryEntry & {
   id: string;
   text: string;
   assignee: Assignee | null;
-  properties: PropertyRef | PropertyRef[] | null;
+  properties: ReminderProperty | ReminderProperty[] | null;
 };
 type EventRow = {
   id: string;
@@ -270,8 +272,9 @@ export default async function HomePage() {
       supabase
         .from("tickets")
         .select(
-          "id, category, description, status, urgency, estimated_cost, scheduled_at, created_at, property_id, properties(id, address, city, unit, floor, owners(name, phone)), ticket_events(at, kind)",
+          "id, category, description, status, urgency, estimated_cost, scheduled_at, created_at, property_id, properties!inner(id, address, city, unit, floor, owners(name, phone)), ticket_events(at, kind)",
         )
+        .is("properties.archived_at", null)
         .neq("status", "closed")
         .order("created_at", { ascending: false })
         .order("at", { referencedTable: "ticket_events", ascending: false })
@@ -286,13 +289,15 @@ export default async function HomePage() {
         .select(
           "id, address, city, unit, floor, status, management_fee, management_percent, asking_price, vacant_since, bedek_end, owners(name, phone)",
         )
+        .is("archived_at", null)
         .order("address"),
     ]);
   const { data: eventRows } = await supabase
     .from("ticket_events")
     .select(
-      "id, kind, text, at, tickets(id, category, properties(id, address, city, unit, floor))",
+      "id, kind, text, at, tickets!inner(id, category, properties!inner(id, address, city, unit, floor))",
     )
+    .is("tickets.properties.archived_at", null)
     .order("at", { ascending: false })
     .limit(ACTIVITY_MAX);
 
@@ -307,17 +312,19 @@ export default async function HomePage() {
     { data: lastMonthRows },
     { count: vendorCount },
     { data: yearRows },
+    { count: archiveOver },
   ] = await Promise.all([
     supabase
       .from("tickets")
       .select(
-        "id, category, created_at, property_id, properties(id, address, city, unit, floor)",
+        "id, category, created_at, property_id, properties!inner(id, address, city, unit, floor)",
       )
+      .is("properties.archived_at", null)
       .gte("created_at", addDays(today, -2 * RECURRING_WINDOW_DAYS)),
     supabase
       .from("reminders")
       .select(
-        "id, text, kind, due_date, due_time, assignee, properties(id, address, city, unit, floor)",
+        "id, text, kind, due_date, due_time, assignee, properties(id, address, city, unit, floor, archived_at)",
       )
       .is("done_at", null),
     supabase
@@ -335,10 +342,14 @@ export default async function HomePage() {
     supabase.rpc("record_month_income"),
     supabase
       .from("month_rents")
-      .select("property_id, rent")
+      .select("property_id, rent, properties(id, address, city, unit, floor)")
       .eq("month", monthStart(addDays(monthStart(today), -1))),
     supabase.from("vendors").select("id", { count: "exact", head: true }),
     supabase.from("yearly_targets").select("year, rent"),
+    // Archived apartments whose seven years are over: only the admin can delete them, so only the admin is reminded.
+    user.isAdmin
+      ? supabase.from("properties").select("id", { count: "exact", head: true }).lt("archived_at", overdueBefore(today))
+      : { count: 0 },
   ]);
   const recurring = recurringFaults(
     (recentRows ?? []) as RecentRow[],
@@ -367,7 +378,10 @@ export default async function HomePage() {
 
   const year = yearProgress(savedMonths ?? [], income, (yearRows ?? []) as YearTargetRow[], today);
 
-  const diary = groupEntries((reminderRows ?? []) as EntryRow[], today);
+  const diary = groupEntries(
+    ((reminderRows ?? []) as EntryRow[]).filter((e) => !one(e.properties)?.archived_at),
+    today,
+  );
   const missing = missingItems({
     apartments: properties.map((p) => ({
       ...p,
@@ -792,7 +806,7 @@ export default async function HomePage() {
             ) : (
               <ul className="dash-list">
                 {made.changes.map((c) => {
-                  const p = properties.find((x) => x.id === c.property_id);
+                  const p = properties.find((x) => x.id === c.property_id) ?? one(lastMonthRows?.find((r) => r.property_id === c.property_id)?.properties ?? null);
                   return (
                     <li key={c.property_id}>
                       <div className="dash-item-main">
@@ -1259,6 +1273,17 @@ export default async function HomePage() {
               count={todo.count}
             >
               <DiaryForm today={today} />
+              {archiveOver ? (
+                <div className="notice btn-row" style={{ alignItems: "center" }}>
+                  <span>
+                    {archiveOver === 1 ? "דירה אחת נמצאת" : `${archiveOver} דירות נמצאות`} בארכיון יותר מ-7 שנים. אפשר להחליט אם למחוק.
+                  </span>
+                  <Link className="btn btn-primary btn-sm" href="/properties/archive">
+                    <Glass kind="action" />
+                    לארכיון
+                  </Link>
+                </div>
+              ) : null}
               {todo.count === 0 ? (
                 <Empty>הכול טופל. אין משהו שמחכה היום.</Empty>
               ) : null}

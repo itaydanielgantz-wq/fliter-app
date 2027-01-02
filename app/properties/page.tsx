@@ -69,6 +69,7 @@ export default async function PropertiesPage({
   const { data, error } = await supabase
     .from("properties")
     .select("id, address, city, unit, floor, status, management_fee, management_percent, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone)), property_photos(path, kind, taken_at, is_cover)")
+    .is("archived_at", null)
     .order("city")
     .order("address");
 
@@ -121,6 +122,10 @@ export default async function PropertiesPage({
             <Glass kind="soft" />
             ייצוא כל הנתונים
           </a>
+          <Link className="btn btn-secondary" href="/properties/archive">
+            <Glass kind="soft" />
+            ארכיון
+          </Link>
           <Link className="btn btn-secondary" href="/contracts/new">
             <Glass kind="soft" />
             חוזה שכירות חדש

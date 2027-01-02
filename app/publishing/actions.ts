@@ -44,6 +44,7 @@ export async function saveAskedRent(propertyId: string, amount: string): Promise
     .update({ asking_price: rent })
     .eq("id", propertyId)
     .eq("status", "vacant")
+    .is("archived_at", null)
     .is("asking_price", null)
     .select("id");
   if (error || !data?.length) return FAILED;

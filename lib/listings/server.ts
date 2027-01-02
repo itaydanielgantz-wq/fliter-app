@@ -23,6 +23,7 @@ export async function vacantListings(supabase: SupabaseClient, id?: string): Pro
     .from("properties")
     .select(LISTING_COLUMNS)
     .eq("status", "vacant")
+    .is("archived_at", null)
     .eq("property_photos.kind", "listing")
     .order("taken_at", { referencedTable: "property_photos" });
   if (id) query = query.eq("id", id);

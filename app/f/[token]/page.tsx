@@ -14,7 +14,8 @@ const loadPhotos = cache(async (token: string): Promise<string[]> => {
   const admin = createAdminClient();
   const { data } = await admin
     .from("tickets")
-    .select("ticket_photos(path)")
+    .select("ticket_photos(path), properties!inner(archived_at)")
+    .is("properties.archived_at", null)
     .eq("photo_token", token)
     .neq("status", "closed")
     .maybeSingle();

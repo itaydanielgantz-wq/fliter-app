@@ -34,7 +34,7 @@ export async function findLeaseByToken(admin: SupabaseClient, token: string): Pr
   return {
     id: data.id as string,
     propertyId: data.property_id as string,
-    status: data.status === "ended" ? "ended" : "active",
+    status: data.status === "active" ? "active" : "ended",
     address: p.address,
     city: p.city,
     unit: p.unit,
