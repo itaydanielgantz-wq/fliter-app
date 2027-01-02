@@ -56,6 +56,7 @@ test("the dashboard shows the portfolio, the bialik lease ending and today's fau
     // The portfolio: a dial with the occupancy, and the counts in words.
     const portfolio = section(page, "התיק שלך", false);
     await expect(portfolio.getByRole("img", { name: /תפוסה/ })).toBeVisible();
+    await expect(portfolio.locator(".dial-arc-ending").first()).toBeVisible(); // bialik's lease is about to end
     await expect(portfolio.getByRole("listitem").filter({ hasText: "פנויות" })).toBeVisible();
 
     // Income by month: this month first, and room for the next five. No past was invented, and no percent against it.

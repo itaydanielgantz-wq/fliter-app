@@ -295,7 +295,7 @@ Below 1024px the cards stack in the order below. Where the list below says dots,
    - "בהמשך": later diary entries; not in the count.
    A fault appears once. Each row has a status pill under its text and **one** lime button: "לטפל", "בוצע", or a message
    that opens in WhatsApp ("הודעה לבעלים", "הודעה לדייר"). After the owner's message was opened the button is "לטפל".
-5. **Around them**: "התיק שלך: N דירות" (the dial, with a legend in words), "תקלות חוזרות" (3 faults in the same field in
+5. **Around them**: "התיק שלך: N דירות" (the dial: lime = running lease, ink = lease about to end, gray = vacant, with the same three in words under it), "תקלות חוזרות" (3 faults in the same field in
    90 days; hidden when there are none) and **פעילות אחרונה** (`.timeline`): the last 5 fault events.
 
 **Voice** (`VoiceCommand`, phone only): a big lime "לדבר" pill (64px) above the tab bar, on the side away from the row buttons, opens a sheet and starts listening. The words

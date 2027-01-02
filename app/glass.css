@@ -342,14 +342,20 @@ body {
   stroke-dasharray: 0.9 3.1;
 }
 .dial-arc {
-  stroke: var(--dial-arc);
   stroke-width: 7;
   stroke-linecap: round;
+}
+.dial-arc-rented {
+  stroke: var(--dial-arc);
+}
+.dial-arc-ending {
+  stroke: var(--tone-ending);
+}
+.dial-arc.dial-arc-rented {
   filter: drop-shadow(0 0 7px rgb(200 243 110 / 0.55));
 }
 .dial .dial-knob {
   fill: #ffffff;
-  stroke: var(--dial-arc);
   stroke-width: 4;
 }
 .dial-number {
