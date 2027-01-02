@@ -32,10 +32,10 @@ test("add a vendor, filter by חשמל, see it and open a WhatsApp message to it
 
   await page.goto("/vendors");
   await expect(page.getByRole("heading", { name: "ספקים", level: 1 })).toBeVisible();
-  // The add form is not on this screen: it opens from "+ חדש" in the top bar.
+  // The add form is not on this screen: it opens from "+ חדש" in the top bar, or from "ספק חדש" in the header.
   await expect(page.getByRole("form", { name: "הוספת ספק" })).toHaveCount(0);
   await page.getByRole("button", { name: "חדש", exact: true }).click();
-  await page.getByRole("link", { name: "ספק חדש" }).click();
+  await page.locator("#new-menu").getByRole("link", { name: "ספק חדש" }).click();
   await expect(page.getByRole("heading", { name: "ספק חדש", level: 1 })).toBeVisible();
 
   const addForm = page.getByRole("form", { name: "הוספת ספק" });
