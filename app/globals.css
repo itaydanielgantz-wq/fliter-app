@@ -346,6 +346,33 @@ a {
   background: var(--color-row-hover);
 }
 
+/* Column titles that sort (the apartment list): the whole title is the link. The sorted column is in ink, with its arrow. */
+.table-sort th {
+  padding: 0;
+}
+.sort-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sort-link .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.sort-link:hover,
+.table-sort th[aria-sort] .sort-link {
+  color: var(--color-text);
+}
+.sort-link:hover {
+  background: var(--color-row-hover);
+}
+
 /* ---------- Form fields ---------- */
 
 .field {
@@ -1248,6 +1275,30 @@ a {
   /* Tables become stacked cards: each td needs data-label="<column name>" */
   .table-stack thead {
     display: none;
+  }
+  /* A sorting table keeps its titles on the phone, as a row of chips over the cards. */
+  .table-sort thead {
+    display: block;
+  }
+  .table-sort thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .table-sort th {
+    border: none;
+    background: none;
+  }
+  .table-sort .sort-link {
+    padding-inline: var(--space-3);
+    border: 2px solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+  }
+  .table-sort th[aria-sort] .sort-link {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-on-ink);
   }
   .table-stack,
   .table-stack tbody,
