@@ -30,7 +30,7 @@ function offsetAt(ms: number): number {
 /** "2030-01-15T10:30" in Israel → "2030-01-15T08:30:00.000Z". Null when the value is not that shape. */
 export function israelLocalToIso(local: string): string | null {
   const m = LOCAL_RE.exec(local);
-  if (!m) return null;
+  if (!m || Number(m[4]) > 23 || Number(m[5]) > 59) return null;
   const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
   if (Number.isNaN(wall)) return null;
   let utc = wall - offsetAt(wall);

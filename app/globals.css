@@ -3197,6 +3197,10 @@ button.kpi-hero {
   padding-left: 48px;
   text-align: right;
 }
+.time-input {
+  inline-size: 100%;
+  text-align: right;
+}
 .date-input-open {
   position: absolute;
   inset-block: 0;

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { DateInput } from "@/components/DateInput";
+import { TimeInput } from "@/components/TimeInput";
 import { Glass } from "@/components/Glass";
 import { renewPostingLink, saveAskedRent, saveListing, scheduleListing, setListingPosted } from "./actions";
 
@@ -103,7 +104,7 @@ export function ListingForm({ id, auto, body, date, time }: { id: string; auto: 
         </div>
         <div className="field">
           <label htmlFor={`${id}-time`}>שעת פרסום</label>
-          <input key={time} id={`${id}-time`} name="time" type="time" className="input" defaultValue={time} />
+          <TimeInput key={time} id={`${id}-time`} name="time" defaultValue={time} />
         </div>
       </div>
       <div className="btn-row">

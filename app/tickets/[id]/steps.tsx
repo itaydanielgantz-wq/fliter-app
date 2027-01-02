@@ -2,6 +2,7 @@
 
 import { useActionState, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { DateInput } from "@/components/DateInput";
+import { TimeInput } from "@/components/TimeInput";
 import { Glass } from "@/components/Glass";
 import { ConfirmDialog } from "@/components/ConfirmButton";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
@@ -312,15 +313,7 @@ export function ArrivalStep({
           </div>
           <div className="field">
             <label htmlFor={`${uid}-time`}>שעת ההגעה</label>
-            <input
-              id={`${uid}-time`}
-              name="arrivalTime"
-              type="time"
-              className="input"
-              defaultValue={scheduledLocal?.slice(11) ?? ""}
-              required
-              data-required-message="בחרו תאריך ושעה."
-            />
+            <TimeInput id={`${uid}-time`} name="arrivalTime" defaultValue={scheduledLocal?.slice(11)} requiredMessage="בחרו תאריך ושעה." />
             <p className="field-hint">לפי שעון ישראל.</p>
           </div>
         </div>

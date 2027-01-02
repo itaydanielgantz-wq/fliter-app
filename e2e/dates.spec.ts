@@ -13,7 +13,8 @@ async function check(page: Page, path: string) {
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   const text = await page.locator("body").innerText();
   expect.soft(OTHER_DATE.exec(text)?.[0], `a date on ${path}`).toBeUndefined();
-  expect.soft(await page.locator('input[type="date"]:not([aria-hidden]), input[type="datetime-local"]').count(), `a native date field on ${path}`).toBe(0);
+  expect.soft(/\b[AP]M\b/i.exec(text)?.[0], `AM or PM on ${path}`).toBeUndefined();
+  expect.soft(await page.locator('input[type="date"]:not([aria-hidden]), input[type="datetime-local"], input[type="time"]').count(), `a native date or hour field on ${path}`).toBe(0);
 }
 
 test("every staff screen shows dd/mm/yyyy", async ({ page }) => {

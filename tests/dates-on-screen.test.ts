@@ -14,6 +14,9 @@ describe("dates on screen", () => {
     expect(files.length).toBeGreaterThan(100);
     expect(using(/type(=|: )"(date|datetime-local|month|week)"/, ["components/DateInput.tsx"])).toEqual([]);
   });
+  it("no screen has a native hour field: an English browser shows AM and PM in it", () => {
+    expect(using(/type(=|: )"time"/)).toEqual([]);
+  });
   it("no date is written in a locale's own short style, or with dots", () => {
     expect(using(/dateStyle|toLocaleDateString|\}\.\$\{[^}]+\}\.\$\{/)).toEqual([]);
   });

@@ -47,3 +47,20 @@ export function typeDay(before: string, after: string): string {
   const text = after.replace(/\/{2,}/g, "/");
   return /^\d{2}(\/\d{2})?$/.test(text) ? `${text}/` : text;
 }
+
+/** What was typed on a 24 hour clock ("9:05", "0905", "9") → "09:05". Empty → "". Not an hour → null. */
+export function readTime(text: string): string | null {
+  const clean = text.trim();
+  if (clean === "") return "";
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(clean) ?? /^(\d{1,2}):?$/.exec(clean);
+  if (!m) return null;
+  const [hour, minute] = [Number(m[1]), Number(m[2] ?? 0)];
+  return hour < 24 && minute < 60 ? `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` : null;
+}
+
+/** The hour field's text after a key press: two digits bring the colon. */
+export function typeTime(before: string, after: string): string {
+  if (after.length <= before.length) return after;
+  const text = after.replace(/:{2,}/g, ":");
+  return /^\d{2}$/.test(text) ? `${text}:` : text;
+}
