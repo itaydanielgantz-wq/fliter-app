@@ -584,3 +584,55 @@ test("a draft from before, with no apartment: אשר ושמור asks for one and
   await expect(page.getByRole("alert").filter({ hasText: "בחרו לאיזו דירה החוזה שייך." })).toBeVisible();
   expect(await counts()).toEqual(before);
 });
+
+test("leaving before saving asks the same question as ביטול: staying keeps the contract, leaving deletes it", async ({ page }) => {
+  const names = [fileName("קישור"), fileName("חזור"), fileName("חיפוש")];
+  await upload(page, names.map((name) => ({ name, buffer: NOT_A_LEASE })));
+  const dialog = page.getByRole("dialog", { name: "לבטל את החוזה הזה?" });
+  const menu = page.getByRole("navigation", { name: "תפריט ראשי" });
+  const yes = dialog.getByRole("button", { name: "כן, למחוק ולבטל" });
+  const statusOf = async (name: string) => (await draftsOfRun()).find((d) => d.original_name === name)?.status;
+
+  // "חזרה לרשימה" leaves the file in the list, so it doesn't ask.
+  await openReview(page, names[0]);
+  await page.getByRole("link", { name: "חזרה לרשימה" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue$/);
+
+  // A link of the menu.
+  await openReview(page, names[0]);
+  await field(page, "city").getByRole("textbox").fill("חיפה");
+  await menu.getByRole("link", { name: "ספקים" }).click();
+  await expect(dialog).toContainText("הקובץ שהועלה יימחק");
+  await dialog.getByRole("button", { name: "ביטול" }).click();
+  await expect(page).toHaveURL(/\/contracts\/queue\/.+/);
+  await expect(field(page, "city").getByRole("textbox")).toHaveValue("חיפה");
+  expect(await statusOf(names[0])).not.toBe("cancelled");
+  await menu.getByRole("link", { name: "ספקים" }).click();
+  await yes.click();
+  await expect(page).toHaveURL(/\/vendors$/);
+  expect(await statusOf(names[0])).toBe("cancelled");
+
+  // The back button: asks every time, and keeps what was typed.
+  await page.goto("/contracts/queue");
+  await openReview(page, names[1]);
+  await field(page, "city").getByRole("textbox").fill("עכו");
+  for (let i = 0; i < 2; i++) {
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+    await expect(field(page, "city").getByRole("textbox")).toHaveValue("עכו");
+  }
+  await page.goBack();
+  await yes.click();
+  await expect(page).toHaveURL(/\/contracts\/queue$/);
+  await expect(queueRow(page, names[1])).toHaveCount(0);
+  expect(await statusOf(names[1])).toBe("cancelled");
+
+  // The search box.
+  await openReview(page, names[2]);
+  await page.getByRole("searchbox").fill("ביאליק");
+  await page.getByRole("searchbox").press("Enter");
+  await yes.click();
+  await expect(page).toHaveURL(/\/search\?q=/);
+  expect(await statusOf(names[2])).toBe("cancelled");
+});

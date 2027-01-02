@@ -15,8 +15,9 @@ test("photographed pages make one contract, in order, and a page can be removed"
   const started = new Date(Date.now() - 1000).toISOString();
   await page.goto("/contracts/new");
   const camera = page.getByLabel("צילום עמוד");
-  // No picker forces the camera (file-pickers.spec.ts); the extra type keeps the camera offered on Android 14 and up.
-  await expect(camera).toHaveAttribute("accept", "image/*,android/allowCamera");
+  // "צילום עמוד" opens the camera at once; the other button never asks for it (Itay, 2.1.2027).
+  await expect(camera).toHaveAttribute("capture", "environment");
+  await expect(page.getByLabel("בחירת תמונות של העמודים")).not.toHaveAttribute("capture");
   const pages = page.getByRole("list", { name: "עמודי החוזה" }).getByRole("listitem");
   await expect(async () => {
     await camera.setInputFiles(PHOTO);
@@ -54,4 +55,30 @@ test("photographed pages make one contract, in order, and a page can be removed"
     await db.storage.from(PRIVATE_BUCKET).remove([draft!.path as string]);
     await db.from("contract_drafts").delete().eq("id", id);
   }
+});
+
+test("leaving with photographed pages that were not uploaded asks first", async ({ page }) => {
+  await signInAs(page, "tal");
+  await page.goto("/");
+  await page.goto("/contracts/new");
+  const pages = page.getByRole("list", { name: "עמודי החוזה" }).getByRole("listitem");
+  await expect(async () => {
+    // Before the page is ready nothing listens, and picking the same file again is not a change: clear it first.
+    await page.getByLabel("צילום עמוד").setInputFiles([]);
+    await page.getByLabel("צילום עמוד").setInputFiles(PHOTO);
+    await expect(pages).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  const dialog = page.getByRole("dialog", { name: "לבטל את החוזה הזה?" });
+  const other = page.locator('a[href="/properties"]:visible').first();
+  await other.click();
+  await expect(dialog).toContainText("לא יישמרו");
+  await dialog.getByRole("button", { name: "ביטול" }).click();
+  await expect(pages).toHaveCount(1);
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "ביטול" }).click();
+  await expect(pages).toHaveCount(1);
+  await other.click();
+  await dialog.getByRole("button", { name: "כן, לבטל ולצאת" }).click();
+  await expect(page).toHaveURL(/\/properties$/);
 });

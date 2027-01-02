@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Glass } from "@/components/Glass";
-import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
+import { approveContract, cancelDraft, discardDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
 import { mentionsAddress, sameTenants, type ContractApartment } from "@/lib/contracts/apartment";
 import { israeliDate } from "@/lib/contracts/saved-facts";
 import { noticePeriodText } from "@/lib/leases/option-notice";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { LeaveGuard } from "@/components/LeaveGuard";
 
 type ScalarKey =
   | "address"
@@ -79,6 +80,13 @@ function savedValues(a: ContractApartment | null): Partial<Record<ScalarKey, str
   };
 }
 
+/** The same words for "ביטול" and for moving to another screen before saving. */
+const CANCEL_WORDS = {
+  title: "לבטל את החוזה הזה?",
+  text: "הקובץ שהועלה יימחק ושום דבר מהחוזה לא יישמר. אי אפשר לבטל את זה.",
+  confirmLabel: "כן, למחוק ולבטל",
+};
+
 const str = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 
 export function ReviewForm({
@@ -147,6 +155,15 @@ export function ReviewForm({
     startTransition(async () => {
       await cancelDraft(draftId);
     });
+  }
+
+  async function onLeave() {
+    try {
+      await discardDraft(draftId);
+    } catch (e) {
+      setState({ status: "error", message: "לא הצלחנו לבטל את החוזה. בדקו את החיבור ונסו שוב.", fieldErrors: {} });
+      throw e;
+    }
   }
 
   const renderField = (f: Field) => {
@@ -241,7 +258,7 @@ export function ReviewForm({
         {chosen && otherTenants && (
           <p className="notice notice-warning" role="alert">
             בקובץ רשומים דיירים אחרים: {extracted?.tenants.map((t) => t.name).join(", ")}. אם זה חוזה של דייר חדש,{" "}
-            <Link href={`/properties/${chosen.id}/end`}>סיימו קודם את החוזה הקיים</Link>.
+            <Link href={`/properties/${chosen.id}/end`} data-leave-ok="">סיימו קודם את החוזה הקיים</Link>.
           </p>
         )}
         {mismatch && (
@@ -443,14 +460,13 @@ export function ReviewForm({
         <ConfirmButton
           onConfirm={onCancel}
           disabled={pending}
-          title="לבטל את החוזה הזה?"
-          text="הקובץ שהועלה יימחק ושום דבר מהחוזה לא יישמר. אי אפשר לבטל את זה."
-          confirmLabel="כן, למחוק ולבטל"
+          {...CANCEL_WORDS}
         >
           ביטול
         </ConfirmButton>
       </div>
-      <p className="field-hint">ביטול מוחק את הקובץ שהועלה. יציאה מהדף בלי לשמור לא שומרת דבר.</p>
+      <p className="field-hint">ביטול מוחק את הקובץ שהועלה. &quot;חזרה לרשימה&quot; משאירה אותו ברשימה, בלי לשמור את מה שמילאתם.</p>
+      <LeaveGuard active={!pending} {...CANCEL_WORDS} onLeave={onLeave} backTo="/contracts/queue" />
     </form>
   );
 }

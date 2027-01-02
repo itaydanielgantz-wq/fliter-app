@@ -114,11 +114,11 @@ export async function approveContract(draftId: string, apartment: string, values
   redirect(`/properties/${propertyId}?saved=${addendum === true ? "addendum" : "1"}`);
 }
 
-/** "ביטול": deletes the uploaded file and marks the draft cancelled. Nothing else was ever saved. */
-export async function cancelDraft(draftId: string): Promise<void> {
+/** Deletes the uploaded file and marks the draft cancelled. Nothing else was ever saved. The caller moves on by itself. */
+export async function discardDraft(draftId: string): Promise<void> {
   await requireAppUser();
   const id = DraftId.safeParse(draftId);
-  if (!id.success) redirect("/contracts/queue");
+  if (!id.success) return;
 
   const supabase = await createClient();
   const { data: draft } = await supabase
@@ -130,6 +130,11 @@ export async function cancelDraft(draftId: string): Promise<void> {
     await supabase.storage.from(BUCKET).remove([draft.path as string]);
     await supabase.from("contract_drafts").update({ status: "cancelled" }).eq("id", id.data);
   }
+}
+
+/** "ביטול". */
+export async function cancelDraft(draftId: string): Promise<void> {
+  await discardDraft(draftId);
   revalidatePath("/contracts/queue");
   redirect("/contracts/queue");
 }
