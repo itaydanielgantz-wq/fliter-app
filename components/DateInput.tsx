@@ -13,8 +13,10 @@ export function DateInput({
   id,
   name,
   defaultValue = "",
+  min,
   max,
   disabled,
+  requiredMessage,
   describedBy,
   invalid,
   onValueChange,
@@ -23,8 +25,11 @@ export function DateInput({
   name?: string;
   /** YYYY-MM-DD, or "". */
   defaultValue?: string;
+  min?: string;
   max?: string;
   disabled?: boolean;
+  /** Makes the field required, with this message when it is empty (lib/forms/required.ts). */
+  requiredMessage?: string;
   describedBy?: string;
   invalid?: boolean;
   onValueChange?: (value: string) => void;
@@ -49,6 +54,8 @@ export function DateInput({
         maxLength={10}
         value={text}
         disabled={disabled}
+        required={requiredMessage !== undefined}
+        data-required-message={requiredMessage}
         aria-describedby={describedBy}
         aria-invalid={invalid || day === null || undefined}
         onChange={(e) => change(typeDay(text, e.target.value))}
@@ -73,6 +80,7 @@ export function DateInput({
         tabIndex={-1}
         aria-hidden="true"
         value={day ?? ""}
+        min={min}
         max={max}
         onChange={(e) => change(dayText(e.target.value))}
       />

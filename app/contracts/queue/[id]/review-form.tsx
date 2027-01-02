@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { DateInput } from "@/components/DateInput";
 import { Glass } from "@/components/Glass";
 import { approveContract, cancelDraft, discardDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
@@ -28,7 +29,7 @@ type ScalarKey =
   | "bedekContractorName"
   | "bedekContractorPhone";
 
-type Field = { key: ScalarKey; label: string; type: "text" | "date" | "number"; ltr?: boolean };
+type Field = { key: ScalarKey; label: string; type: "text" | "day" | "number"; ltr?: boolean };
 
 const FIELDS: Field[] = [
   { key: "address", label: "כתובת", type: "text" },
@@ -36,17 +37,17 @@ const FIELDS: Field[] = [
   { key: "unit", label: "מספר דירה", type: "text" },
   { key: "ownerName", label: "שם המשכיר", type: "text" },
   { key: "ownerPhone", label: "טלפון המשכיר", type: "text", ltr: true },
-  { key: "startDate", label: "תחילת השכירות", type: "date" },
-  { key: "endDate", label: "סוף השכירות", type: "date" },
+  { key: "startDate", label: "תחילת השכירות", type: "day" },
+  { key: "endDate", label: "סוף השכירות", type: "day" },
   { key: "rent", label: "שכר דירה חודשי", type: "number" },
   { key: "optionMonths", label: "אופציה (חודשים)", type: "number" },
-  { key: "optionNoticeDate", label: "מועד אחרון להודעה על אופציה", type: "date" },
+  { key: "optionNoticeDate", label: "מועד אחרון להודעה על אופציה", type: "day" },
 ];
 
 // The builder's warranty. Most contracts don't have one, so its empty fields are not marked as missing.
 const BEDEK_FIELDS: Field[] = [
-  { key: "bedekStart", label: "תחילת הבדק", type: "date" },
-  { key: "bedekEnd", label: "סוף הבדק", type: "date" },
+  { key: "bedekStart", label: "תחילת הבדק", type: "day" },
+  { key: "bedekEnd", label: "סוף הבדק", type: "day" },
   { key: "bedekContractorName", label: "שם הקבלן", type: "text" },
   { key: "bedekContractorPhone", label: "טלפון הקבלן", type: "text", ltr: true },
 ];
@@ -183,17 +184,26 @@ export function ReviewForm({
     return (
       <div key={f.key} className={`field${isMissing ? " field-missing" : ""}`} data-field={f.key}>
         <label htmlFor={id}>{f.label}</label>
-        <input
-          id={id}
-          className="input"
-          type={f.type === "number" ? "text" : f.type}
-          inputMode={f.type === "number" ? "decimal" : undefined}
-          dir={f.ltr || f.type !== "text" ? "ltr" : undefined}
-          value={values[f.key]}
-          onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-          aria-describedby={describedBy || undefined}
-          aria-invalid={err ? true : undefined}
-        />
+        {f.type === "day" ? (
+          <DateInput
+            id={id}
+            defaultValue={values[f.key]}
+            onValueChange={(day) => setValues((v) => ({ ...v, [f.key]: day }))}
+            describedBy={describedBy || undefined}
+            invalid={Boolean(err)}
+          />
+        ) : (
+          <input
+            id={id}
+            className="input"
+            inputMode={f.type === "number" ? "decimal" : undefined}
+            dir={f.ltr || f.type !== "text" ? "ltr" : undefined}
+            value={values[f.key]}
+            onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+            aria-describedby={describedBy || undefined}
+            aria-invalid={err ? true : undefined}
+          />
+        )}
         {isMissing && (
           <p id={`${id}-missing`} className="field-hint">
             לא נמצא

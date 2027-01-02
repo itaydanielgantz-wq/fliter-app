@@ -14,7 +14,7 @@ import { formatShekels, OPENED_BY_LABELS, PAYER_LABELS, toMoney, type Payer } fr
 import { formatArrival, isoToIsraelLocal } from "@/lib/tickets/israel-time";
 import { isNeglected } from "@/lib/tickets/stage";
 import { isTicketStatus, TICKET_STATUS_LABELS, type TicketStatus } from "@/lib/tickets/status";
-import { formatIsraelDate } from "@/lib/tenant/format";
+import { instantDayText, instantText } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { TriageSchema, URGENCY_LABELS, type Urgency } from "@/lib/ai/schemas";
 import { TriagePanel } from "./triage";
@@ -72,12 +72,6 @@ type HistoryRow = { id: string; category: string; status: string; created_at: st
 
 function one<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
-}
-
-function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }).format(
-    new Date(iso),
-  );
 }
 
 function StatusLabel({ status }: { status: string }) {
@@ -258,7 +252,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               {earlier.map((h) => (
                 <li key={h.id}>
                   <Link href={`/tickets/${h.id}`}>
-                    <span className="ltr">{formatIsraelDate(h.created_at)}</span> · {h.category}
+                    <span className="ltr">{instantDayText(h.created_at)}</span> · {h.category}
                   </Link>{" "}
                   <StatusLabel status={h.status} />
                 </li>
@@ -271,7 +265,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <dl className="facts">
             <dt>נפתחה</dt>
             <dd>
-              <span className="ltr">{formatDateTime(ticket.created_at)}</span> על ידי {OPENED_BY_LABELS[ticket.opened_by]}
+              <span className="ltr">{instantText(ticket.created_at)}</span> על ידי {OPENED_BY_LABELS[ticket.opened_by]}
             </dd>
             <dt>דייר</dt>
             <dd>
@@ -366,7 +360,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               )}
               {ticket.owner_approved_at ? (
                 <>
-                  {" · "}בעל הדירה אישר ב-<span className="ltr">{formatIsraelDate(ticket.owner_approved_at)}</span>
+                  {" · "}בעל הדירה אישר ב-<span className="ltr">{instantDayText(ticket.owner_approved_at)}</span>
                   {ticket.owner_approval_note ? `: ${ticket.owner_approval_note}` : ""}
                 </>
               ) : null}
@@ -377,7 +371,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               estimatedCost={estimate}
               approvalLimit={limit}
               needsApproval={needsOwnerApproval(estimate, limit)}
-              approvedOn={ticket.owner_approved_at ? formatIsraelDate(ticket.owner_approved_at) : null}
+              approvedOn={ticket.owner_approved_at ? instantDayText(ticket.owner_approved_at) : null}
               approvalNote={ticket.owner_approval_note}
               owner={owner ? { name: owner.name, phone: owner.phone } : null}
               address={address}
@@ -408,7 +402,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             <dl className="facts">
               <dt>נסגרה</dt>
               <dd>
-                <span className="ltr">{ticket.closed_at ? formatDateTime(ticket.closed_at) : ""}</span>
+                <span className="ltr">{ticket.closed_at ? instantText(ticket.closed_at) : ""}</span>
               </dd>
               <dt>עלות הספק</dt>
               <dd>{vendorCost !== null ? <span className="ltr">{formatShekels(vendorCost)}</span> : "לא נרשמה"}</dd>
@@ -440,7 +434,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             <ol className="stack" style={{ margin: 0, paddingInlineStart: "var(--space-5)" }}>
               {events.map((e) => (
                 <li key={e.id}>
-                  <span className="ltr">{formatDateTime(e.at)}</span> · {e.text ?? e.kind} ·{" "}
+                  <span className="ltr">{instantText(e.at)}</span> · {e.text ?? e.kind} ·{" "}
                   <span className="muted">{e.by_user ? (names.get(e.by_user) ?? "צוות") : "הדייר"}</span>
                 </li>
               ))}

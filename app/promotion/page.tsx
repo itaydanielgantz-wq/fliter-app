@@ -2,7 +2,7 @@ import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { PROMOTION_WEEKS, type PromotionPost } from "@/lib/promotion/posts";
-import { formatIsraelDate } from "@/lib/tenant/format";
+import { instantDayText } from "@/lib/dates";
 import { facebookKey, type Approval } from "@/lib/promotion/schedule";
 import { createClient } from "@/lib/supabase/server";
 import { ApprovePost } from "./approve-post";
@@ -23,9 +23,9 @@ function Post({ network, post, plan }: { network: string; post: PromotionPost; p
         <h3 className="card-title">{title}</h3>
         <span className={`status${approval ? " status-closed" : ""}`}>
           {approval?.posted_at
-            ? `פורסם ב-${formatIsraelDate(approval.posted_at)}`
+            ? `פורסם ב-${instantDayText(approval.posted_at)}`
             : approval
-              ? `מאושר ל-${formatIsraelDate(approval.publish_on)}`
+              ? `מאושר ל-${instantDayText(approval.publish_on)}`
               : "טיוטה"}
         </span>
       </div>
@@ -70,7 +70,7 @@ export default async function PromotionPage() {
         {PROMOTION_WEEKS.map((week) => (
           <section key={week.start} className="stack" aria-labelledby={`week-${week.start}`}>
             <h2 id={`week-${week.start}`} className="promo-week">
-              שבוע של <span className="ltr">{formatIsraelDate(week.start)}</span>
+              שבוע של <span className="ltr">{instantDayText(week.start)}</span>
             </h2>
             <div className="grid-2">
               <Post network="פייסבוק" post={week.facebook} plan={{ key: facebookKey(week.start), date: week.start, approval: approvals.get(facebookKey(week.start)) ?? null }} />

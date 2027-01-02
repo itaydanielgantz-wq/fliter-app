@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { addDays, todayInIsrael } from "../lib/leases/reminders";
-import { formatIsraelDate } from "../lib/tenant/format";
+import { instantDayText } from "../lib/dates";
 import { serviceClient } from "../tests/db/env";
 import { signInAs } from "./helpers/auth";
 import { acquireLock, ROW_COUNTS_LOCK } from "./helpers/lock";
@@ -45,6 +45,8 @@ test("an empty apartment gets photos, a time and a place on the Muse link, witho
     await expect(muse.getByRole("heading", { level: 1 })).toContainText("מה לפרסם היום");
     await expect(seen).toHaveCount(0);
     await setDay(todayInIsrael());
+    await expect(card.getByLabel("תאריך פרסום")).toHaveValue(instantDayText(new Date().toISOString()));
+    expect(await card.getByLabel("תאריך פרסום").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0); // the whole date shows
     await muse.reload();
     await expect(seen).toContainText("6,500 ₪");
     await expect(seen.getByRole("img")).toHaveJSProperty("naturalWidth", 1);
@@ -83,7 +85,7 @@ test("a business post reaches the Muse link only after it is approved", async ({
     await expect(async () => {
       await card.getByLabel("יום הפרסום בעמוד העסקי").fill(todayInIsrael());
       await card.getByRole("button", { name: /אישור לפרסום|שינוי היום/ }).click();
-      await expect(card).toContainText(`מאושר ל-${formatIsraelDate(todayInIsrael())}`, { timeout: 2_000 });
+      await expect(card).toContainText(`מאושר ל-${instantDayText(todayInIsrael())}`, { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     await page.goto(`/muse/${data!.token}`);
     await expect(seen).toBeVisible();

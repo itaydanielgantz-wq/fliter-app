@@ -3,6 +3,7 @@
 // No ID numbers and no tenant link.
 
 import { GUARANTEE_LABELS, type GuaranteeKind } from "@/lib/ai/schemas";
+import { slashDates } from "@/lib/dates";
 import { formatAddress, type AddressParts } from "@/lib/properties/address";
 import { propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 
@@ -45,7 +46,7 @@ export function savedFacts(property: FactsProperty, lease: FactsLease): string[]
     line("סוף השכירות", date(lease.end_date)),
     line("שכר דירה חודשי", sum(lease.rent)),
     line("אורך תקופת האופציה", lease.option_months ? `${lease.option_months} חודשים` : null),
-    line("תנאי האופציה", lease.option_terms),
+    line("תנאי האופציה", lease.option_terms && slashDates(lease.option_terms)),
     line("מועד אחרון להודעה על מימוש האופציה", date(lease.option_notice_date)),
     ...lease.guarantees.map((g) =>
       line(

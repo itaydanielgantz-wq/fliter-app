@@ -13,7 +13,7 @@ import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, typ
 import { renewalMessage, tenantGreetingMessage } from "@/lib/messages/templates";
 import { toWaNumber, waLink } from "@/lib/whatsapp/link";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
-import { dayText, instantDayText } from "@/lib/dates";
+import { dayText, instantDayText, slashDates } from "@/lib/dates";
 import { monthlyFee } from "@/lib/properties/fee";
 import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
@@ -472,7 +472,7 @@ export default async function PropertyCardPage({
               <dt>אופציה</dt>
               <dd>
                 {lease.option_months ? `${lease.option_months} חודשים` : lease.option_terms ? "" : "אין"}
-                {lease.option_terms ? `${lease.option_months ? " · " : ""}${lease.option_terms}` : null}
+                {lease.option_terms ? `${lease.option_months ? " · " : ""}${slashDates(lease.option_terms)}` : null}
               </dd>
               {lease.option_notice_date && (
                 <>
