@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { searchApartments, type ApartmentOption } from "@/lib/properties/apartment-options";
 import { Icon } from "./Icon";
+import { useRecentSearches } from "./RecentSearches";
 
 /** `note`: a few words after the label, e.g. why it can't be picked. */
 export type PickerApartment = ApartmentOption & { note?: string; disabled?: boolean };
@@ -28,6 +29,7 @@ type Props = {
 
 /**
  * The one way to choose an apartment: a field to type a street or a tenant's name in, over a list of the matches.
+ * Before anything is typed, the user's last searches that fit an apartment are on top (RecentSearches); one searches again.
  * The field always shows what is chosen: leaving it without choosing puts the last choice back; emptying it clears it.
  */
 export function ApartmentPicker({ id, apartments, name, value, defaultValue = "", onChange, first, disabled, ...rest }: Props) {
@@ -40,14 +42,19 @@ export function ApartmentPicker({ id, apartments, name, value, defaultValue = ""
   const [query, setQuery] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const { read, add } = useRecentSearches();
+  /** The last searches to offer, read when the list opens. */
+  const [recent, setRecent] = useState<string[]>([]);
 
   const typed = query?.trim() ?? "";
   const matches = typed ? searchApartments(apartments, typed) : apartments;
   // "כל הדירות" and the like empty the field, so while searching they only stand in the way; a real choice stays.
   const top = first && (!typed || first.value !== "") ? first : null;
+  const offered = typed ? [] : recent;
   const items = [
-    ...(top ? [{ id: top.value, place: top.label, about: "", note: "", disabled: false }] : []),
-    ...matches.map((a) => ({ id: a.id, place: a.place, about: a.about, note: a.note ?? "", disabled: a.disabled ?? false })),
+    ...offered.map((q) => ({ id: `recent:${q}`, recent: q, place: q, about: "", note: "", disabled: false })),
+    ...(top ? [{ id: top.value, recent: "", place: top.label, about: "", note: "", disabled: false }] : []),
+    ...matches.map((a) => ({ id: a.id, recent: "", place: a.place, about: a.about, note: a.note ?? "", disabled: a.disabled ?? false })),
   ];
   const chosenLabel = apartments.find((a) => a.id === chosen)?.label ?? (first && first.value !== "" && first.value === chosen ? first.label : "");
   const optionId = (i: number) => `${listId}-${i}`;
@@ -66,13 +73,24 @@ export function ApartmentPicker({ id, apartments, name, value, defaultValue = ""
   }
   function show() {
     if (open) return;
-    setActive(chosen ? items.findIndex((o) => o.id === chosen) : -1);
+    const last = read().filter((q) => searchApartments(apartments, q).length > 0);
+    setRecent(last);
+    // The list scrolls to the active row: with searches on top it stays at the top, where they are.
+    setActive(chosen && !last.length ? items.findIndex((o) => o.id === chosen) : -1);
     setOpen(true);
   }
   function close() {
     setOpen(false);
     setQuery(null);
     setActive(-1);
+    setRecent([]);
+  }
+  /** A row was clicked or entered: a last search is typed again, an apartment is chosen. */
+  function pick(item: (typeof items)[number]) {
+    if (item.recent) return type(item.recent);
+    if (typed) add(typed);
+    choose(item.id);
+    close();
   }
   function type(text: string) {
     setQuery(text);
@@ -99,10 +117,7 @@ export function ApartmentPicker({ id, apartments, name, value, defaultValue = ""
       else show();
     } else if (e.key === "Enter" && open) {
       e.preventDefault();
-      if (items[active]) {
-        choose(items[active].id);
-        close();
-      }
+      if (items[active]) pick(items[active]);
     } else if (e.key === "Escape" && open) {
       e.preventDefault(); // closes the list, not the sheet around it
       e.stopPropagation();
@@ -143,31 +158,38 @@ export function ApartmentPicker({ id, apartments, name, value, defaultValue = ""
       <div ref={pop} className="picker-pop" hidden={!open} onMouseDown={(e) => e.preventDefault() /* keeps the field focused */}>
         <ul id={listId} role="listbox" aria-label="דירות" className="picker-list">
           {items.map((o, i) => (
-            <li
-              key={o.id}
-              id={optionId(i)}
-              role="option"
-              data-value={o.id}
-              aria-selected={o.id === chosen}
-              aria-disabled={o.disabled || undefined}
-              data-active={i === active || undefined}
-              onClick={(e) => {
-                if (o.disabled) return;
-                choose(o.id);
-                close();
-                // On a phone, put the keyboard away: the choice is made.
-                if ((e.nativeEvent as PointerEvent).pointerType === "touch") input.current?.blur();
-              }}
-            >
-              {o.place}
-              {o.about ? (
-                <span className="muted">
-                  <span className="picker-dot"> · </span>
-                  {o.about}
-                </span>
+            <Fragment key={o.id}>
+              {offered.length > 0 && (i === 0 || i === offered.length) ? (
+                <li role="presentation" className="new-menu-title">
+                  {i === 0 ? "חיפושים אחרונים" : "דירות"}
+                </li>
               ) : null}
-              {o.note ? <span className="muted">{` (${o.note})`}</span> : null}
-            </li>
+              <li
+                id={optionId(i)}
+                role="option"
+                data-value={o.recent ? undefined : o.id}
+                className={o.recent ? "picker-recent" : undefined}
+                aria-selected={o.id === chosen}
+                aria-disabled={o.disabled || undefined}
+                data-active={i === active || undefined}
+                onClick={(e) => {
+                  if (o.disabled) return;
+                  pick(o);
+                  // On a phone, put the keyboard away: the choice is made.
+                  if (!o.recent && (e.nativeEvent as PointerEvent).pointerType === "touch") input.current?.blur();
+                }}
+              >
+                {o.recent ? <Icon name="clock" /> : null}
+                {o.place}
+                {o.about ? (
+                  <span className="muted">
+                    <span className="picker-dot"> · </span>
+                    {o.about}
+                  </span>
+                ) : null}
+                {o.note ? <span className="muted">{` (${o.note})`}</span> : null}
+              </li>
+            </Fragment>
           ))}
         </ul>
         {typed && matches.length === 0 ? <p className="muted picker-none">לא מצאנו דירה כזו. נסו רחוב או שם דייר.</p> : null}
