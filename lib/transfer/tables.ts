@@ -1,7 +1,8 @@
 /**
  * What moves from one database to another (scripts/move-data.ts), parents before children.
  * Not here: app_users (each database has its own users; see USER_COLUMNS) and tenant_submissions (an hourly counter)
- * and posting_link (each database has its own secret link) and tenant_codes (a tenant chooses a new code).
+ * and posting_link (each database has its own secret link) and tenant_codes (a tenant chooses a new code)
+ * and lease_clauses (copies of what is in the contracts, found again when asked).
  */
 export const TABLES = [
   "owners",
@@ -26,7 +27,7 @@ export const TABLES = [
   "reels",
 ] as const;
 export type Table = (typeof TABLES)[number];
-export const NOT_MOVED = ["app_users", "tenant_submissions", "posting_link", "tenant_codes"] as const;
+export const NOT_MOVED = ["app_users", "tenant_submissions", "posting_link", "tenant_codes", "lease_clauses"] as const;
 
 /** Columns that hold a user's id. The id differs between databases, so it is translated by role (tal / li / admin). */
 export const USER_COLUMNS: Partial<Record<Table, string>> = {
