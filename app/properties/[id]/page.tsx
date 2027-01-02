@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Glass } from "@/components/Glass";
 import { AppShell } from "@/components/AppShell";
+import { Icon } from "@/components/Icon";
 import { AskContract } from "@/components/AskContract";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { formatAddress, type AddressParts } from "@/lib/properties/address";
@@ -149,6 +150,9 @@ export default async function PropertyCardPage({
   const documents = [...(lease?.lease_documents ?? [])].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
   const tickets = (ticketRows ?? []) as { id: string; category: string; description: string | null; status: string; created_at: string }[];
 
+  const openTickets = tickets.filter((t) => t.status !== "closed");
+  const faultsNeedAttention = openTickets.some((t) => t.status === "new" || t.status === "awaiting_owner");
+
   // Photos live in the private bucket: show them only through signed URLs that last 10 minutes.
   const photos = (photoRows ?? []) as { id: string; path: string; kind: PhotoKind; taken_at: string }[];
   const signed = photos.length
@@ -274,13 +278,30 @@ export default async function PropertyCardPage({
           </Section>
         )}
 
-        <Section id="reminders" title="תזכורות">
-          {reminders.length ? (
-            <ReminderLabels reminders={reminders} />
-          ) : (
-            <p className="muted">אין תזכורות כרגע.</p>
-          )}
-        </Section>
+        <div className="card-tiles">
+          <Section id="reminders" title="תזכורות">
+            {reminders.length ? (
+              <ReminderLabels reminders={reminders} />
+            ) : (
+              <p className="muted">אין תזכורות כרגע.</p>
+            )}
+          </Section>
+          <a className="card faults-tile" href="#faults">
+            <Glass />
+            <h2 className="card-title">תקלות</h2>
+            <span className="faults-tile-row">
+              תקלות פתוחות{" "}
+              <span className="faults-tile-count">
+                {faultsNeedAttention ? <span className="pop-tile-light" aria-hidden="true" /> : null}
+                {openTickets.length}
+              </span>
+            </span>{" "}
+            <span className="faults-tile-row">
+              סה״כ תקלות <span className="faults-tile-count">{tickets.length}</span>
+            </span>
+            <Icon name="chevron" className="kpi-go" />
+          </a>
+        </div>
 
         {lease && showRenewal && (
           <section id="renewal" className={`card stack${renewalWhy ? " dash-urgent" : ""}`} aria-labelledby="renewal-title">
@@ -641,6 +662,11 @@ export default async function PropertyCardPage({
             <p className="muted">אין תקלות בדירה הזו.</p>
           )}
         </Section>
+
+        <a className="btn btn-secondary to-top" href="#page-top">
+          <Glass kind="soft" />
+          חזרה לתחילת העמוד
+        </a>
       </div>
     </AppShell>
   );

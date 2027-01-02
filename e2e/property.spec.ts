@@ -276,3 +276,54 @@ test.describe("mobile (Tal)", () => {
     }
   });
 });
+
+// Desktop and phone: the faults tile beside the reminders, and the way back up (Itay, 2.1.2027).
+test("the faults tile shows open and total, jumps to the faults, and a button at the bottom goes back up", async ({ page }) =>
+  withLock(BIALIK_LEASE_LOCK, async () => {
+    const id = SEED_PROPERTIES.bialik.id;
+    await page.goto(`/properties/${id}`);
+    const tile = page.getByRole("link", { name: /תקלות פתוחות/ });
+    const reminders = page.getByRole("region", { name: "תזכורות" });
+
+    // Another spec may open or close a fault on this apartment: compare with the database until they agree.
+    await expect(async () => {
+      const { data } = await serviceClient().from("tickets").select("status").eq("property_id", id);
+      await page.reload();
+      const open = data!.filter((t) => t.status !== "closed").length;
+      await expect(tile).toContainText(new RegExp(`תקלות פתוחות\\s*${open}\\s*סה״כ תקלות\\s*${data!.length}$`), { timeout: 1000 });
+    }).toPass();
+
+    const [a, b] = [(await reminders.boundingBox())!, (await tile.boundingBox())!];
+    expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
+    // A long reminder stays inside its own tile, also on half a phone.
+    const pill = (await reminders.locator(".status").first().boundingBox())!;
+    expect(pill.x).toBeGreaterThanOrEqual(a.x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    const title = page.getByRole("heading", { level: 1 });
+    const faults = page.getByRole("heading", { name: "היסטוריית תקלות" });
+    await expect(title).toBeInViewport();
+    const startY = (await title.boundingBox())!.y;
+    await expect(faults).not.toBeInViewport();
+    await tile.click();
+    await expect(faults).toBeInViewport();
+    await expect(title).not.toBeInViewport();
+
+    await page.getByRole("link", { name: "חזרה לתחילת העמוד" }).click();
+    await expect(title).toBeInViewport();
+    expect(Math.abs((await title.boundingBox())!.y - startY)).toBeLessThanOrEqual(1);
+  }));
+
+test("an apartment with no faults shows zeros in the tile", async ({ page }) => {
+  const svc = serviceClient();
+  const { data: p, error } = await svc.from("properties").insert({ address: `רחוב בלי תקלות ${Date.now()}`, city: "חיפה" }).select("id").single();
+  if (error) throw new Error(error.message);
+  try {
+    await page.goto(`/properties/${p.id}`);
+    await expect(page.getByRole("link", { name: /תקלות פתוחות/ })).toContainText(/תקלות פתוחות\s*0\s*סה״כ תקלות\s*0$/);
+  } finally {
+    await svc.from("properties").delete().eq("id", p.id);
+  }
+});

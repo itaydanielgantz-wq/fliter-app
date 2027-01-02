@@ -259,6 +259,12 @@ main cards of a page (KPI cards, section cards, result groups), not on rows, but
 **Standalone pages** (login, tenant link): `.auth-page` centers one `.auth-card` (max 420px).
 
 
+## Apartment card (כרטיס דירה)
+
+Reminders and faults are two equal tiles side by side, on the phone too (`.card-tiles`; Itay, 2.1.2027). The faults tile
+(`.faults-tile`) shows open and total, with the red light when an open fault is new or waits for the owner, and is a link down
+to "היסטוריית תקלות". At the bottom of the page "חזרה לתחילת העמוד" (`.to-top`) goes back up to `#page-top`, the top bar.
+
 ## Dashboard (לוח בקרה)
 
 The first screen is the **portfolio**, not a to-do list: Li manages 100+ apartments that bring in money.
