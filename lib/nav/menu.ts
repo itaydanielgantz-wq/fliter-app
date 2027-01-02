@@ -25,7 +25,7 @@ export type IconName =
   | "check"
   | "megaphone"
   | "mic"
-  | "chevron"
+  | "clock" | "chevron"
   | "grid"
   | "table"
   | "columns"
