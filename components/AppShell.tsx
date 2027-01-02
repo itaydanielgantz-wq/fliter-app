@@ -196,7 +196,7 @@ export async function AppShell({
         </nav>
 
         <div className="app-body">
-          <header className="topbar">
+          <header id="page-top" className="topbar">
             <div className="topbar-start">
               <BrandMark className="topbar-brand" />
               <p className="topbar-greeting">
