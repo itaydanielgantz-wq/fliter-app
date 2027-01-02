@@ -1333,7 +1333,9 @@ export default async function HomePage() {
             >
               <div className="portfolio-body">
                 <Dial
-                  percent={occupancy}
+                  rented={rentedOnly}
+                  ending={stats.occupied - rentedOnly}
+                  total={stats.total}
                   label={`${occupancy}% תפוסה: ${rentedOnly} מושכרות עם חוזה בתוקף, ${stats.ending} מושכרות לקראת סיום חוזה, ${stats.vacant} פנויות`}
                 />
                 <p className="dial-foot">
