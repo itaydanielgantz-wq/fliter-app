@@ -48,6 +48,38 @@ test.describe("desktop (Li)", () => {
       await expect(page).toHaveURL(new RegExp(`/properties/${SEED_PROPERTIES.bialik.id}$`));
     }));
 
+  test("city and street are two columns, and a press on a column title sorts by it", async ({ page }) => {
+    await page.goto("/properties");
+    const table = page.getByRole("table");
+    const title = (name: string) => table.getByRole("columnheader", { name, exact: true });
+    const column = async (n: number) => table.locator(`tbody tr td:nth-child(${n})`).allInnerTexts();
+    const inOrder = (values: string[]) => [...values].sort(new Intl.Collator("he", { numeric: true }).compare);
+
+    await expect(table.getByRole("columnheader")).toHaveText(["עיר", "רחוב", "בעל הדירה", "דיירים", "מצב", "תזכורות"]);
+    await expect(title("עיר")).toHaveAttribute("aria-sort", "ascending");
+    const bialik = tableRow(page, SEED_PROPERTIES.bialik.address);
+    await expect(bialik.getByRole("cell").nth(0)).toHaveText(SEED_PROPERTIES.bialik.city);
+    await expect(bialik.getByRole("cell").nth(1)).not.toContainText(SEED_PROPERTIES.bialik.city);
+
+    await title("בעל הדירה").getByRole("link").click();
+    await expect(title("בעל הדירה")).toHaveAttribute("aria-sort", "ascending");
+    await expect(title("עיר")).not.toHaveAttribute("aria-sort");
+    const owners = (await column(3)).filter((o) => o !== "לא ידוע");
+    expect(owners).toEqual(inOrder(owners));
+    await title("בעל הדירה").getByRole("link").click();
+    await expect(title("בעל הדירה")).toHaveAttribute("aria-sort", "descending");
+
+    await title("רחוב").getByRole("link").click();
+    await expect(title("רחוב")).toHaveAttribute("aria-sort", "ascending");
+    const streets = await column(2);
+    expect(streets).toEqual(inOrder(streets));
+
+    // The filters keep the chosen order.
+    await page.getByRole("navigation", { name: "סינון דירות" }).getByRole("link", { name: "מושכרת", exact: true }).click();
+    await expect(page).toHaveURL(/status=occupied/);
+    await expect(title("רחוב")).toHaveAttribute("aria-sort", "ascending");
+  });
+
   test("the bialik card: owner, tenant, lease, end90 reminder, guarantees, fault history", async ({ page }) =>
     withLock(BIALIK_LEASE_LOCK, async () => {
       const { data: lease } = await serviceClient().from("leases").select("end_date").eq("id", SEED_LEASES.bialikActive.id).single();
@@ -181,6 +213,16 @@ test.describe("desktop (Li)", () => {
 
 test.describe("mobile (Tal)", () => {
   test.skip(({ isMobile }) => !isMobile, "Tal's photo upload is tested at 375px");
+
+  test("the apartment list can be sorted on the phone too", async ({ page }) => {
+    await page.goto("/properties");
+    const owner = page.getByRole("table").getByRole("link", { name: "בעל הדירה", exact: true });
+    await expect(owner).toBeVisible();
+    expect((await owner.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await owner.click();
+    await expect(page).toHaveURL(/sort=owner/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
 
   test("the WhatsApp buttons stay inside their cards, also with a long tenant name", async ({ page }) => {
     await page.goto("/properties/00000000-0000-4000-8000-0000000000c1");

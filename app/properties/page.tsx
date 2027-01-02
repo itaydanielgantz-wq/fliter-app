@@ -7,6 +7,7 @@ import { requireAppUser } from "@/lib/auth";
 import { ReminderLabels } from "@/components/ReminderLabels";
 import { leaseReminders, todayInIsrael, type Reminder } from "@/lib/leases/reminders";
 import { fixHref, isApartmentGap, lacks, MISSING_LABELS, type GapApartment } from "@/lib/dashboard/missing";
+import { DEFAULT_SORT, nextSort, parseSort, SORT_COLUMNS, sortApartments, streetText, type Sort } from "@/lib/properties/sort";
 import { coverPath, type CoverPhoto } from "@/lib/properties/cover";
 import { PROPERTY_STATUS_LABELS } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
@@ -41,16 +42,22 @@ type LeaseRow = {
 
 type View = "table" | "cards";
 
-function filterHref(status: StatusFilter, reminders: boolean, view: View = "table"): string {
+type ListState = { status: StatusFilter; reminders: boolean; view: View; sort: Sort };
+
+function listHref({ status, reminders, view, sort }: ListState): string {
   const q = new URLSearchParams();
   if (view === "cards") q.set("view", "cards");
   if (status !== "all") q.set("status", status);
   if (reminders) q.set("reminders", "1");
+  if (sort.key !== DEFAULT_SORT.key || sort.dir !== DEFAULT_SORT.dir) {
+    q.set("sort", sort.key);
+    if (sort.dir === "desc") q.set("dir", "desc");
+  }
   const s = q.toString();
   return s ? `/properties?${s}` : "/properties";
 }
 
-// Li's apartment list: one row per apartment, filters by status and "עם תזכורת". Each row opens the card.
+// Li's apartment list: one row per apartment, filters by status and "עם תזכורת", sorted by a press on a column title. Each row opens the card.
 export default async function PropertiesPage({
   searchParams,
 }: {
@@ -63,15 +70,15 @@ export default async function PropertiesPage({
   // "מה חסר" on the dashboard opens the apartments that lack one thing, each with a button to fill it in.
   const missing = isApartmentGap(sp.missing) ? sp.missing : null;
   const view: View = sp.view === "cards" ? "cards" : "table";
+  const sort = parseSort(sp);
+  const list: ListState = { status, reminders: withReminders, view, sort };
 
   // RLS client (signed-in app user). 100+ apartments: one query with the owner and the leases embedded.
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("properties")
     .select("id, address, city, unit, floor, status, management_fee, management_percent, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone)), property_photos(path, kind, taken_at, is_cover)")
-    .is("archived_at", null)
-    .order("city")
-    .order("address");
+    .is("archived_at", null);
 
   const today = todayInIsrael();
   const rows: Row[] = (data ?? []).map((p) => {
@@ -102,8 +109,11 @@ export default async function PropertiesPage({
       },
     };
   });
-  const shown = rows.filter(
-    (r) => (status === "all" || r.status === status) && (!withReminders || r.reminders.length > 0) && (!missing || lacks(missing, r.gap)),
+  const shown = sortApartments(
+    rows.filter(
+      (r) => (status === "all" || r.status === status) && (!withReminders || r.reminders.length > 0) && (!missing || lacks(missing, r.gap)),
+    ),
+    sort,
   );
 
   // Photos live in the private bucket: the cards show them only through signed URLs that last 10 minutes.
@@ -140,11 +150,11 @@ export default async function PropertiesPage({
       <div className="stack">
         <div className="toolbar">
           <nav aria-label="תצוגה" className="segmented">
-            <Link href={filterHref(status, withReminders, "table")} aria-current={view === "table" ? "true" : undefined}>
+            <Link href={listHref({ ...list, view: "table" })} aria-current={view === "table" ? "true" : undefined}>
               <Icon name="table" />
               טבלה
             </Link>
-            <Link href={filterHref(status, withReminders, "cards")} aria-current={view === "cards" ? "true" : undefined}>
+            <Link href={listHref({ ...list, view: "cards" })} aria-current={view === "cards" ? "true" : undefined}>
               <Icon name="grid" />
               כרטיסים
             </Link>
@@ -152,24 +162,24 @@ export default async function PropertiesPage({
         </div>
         <nav aria-label="סינון דירות" className="chip-row">
           <span className="label">סינון:</span>
-          <Link className="chip" href={filterHref("all", withReminders, view)} aria-current={status === "all" ? "true" : undefined}>
+          <Link className="chip" href={listHref({ ...list, status: "all" })} aria-current={status === "all" ? "true" : undefined}>
             הכל
           </Link>
           <Link
             className="chip"
-            href={filterHref("occupied", withReminders, view)}
+            href={listHref({ ...list, status: "occupied" })}
             aria-current={status === "occupied" ? "true" : undefined}
           >
             מושכרת
           </Link>
           <Link
             className="chip"
-            href={filterHref("vacant", withReminders, view)}
+            href={listHref({ ...list, status: "vacant" })}
             aria-current={status === "vacant" ? "true" : undefined}
           >
             פנויה
           </Link>
-          <Link className="chip" href={filterHref(status, !withReminders, view)} aria-current={withReminders ? "true" : undefined}>
+          <Link className="chip" href={listHref({ ...list, reminders: !withReminders })} aria-current={withReminders ? "true" : undefined}>
             עם תזכורת
           </Link>
         </nav>
@@ -248,21 +258,28 @@ export default async function PropertiesPage({
           </ul>
         ) : (
           <div className="table-wrap">
-            <table className="table table-stack">
+            <table className="table table-stack table-sort">
               <thead>
                 <tr>
-                  <th scope="col">דירה</th>
-                  <th scope="col">בעל הדירה</th>
-                  <th scope="col">דיירים</th>
-                  <th scope="col">מצב</th>
-                  <th scope="col">תזכורות</th>
+                  {SORT_COLUMNS.map(({ key, label }) => {
+                    const dir = sort.key === key ? sort.dir : null;
+                    return (
+                      <th key={key} scope="col" aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+                        <Link className="sort-link" href={listHref({ ...list, sort: nextSort(sort, key) })} scroll={false}>
+                          {label}
+                          <Icon name={dir ? `sort-${dir}` : "sort"} />
+                        </Link>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id}>
-                    <td data-label="דירה">
-                      <Link href={`/properties/${r.id}`}>{formatAddress(r)}</Link>
+                    <td data-label="עיר">{r.city}</td>
+                    <td data-label="רחוב">
+                      <Link href={`/properties/${r.id}`}>{streetText(r)}</Link>
                     </td>
                     <td data-label="בעל הדירה">{r.ownerName ?? <span className="muted">לא ידוע</span>}</td>
                     <td data-label="דיירים">{r.tenants.length ? r.tenants.join(", ") : <span className="muted">אין</span>}</td>
