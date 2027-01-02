@@ -1,21 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useId, useState, useTransition, type FormEvent } from "react";
 import { Glass } from "./Glass";
-import { askAboutContract, type ContractFile } from "@/app/ask/actions";
-import type { ContractAnswer } from "@/lib/ai/contract-qa";
+import { askAboutContract, findClauses, type ClauseState } from "@/app/ask/actions";
+import type { ContractAnswer, ContractCitation } from "@/lib/ai/contract-qa";
+import type { ClauseTopic } from "@/lib/contracts/clauses";
+import type { ContractFile } from "@/lib/contracts/lease-docs";
 import type { ApartmentOption } from "@/lib/properties/apartment-options";
 import { ApartmentPicker } from "./ApartmentPicker";
 
 type Props = { propertyId: string; apartments?: never } | { propertyId?: never; apartments: ApartmentOption[] };
 
-type SavedData = { answer: string; facts: string[]; propertyId: string };
+type SavedData = { answer: string; facts: string[]; topics: ClauseTopic[]; propertyId: string };
 
 const LEGAL_LINE = "התשובה עוזרת למצוא מידע ואינה ייעוץ משפטי";
 
 /**
- * A question about the contract. What is saved in the system is answered from there, with the saved lines it rests on;
+ * A question about the contract. What is saved in the system is answered from there, with the saved lines it rests on
+ * and, a moment later, the contract's clause;
  * anything else is answered only from the contract, with cited text and its page (or "לא מצאתי את זה בחוזה").
  * On the apartment card it gets `propertyId`; at /ask it gets `apartments` and shows a picker. Works at 375px.
  */
@@ -40,7 +43,7 @@ export function AskContract(props: Props) {
         if (state.status === "invalid") setError(state.message);
         else if (state.status === "unreadable") setResult({ files: state.files });
         else if (state.status === "noContract") setResult({ uploadFor: propertyId });
-        else if (state.status === "fromData") setResult({ answer: state.answer, facts: state.facts, propertyId });
+        else if (state.status === "fromData") setResult({ answer: state.answer, facts: state.facts, topics: state.topics, propertyId });
         else setResult({ value: state.result });
       } catch {
         setResult({ value: null });
@@ -111,7 +114,7 @@ export function AskContract(props: Props) {
   );
 }
 
-/** The answer was in the system, so the contract was not opened. */
+/** The answer was in the system, so it is shown without waiting for the contract. */
 function FromData({ data, cardLink }: { data: SavedData; cardLink: boolean }) {
   return (
     <div className="stack" data-testid="ask-answer">
@@ -134,7 +137,52 @@ function FromData({ data, cardLink }: { data: SavedData; cardLink: boolean }) {
           </Link>
         )}
       </div>
+      {data.topics.length > 0 && <Clauses propertyId={data.propertyId} topics={data.topics} />}
     </div>
+  );
+}
+
+/** Where the contract says what the saved answer says. */
+function Clauses({ propertyId, topics }: { propertyId: string; topics: ClauseTopic[] }) {
+  const [state, setState] = useState<ClauseState | null>(null);
+  useEffect(() => {
+    let on = true;
+    findClauses(propertyId, topics)
+      .catch((): ClauseState => ({ status: "failed" }))
+      .then((s) => on && setState(s));
+    return () => {
+      on = false;
+    };
+  }, [propertyId, topics]);
+
+  return (
+    <section className="stack" data-testid="ask-clause" aria-label="הסעיף בחוזה">
+      <h3 className="card-title" style={{ margin: 0 }}>
+        הסעיף בחוזה
+      </h3>
+      {state === null && (
+        <p className="muted" role="status" style={{ margin: 0 }}>
+          מחפש את הסעיף בחוזה…
+        </p>
+      )}
+      {state?.status === "found" &&
+        state.clauses.map((c) => (
+          <div key={c.topic} className="stack">
+            <p style={{ margin: 0 }}>{c.summary}</p>
+            <Citations citations={c.citations} />
+          </div>
+        ))}
+      {state?.status === "failed" && <p className="muted" style={{ margin: 0 }}>לא הצלחתי לחפש את הסעיף כרגע.</p>}
+      {state?.status === "noContract" && <p className="muted" style={{ margin: 0 }}>לדירה הזו עוד לא הועלה חוזה, ולכן אין סעיף להציג.</p>}
+      {(state?.status === "notFound" || state?.status === "photo") && (
+        <>
+          <p className="muted" style={{ margin: 0 }}>
+            {state.status === "photo" ? "החוזה שמור כתמונה ולכן אי אפשר לחפש בו את הסעיף." : "לא מצאתי בחוזה סעיף על זה שאפשר לצטט."}
+          </p>
+          <OpenFiles files={state.files} />
+        </>
+      )}
+    </section>
   );
 }
 
@@ -158,20 +206,20 @@ function PhotoOnly({ files }: { files: ContractFile[] }) {
   return (
     <div className="notice notice-warning stack" data-testid="ask-answer">
       <p style={{ margin: 0 }}>הפרט הזה לא רשום במערכת. החוזה שמור כתמונה ולכן אי אפשר לחפש בו. פתחו את החוזה</p>
-      <div className="btn-row">
-        {files.map((f) => (
-          <a
-            key={f.docId}
-            className="btn btn-secondary"
-            href={`/api/contract-file/${f.docId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Glass kind="soft" />
-            {files.length > 1 ? `פתח חוזה (${f.title})` : "פתח חוזה"}
-          </a>
-        ))}
-      </div>
+      <OpenFiles files={files} />
+    </div>
+  );
+}
+
+function OpenFiles({ files }: { files: ContractFile[] }) {
+  return (
+    <div className="btn-row">
+      {files.map((f) => (
+        <a key={f.docId} className="btn btn-secondary" href={`/api/contract-file/${f.docId}`} target="_blank" rel="noopener noreferrer">
+          <Glass kind="soft" />
+          {files.length > 1 ? `פתח חוזה (${f.title})` : "פתח חוזה"}
+        </a>
+      ))}
     </div>
   );
 }
@@ -196,25 +244,32 @@ function Answer({ result }: { result: ContractAnswer }) {
       <p style={{ margin: 0 }}>
         <strong>{result.answer}</strong>
       </p>
-      <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
-        {result.citations.map((c, i) => (
-          <li key={`${c.docId}-${c.page}-${i}`} className="stack" style={{ gap: "var(--space-2)" }}>
-            <blockquote className="quote">{c.quote}</blockquote>
-            <div className="btn-row" style={{ alignItems: "center" }}>
-              {c.page === null ? null : <span className="muted">עמוד {c.page}</span>}
-              <a
-                className="btn btn-secondary"
-                href={`/api/contract-file/${c.docId}${c.page === null ? "" : `?page=${c.page}`}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Glass kind="soft" />
-                פתח חוזה
-              </a>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <Citations citations={result.citations} />
     </div>
+  );
+}
+
+/** The cited text of the contract, its page, and a link that opens it there. */
+function Citations({ citations }: { citations: ContractCitation[] }) {
+  return (
+    <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none" }}>
+      {citations.map((c, i) => (
+        <li key={`${c.docId}-${c.page}-${i}`} className="stack" style={{ gap: "var(--space-2)" }}>
+          <blockquote className="quote">{c.quote}</blockquote>
+          <div className="btn-row" style={{ alignItems: "center" }}>
+            {c.page === null ? null : <span className="muted">עמוד {c.page}</span>}
+            <a
+              className="btn btn-secondary"
+              href={`/api/contract-file/${c.docId}${c.page === null ? "" : `?page=${c.page}`}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Glass kind="soft" />
+              פתח חוזה
+            </a>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
