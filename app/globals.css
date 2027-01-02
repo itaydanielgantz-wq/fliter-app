@@ -440,6 +440,16 @@ a {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
+.picker-list .picker-recent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.picker-recent .icon {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
 .picker-list [role="option"]:hover,
 .picker-list [data-active] {
   background: var(--color-row-hover);
@@ -2055,6 +2065,48 @@ a {
   inline-size: 20px;
   block-size: 20px;
   color: var(--color-ink);
+}
+
+/* The last searches (TopSearch), under the search box while the cursor is in it. */
+.topbar {
+  position: relative;
+  z-index: 5; /* over the cards, each a layer of its own; under the phone's tab bar */
+}
+.topbar-search {
+  position: relative;
+}
+.recent-searches {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.recent-searches ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent-searches .new-menu-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-searches .icon {
+  flex: none;
+}
+@media (max-width: 767px) {
+  /* As wide as the screen, not as the narrow box beside the bell. */
+  .topbar-search {
+    position: static;
+  }
+  .recent-searches {
+    inset-block-start: calc(100% + var(--space-1));
+    inset-inline: var(--space-4);
+  }
 }
 
 .menu-toggle {

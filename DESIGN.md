@@ -100,7 +100,8 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
   `.kpi-link` (blue text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
   the number in the "new" pink with a pink border. See the Dashboard section for the row's layout.
 - **Choosing an apartment:** always `ApartmentPicker` (`components/ApartmentPicker.tsx`), never a native select: a field with a
-  search icon; typing a street or a tenant's name narrows the list under it (`role="combobox"`, arrows, Enter, Escape). Used in
+  search icon; typing a street or a tenant's name narrows the list under it (`role="combobox"`, arrows, Enter, Escape).
+  Before typing, the last searches that fit an apartment are on top of the list, under "חיפושים אחרונים". Used in
   "שאלה על חוזה", "תקלה חדשה", the fault filter, the voice sheet and the contract screens. The labels come from
   `loadApartmentOptions` / `apartmentOptions` (`lib/properties/apartment-options.ts`): address, tenants, and, only between
   apartments that would look the same, one more detail (floor, rooms, size, owner, then "רשומה 1 מתוך 2"). No two are alike.
@@ -166,7 +167,7 @@ screen readers) and remembers the choice in the `fliter-menu` cookie. The avatar
 
 **Top bar** (`.topbar`, transparent over the background, 64px): breadcrumbs on the start side (`nav aria-label="מיקום"`:
 לוח בקרה › current screen, not on the dashboard itself); on the end side the search form (`role="search"`, GET to
-`/search?q=`), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה שכירות חדש, ספק חדש, שאלה על חוזה) and the bell with a number.
+`/search?q=`; with the cursor in it, the user's last five searches drop under it, `components/RecentSearches.tsx`; one list for every search field, started over at midnight), "+ חדש" (a `popover` menu: תקלה חדשה, דירה חדשה, חוזה שכירות חדש, ספק חדש, שאלה על חוזה) and the bell with a number.
 The bell is per person: Li's counts new faults, Tal's counts faults waiting for the owner's approval. The page title is
 below it, in the page header. Breadcrumbs and "+ חדש" are desktop only; on the phone the bell sits beside the search.
 
