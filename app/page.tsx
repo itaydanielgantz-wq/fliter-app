@@ -32,6 +32,7 @@ import {
   vacantDetail,
 } from "@/lib/dashboard/tiles";
 import { incomeBreakdown, incomeMonths } from "@/lib/dashboard/income";
+import { yearProgress, type YearTargetRow } from "@/lib/dashboard/year-target";
 import { missingItems } from "@/lib/dashboard/missing";
 import { todoList, type Todo } from "@/lib/dashboard/todo";
 import {
@@ -75,7 +76,7 @@ export const metadata = { title: "לוח בקרה · פליטר" };
 
 /** How many lines "פעילות אחרונה" shows. */
 const ACTIVITY_MAX = 5;
-/** How many vacant apartments show on Tal's first card; the link under them opens the rest. */
+/** How many vacant apartments show on Tal's first card; the link above them opens the rest. */
 const EMPTY_ROWS = 3;
 
 type PropertyRef = {
@@ -110,6 +111,7 @@ type LeaseRow = LeaseForIncome & {
 type PropertyRow = PropertyRef & {
   status: string;
   management_fee: number | string | null;
+  management_percent: number | string | null;
   asking_price: number | string | null;
   vacant_since: string | null;
   bedek_end: string | null;
@@ -282,7 +284,7 @@ export default async function HomePage() {
       supabase
         .from("properties")
         .select(
-          "id, address, city, unit, floor, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone)",
+          "id, address, city, unit, floor, status, management_fee, management_percent, asking_price, vacant_since, bedek_end, owners(name, phone)",
         )
         .order("address"),
     ]);
@@ -304,6 +306,7 @@ export default async function HomePage() {
     { data: savedMonths },
     { data: lastMonthRows },
     { count: vendorCount },
+    { data: yearRows },
   ] = await Promise.all([
     supabase
       .from("tickets")
@@ -335,6 +338,7 @@ export default async function HomePage() {
       .select("property_id, rent")
       .eq("month", monthStart(addDays(monthStart(today), -1))),
     supabase.from("vendors").select("id", { count: "exact", head: true }),
+    supabase.from("yearly_targets").select("year, rent"),
   ]);
   const recurring = recurringFaults(
     (recentRows ?? []) as RecentRow[],
@@ -361,6 +365,8 @@ export default async function HomePage() {
   const peak = Math.max(1, ...months.map((m) => m.total ?? 0));
   const made = incomeBreakdown(leases, today, lastMonthRows ?? []);
 
+  const year = yearProgress(savedMonths ?? [], income, (yearRows ?? []) as YearTargetRow[], today);
+
   const diary = groupEntries((reminderRows ?? []) as EntryRow[], today);
   const missing = missingItems({
     apartments: properties.map((p) => ({
@@ -377,7 +383,10 @@ export default async function HomePage() {
   const target = targetFor((targetRows ?? []) as TargetRow[], today);
   const actuals = monthActuals({
     rent: income,
-    properties,
+    properties: properties.map((p) => ({
+      ...p,
+      rent: leases.find((l) => l.property_id === p.id && l.status === "active")?.rent ?? null,
+    })),
     closed: closedRows ?? [],
     today,
   });
@@ -815,6 +824,44 @@ export default async function HomePage() {
               ? `ההיסטוריה נשמרת מאז ${monthYear(since)}`
               : "ההיסטוריה נבנית מהחודש"}
           </p>
+          <div className="year-target" role="group" aria-label={`יעד שנתי ${year.year}`}>
+            <b>יעד שנתי {year.year}</b>
+            {year.goal === null ? (
+              <span className="muted">עוד לא נקבע יעד</span>
+            ) : (
+              <span className="muted">
+                <span className="ltr">{formatShekels(year.made)}</span> מתוך{" "}
+                <span className="ltr">{formatShekels(year.goal)}</span>
+                {year.from !== year.year ? ` (היעד של ${year.from})` : ""}
+              </span>
+            )}
+            <Link
+              className="btn btn-primary btn-sm"
+              href="/target#year"
+              aria-label={year.goal === null ? "קביעת יעד שנתי" : "עדכון היעד השנתי"}
+            >
+              <Glass kind="action" />
+              {year.goal === null ? "קביעת יעד" : "עדכון היעד"}
+            </Link>
+            {year.goal === null ? null : (
+              <>
+                <span className="target-track" aria-hidden="true">
+                  <span style={{ inlineSize: `${Math.min(100, year.percent ?? 0)}%` }} />
+                </span>
+                <b className="year-left">
+                  <span className="ltr">{year.percent}%</span>
+                  {year.left ? (
+                    <>
+                      {" · חסרים "}
+                      <span className="ltr">{formatShekels(year.left)}</span>
+                    </>
+                  ) : (
+                    " · הגענו ליעד"
+                  )}
+                </b>
+              </>
+            )}
+          </div>
         </div>
         <ol
           className="income-chart bar-chart"
@@ -876,6 +923,13 @@ export default async function HomePage() {
               title="דירות פנויות"
               index={0}
               count={vacant.rows.length}
+              more={{
+                href: "/properties?status=vacant",
+                label:
+                  vacant.rows.length > EMPTY_ROWS
+                    ? `לכל ${vacant.rows.length} הדירות הפנויות`
+                    : "לכל הדירות הפנויות",
+              }}
             >
               {vacant.rows.length === 0 ? (
                 <Empty>כל הדירות מושכרות</Empty>
@@ -893,15 +947,6 @@ export default async function HomePage() {
                   <ul className="dash-list">
                     {vacant.rows.slice(0, EMPTY_ROWS).map(vacantRow)}
                   </ul>
-                  {vacant.rows.length > EMPTY_ROWS ? (
-                    <Link href="/properties?status=vacant">
-                      לכל {vacant.rows.length} הדירות הפנויות
-                    </Link>
-                  ) : (
-                    <Link href="/properties?status=vacant">
-                      לכל הדירות הפנויות
-                    </Link>
-                  )}
                 </>
               )}
             </Panel>
@@ -996,6 +1041,7 @@ export default async function HomePage() {
               count={faults.length}
               alert={faults.some(needsAttention)}
             >
+              <Link className="pop-all" href="/tickets">לכל התקלות</Link>
               {faults.length === 0 ? (
                 <Empty>אין תקלות פתוחות</Empty>
               ) : (
@@ -1012,7 +1058,6 @@ export default async function HomePage() {
                   </ul>
                 </>
               )}
-              <Link href="/tickets">לכל התקלות</Link>
             </PopTile>
 
             <PopTile
@@ -1029,6 +1074,7 @@ export default async function HomePage() {
                 )
               }
             >
+              <Link className="pop-all" href="/properties?reminders=1">לכל התזכורות</Link>
               {ended.length + ending.length === 0 ? (
                 <Empty>אין חוזים שמסתיימים בקרוב</Empty>
               ) : (
@@ -1123,7 +1169,6 @@ export default async function HomePage() {
                   ההודעה לדייר נפתחת בוואטסאפ, ואתם שולחים.
                 </p>
               ) : null}
-              <Link href="/properties?reminders=1">לכל התזכורות</Link>
             </PopTile>
 
             {isTal ? null : (
@@ -1134,6 +1179,7 @@ export default async function HomePage() {
                 count={vacant.rows.length}
                 alert={vacant.rows.length > 0}
               >
+                <Link className="pop-all" href="/properties?status=vacant">לכל הדירות הפנויות</Link>
                 {vacant.rows.length === 0 ? (
                   <Empty>כל הדירות מושכרות</Empty>
                 ) : (
@@ -1141,7 +1187,6 @@ export default async function HomePage() {
                     {vacant.rows.map(vacantRow)}
                   </ul>
                 )}
-                <Link href="/properties?status=vacant">לכל הדירות הפנויות</Link>
               </PopTile>
             )}
           </div>

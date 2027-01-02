@@ -1,3 +1,4 @@
+import { dayText } from "@/lib/dates";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -67,8 +68,8 @@ test("renewal: approving new dates updates the lease, the end90 reminder goes aw
       const review = page.getByRole("region", { name: "בדיקת החידוש" });
       await expect(review).toBeVisible({ timeout: 30_000 });
       // Prefilled from the extraction, with the current value beside each field.
-      await expect(review.getByLabel("תחילת החוזה")).toHaveValue(MOCK_CONTRACT_FIELDS.startDate!);
-      await expect(review.getByLabel("סיום החוזה")).toHaveValue(MOCK_CONTRACT_FIELDS.endDate!);
+      await expect(review.getByLabel("תחילת החוזה")).toHaveValue(dayText(MOCK_CONTRACT_FIELDS.startDate!));
+      await expect(review.getByLabel("סיום החוזה")).toHaveValue(dayText(MOCK_CONTRACT_FIELDS.endDate!));
       await expect(review.getByLabel("שכר דירה חודשי")).toHaveValue(String(MOCK_CONTRACT_FIELDS.rent));
       await expect(field(page, "rent")).toContainText("כרגע:");
       await expect(field(page, "rent")).toContainText("5,800");
@@ -83,7 +84,7 @@ test("renewal: approving new dates updates the lease, the end90 reminder goes aw
       const { data: mid } = await svc.from("leases").select(LEASE_COLUMNS).eq("id", bialikLease.id).single();
       expect(mid).toEqual(before);
 
-      await review.getByLabel("סיום החוזה").fill(newEnd);
+      await review.getByLabel("סיום החוזה").fill(dayText(newEnd));
       await review.getByRole("button", { name: "אשר ושמור" }).click();
 
       await expect(page).toHaveURL(new RegExp(`/properties/${bialik.id}\\?renewed=1$`), { timeout: 15_000 });

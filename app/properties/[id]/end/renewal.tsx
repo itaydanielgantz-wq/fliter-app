@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { Glass } from "@/components/Glass";
+import { DateInput } from "@/components/DateInput";
 import { CONTRACT_ACCEPT, checkContractFile, contentTypeOf, contractExtension } from "@/lib/contracts/drafts";
 import { noticePeriodText, type NoticePeriod } from "@/lib/leases/option-notice";
 import { createClient } from "@/lib/supabase/browser";
@@ -195,17 +196,27 @@ export function RenewalForm({
           return (
             <div key={key} className={`field${missing ? " field-missing" : ""}`} data-field={key}>
               <label htmlFor={id}>{label}</label>
-              <input
-                id={id}
-                className="input"
-                type={type}
-                inputMode={type === "text" ? "decimal" : undefined}
-                value={values[key]}
-                disabled={saving || cancelling}
-                aria-describedby={`${id}-hint`}
-                aria-invalid={fieldErrors[key] ? true : undefined}
-                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
-              />
+              {type === "date" ? (
+                <DateInput
+                  id={id}
+                  defaultValue={values[key]}
+                  disabled={saving || cancelling}
+                  describedBy={`${id}-hint`}
+                  invalid={Boolean(fieldErrors[key])}
+                  onValueChange={(value) => setValues((v) => ({ ...v, [key]: value }))}
+                />
+              ) : (
+                <input
+                  id={id}
+                  className="input"
+                  inputMode="decimal"
+                  value={values[key]}
+                  disabled={saving || cancelling}
+                  aria-describedby={`${id}-hint`}
+                  aria-invalid={fieldErrors[key] ? true : undefined}
+                  onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                />
+              )}
               <p id={`${id}-hint`} className="field-hint">
                 {missing ? "לא נמצא. " : ""}
                 {key === "optionNoticeDate" && review.noticeBefore ? `חושב לפי החוזה: ${noticePeriodText(review.noticeBefore)}. ` : ""}

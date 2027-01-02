@@ -2271,8 +2271,7 @@ a {
 
 @media (max-width: 767px) {
   .menu-toggle,
-  .topbar-new,
-  .new-menu {
+  .topbar-new {
     display: none;
   }
   .breadcrumbs {
@@ -3112,6 +3111,89 @@ button.kpi-hero {
 .income-since {
   margin: 0;
   font-size: var(--text-sm);
+}
+/* The year's target, always on the income card: the words and the button, then the bar and what is left. */
+.year-target {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+.year-target .btn {
+  margin-inline-start: auto;
+}
+.year-target .target-track {
+  flex: 1 1 120px;
+  inline-size: auto;
+}
+/* "לכל התקלות" opens the list in a tile, above its first row. */
+.pop-all {
+  display: inline-block;
+  margin-block: var(--space-2);
+}
+
+/* DateInput: the text, and a button that opens the browser's calendar. The native field only anchors that calendar. */
+.date-input {
+  position: relative;
+  display: block;
+}
+.date-input .input {
+  inline-size: 100%;
+  padding-right: var(--space-4);
+  padding-left: 48px;
+  text-align: right;
+}
+.date-input-open {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.date-input-open .icon {
+  inline-size: 20px;
+  block-size: 20px;
+}
+.date-input-native {
+  position: absolute;
+  inset-block-end: 0;
+  left: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* One guarantee in the apartment form: three fields and "הסרת בטוחה" on a row, one under the other on a phone. */
+.guarantee-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 2fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.guarantee-row .field {
+  margin-block-end: 0;
+}
+.guarantee-row legend {
+  padding: 0;
+  font-weight: var(--weight-bold);
+}
+@media (max-width: 767px) {
+  .guarantee-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 #home-missing .dash-item-main {

@@ -63,6 +63,18 @@ test("a wrong password and an unknown username get the same Hebrew message", asy
   }
 });
 
+test("coming back from Google without access explains why, and the address of the message can't be made up", async ({ page }) => {
+  await page.goto("/auth/callback?error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed");
+  await expect(page).toHaveURL(/\/login\?problem=not-allowed$/);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("לחשבון הגוגל הזה אין גישה לפליטר. נסו שוב ובחרו את החשבון שמסרתם לנו.");
+  await page.goto("/auth/callback?code=made-up");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("לא הצלחנו להתחבר עם גוגל. נסו שוב.");
+  await page.goto("/auth/callback?error=access_denied");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/login?problem=toString");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
 test("a user changes the password: the old one stops working and the new one signs in", async ({ page }, testInfo) => {
   // Its own user, so the seed passwords the other tests use stay as they are.
   const username = `pw-${testInfo.project.name}-${Date.now()}`;

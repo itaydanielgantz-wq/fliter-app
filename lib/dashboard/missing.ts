@@ -1,5 +1,6 @@
 // "מה חסר": what still has to be typed in for the dashboard's numbers to be whole. Each line goes away once it is filled in.
 // The apartments screen uses the same rules for its list, so the count and the list always agree. Pure, so it is unit-tested.
+import { feeMissing } from "@/lib/properties/fee";
 import { phoneKey } from "@/lib/tenant/phone";
 import { toWaNumber } from "@/lib/whatsapp/link";
 import { monthlyRent } from "./tiles";
@@ -8,6 +9,7 @@ export type GapApartment = {
   id: string;
   status: string;
   management_fee: number | string | null;
+  management_percent: number | string | null;
   asking_price: number | string | null;
   vacant_since: string | null;
   bedek_end: string | null;
@@ -49,7 +51,7 @@ export function lacks(key: ApartmentGap, p: GapApartment): boolean {
     case "dates":
       return p.vacant_since === null;
     case "fees":
-      return p.management_fee === null;
+      return feeMissing(p);
     case "tenant_phones":
       return p.tenants.length > 0 && !p.tenants.some((t) => phoneKey(t.phone));
     case "owner_phones":

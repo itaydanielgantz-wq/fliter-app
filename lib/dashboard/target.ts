@@ -1,5 +1,6 @@
 // "יעד מול ביצוע" on Tal's morning screen: the month's target against what the system knows. Pure, so it is unit-tested.
 // Expected rent and fees only: no collection and no invoices (client spec of 20.12.2026).
+import { feeMissing, monthlyFee, type Fee } from "@/lib/properties/fee";
 import { readMoney } from "@/lib/forms/money";
 import { todayInIsrael } from "@/lib/leases/reminders";
 import { toMoney } from "@/lib/tickets/format";
@@ -38,7 +39,8 @@ export function monthActuals({
   today,
 }: {
   rent: number;
-  properties: { status: string; management_fee: Amount }[];
+  /** `rent`: of the active lease, for a fee that is a percent. */
+  properties: (Fee & { status: string; rent: Amount })[];
   closed: { closed_at: string | null; commission: Amount }[];
   today: string;
 }): Record<TargetKey, number> & { feesMissing: number } {
@@ -46,9 +48,9 @@ export function monthActuals({
   const thisMonth = closed.filter((t) => t.closed_at && monthStart(todayInIsrael(new Date(t.closed_at))) === monthStart(today));
   return {
     rent,
-    management: sum(rented.map((p) => toMoney(p.management_fee) ?? 0)),
+    management: sum(rented.map((p) => monthlyFee(p, p.rent) ?? 0)),
     commission: sum(thisMonth.map((t) => toMoney(t.commission) ?? 0)),
-    feesMissing: rented.filter((p) => p.management_fee === null).length,
+    feesMissing: rented.filter(feeMissing).length,
   };
 }
 

@@ -7,7 +7,7 @@ import { serviceClient } from "../tests/db/env";
 import { formatIsraelDate } from "../lib/tenant/format";
 import { signInAs } from "./helpers/auth";
 import { acquireLock, withLock } from "./helpers/lock";
-import { openTenantLink } from "./helpers/tenant";
+import { openTenantLink, TENANT_CODE } from "./helpers/tenant";
 
 // The public tenant link (Review Focus 5). Mutating tests use the dizengoff token only (property.spec
 // regenerates bialik's). They run on the mobile project only (the tenant is on a phone), one after another,
@@ -101,10 +101,13 @@ test("a 6th photo is refused with a Hebrew message and nothing is sent", async (
 });
 
 const phoneField = (page: Page) => page.getByLabel("מספר הטלפון שלכם");
-const enter = (page: Page) => page.getByRole("button", { name: "כניסה" });
+const next = (page: Page) => page.getByRole("button", { name: "המשך" });
+const enter = (page: Page) => page.getByRole("button", { name: "כניסה", exact: true });
+const problem = (page: Page) => page.getByRole("main").getByRole("alert");
+const clearCode = () => serviceClient().from("tenant_codes").delete().eq("lease_id", SEED_LEASES.dizengoffActive.id);
 const clearTries = () => serviceClient().from("tenant_submissions").delete().eq("token", `phone:${TOKEN}`);
 
-test.describe("the first screen asks for the tenant's phone (mobile only, one at a time)", () => {
+test.describe("the first screens ask for the tenant's phone and code (mobile only, one at a time)", () => {
   test.describe.configure({ mode: "serial" });
   test.skip(({ isMobile }) => !isMobile, "It counts wrong tries on one link, so it runs on one project");
 
@@ -119,18 +122,93 @@ test.describe("the first screen asks for the tenant's phone (mobile only, one at
           expect(html).not.toContain(secret);
         }
         await phoneField(page).fill(SEED_TENANTS.roni.phone);
-        await enter(page).click();
+        await next(page).click();
         await expect(page.getByRole("main").getByRole("alert")).toHaveText("המספר לא מתאים לקישור הזה. בדקו אותו, או דברו עם טל ולי");
         await expect(phoneField(page)).toHaveValue(SEED_TENANTS.roni.phone);
         await expect(page.getByText(dizengoff.address)).toHaveCount(0);
 
-        // The right phone in another form opens it, and this browser is not asked again.
+        // The right phone, in another form, is not enough either.
         await phoneField(page).fill("+972 50 123 4567");
-        await enter(page).click();
+        await next(page).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(/בחירת קוד קבוע|הקוד שלכם/);
+        await page.reload();
+        await expect(phoneField(page)).toBeVisible();
+      } finally {
+        await clearTries();
+      }
+    });
+  });
+
+  test("the first entry chooses a code, later ones ask for the phone and that code, and a reset starts over", async ({ page, browser }) => {
+    test.slow();
+    const db = serviceClient();
+    const typePhone = async (p: Page) => {
+      await p.goto(`/t/${TOKEN}`);
+      await phoneField(p).fill(SEED_TENANTS.dana.phone);
+      await next(p).click();
+    };
+    await withLock(LOCK, async () => {
+      await clearTries();
+      await clearCode();
+      try {
+        await typePhone(page);
+        const choose = async (code: string, again = code) => {
+          await page.getByLabel("קוד חדש").fill(code);
+          await page.getByLabel("הקוד שוב").fill(again);
+          await page.getByRole("button", { name: "שמירת הקוד וכניסה" }).click();
+        };
+        await choose("123");
+        await expect(problem(page)).toHaveText("הקוד צריך להיות 6 ספרות");
+        await choose("123456");
+        await expect(problem(page)).toContainText("קל מדי לניחוש");
+        await choose(TENANT_CODE, "482916");
+        await expect(problem(page)).toHaveText("שני הקודים לא זהים. הקלידו את אותו קוד פעמיים");
+        await choose(TENANT_CODE);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
+        // The same visit goes on without asking again; no code or phone is kept on the phone.
         await page.reload();
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
+        const { data: saved } = await db.from("tenant_codes").select("phone_key, code_hash").eq("lease_id", SEED_LEASES.dizengoffActive.id);
+        expect(saved).toHaveLength(1);
+        expect(saved![0].code_hash).not.toContain(TENANT_CODE);
+
+        // A later entry: the phone and then the code.
+        const oldVisit = await page.context().cookies();
+        await page.context().clearCookies();
+        await typePhone(page);
+        await page.getByLabel("קוד אישי").fill("999999");
+        await enter(page).click();
+        await expect(problem(page)).toContainText("הקוד לא נכון");
+        await expect(page.getByText(dizengoff.address)).toHaveCount(0);
+        await page.getByLabel("קוד אישי").fill(TENANT_CODE);
+        await enter(page).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(dizengoff.address);
+        // Only the wrong code counts as a try.
+        const { count } = await db.from("tenant_submissions").select("id", { count: "exact", head: true }).eq("token", `phone:${TOKEN}`);
+        expect(count).toBe(1);
+
+        // Li resets it on the apartment card.
+        const office = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        const card = await office.newPage();
+        await signInAs(card, "li");
+        await card.goto(`/properties/${dizengoff.id}`);
+        const reset = card.getByRole("button", { name: `איפוס קוד ל${SEED_TENANTS.dana.name}` });
+        await expect(async () => {
+          await reset.click();
+          await expect(card.getByRole("dialog")).toBeVisible({ timeout: 1_000 });
+        }).toPass({ timeout: 15_000 });
+        await card.getByRole("button", { name: "כן, לאפס את הקוד" }).click();
+        await expect(reset).toHaveCount(0);
+        await office.close();
+
+        // The open visits are out, and the next entry chooses a new code.
+        await page.reload();
+        await expect(phoneField(page)).toBeVisible();
+        await page.context().addCookies(oldVisit);
+        await typePhone(page);
+        await expect(page.getByLabel("קוד חדש")).toBeVisible();
       } finally {
+        await clearCode();
         await clearTries();
       }
     });
@@ -145,7 +223,7 @@ test.describe("the first screen asks for the tenant's phone (mobile only, one at
         await fillForm(page, description);
         await db.from("lease_tenants").update({ phone: null }).eq("id", SEED_TENANTS.dana.id);
         await openFault(page).getByRole("button", { name: "שליחה" }).click();
-        await expect(openFault(page).getByRole("alert")).toHaveText("צריך להקליד שוב את מספר הטלפון. רעננו את הדף");
+        await expect(openFault(page).getByRole("alert")).toHaveText("צריך להיכנס שוב עם הטלפון והקוד. רעננו את הדף");
         const { data } = await db.from("tickets").select("id").eq("description", description);
         expect(data).toHaveLength(0);
         await page.reload();
@@ -167,7 +245,7 @@ test.describe("the first screen asks for the tenant's phone (mobile only, one at
         expect(error).toBeNull();
         await page.goto(`/t/${TOKEN}`);
         await phoneField(page).fill(SEED_TENANTS.dana.phone);
-        await enter(page).click();
+        await next(page).click();
         await expect(page.getByRole("main").getByRole("alert")).toHaveText("יותר מדי ניסיונות. נסו שוב בעוד שעה או התקשרו לטל ולי");
         await expect(page.getByText(dizengoff.address)).toHaveCount(0);
       } finally {

@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { Glass } from "@/components/Glass";
+import { DateInput } from "@/components/DateInput";
+import { GUARANTEE_KINDS, GUARANTEE_LABELS } from "@/lib/ai/schemas";
 import { useRequiredCheck } from "@/lib/forms/required";
 import { todayInIsrael } from "@/lib/leases/reminders";
-import { NEW_OWNER, type ApartmentFormValues } from "@/lib/properties/form";
+import { NEW_OWNER, type ApartmentFormValues, type GuaranteeRow } from "@/lib/properties/form";
 import { saveApartment, type ApartmentFormState } from "./apartment-actions";
 
 type OwnerOption = { id: string; name: string; phone: string | null };
@@ -34,6 +36,9 @@ export function ApartmentForm({
   const [loaded] = useState(() => JSON.stringify(initial));
   const [today] = useState(() => todayInIsrael());
   const [ownerId, setOwnerId] = useState(initial.ownerId);
+  const [guarantees, setGuarantees] = useState<GuaranteeRow[]>(() => (initial.guarantees ? JSON.parse(initial.guarantees) : []));
+  const setGuarantee = (i: number, change: Partial<GuaranteeRow>) =>
+    setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
 
   const text = (name: keyof ApartmentFormValues, label: string, more: React.ComponentProps<"input"> & { hint?: string; missing?: string } = {}) => {
     const { hint, missing, ...input } = more;
@@ -54,6 +59,26 @@ export function ApartmentForm({
         {hint ? (
           <span id={`${id}-hint`} className="field-hint">
             {hint}
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+  const date = (name: keyof ApartmentFormValues, label: string, more: { max?: string; hint?: string } = {}) => {
+    const id = `${uid}-${name}`;
+    return (
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <DateInput
+          id={id}
+          name={name}
+          defaultValue={values[name]}
+          max={more.max}
+          describedBy={more.hint ? `${id}-hint` : undefined}
+        />
+        {more.hint ? (
+          <span id={`${id}-hint`} className="field-hint">
+            {more.hint}
           </span>
         ) : null}
       </div>
@@ -82,7 +107,7 @@ export function ApartmentForm({
           })}
           {rented
             ? null
-            : text("vacantSince", "פנויה מאז", { type: "date", max: today, hint: "לפי זה לוח הבקרה מראה כמה זמן הדירה ריקה." })}
+            : date("vacantSince", "פנויה מאז", { max: today, hint: "לפי זה לוח הבקרה מראה כמה זמן הדירה ריקה." })}
         </div>
       </section>
 
@@ -115,9 +140,81 @@ export function ApartmentForm({
             inputMode: "decimal",
             hint: "תיקון יקר מזה מחכה לאישור בעל הדירה. אם משאירים ריק: 500 ₪.",
           })}
-          {text("managementFee", "דמי ניהול (₪ לחודש)", { inputMode: "decimal", hint: "רק טל ולי רואים. אם לא ידוע, משאירים ריק." })}
+          {text("managementPercent", "דמי ניהול: עמלה (% משכר הדירה)", {
+            inputMode: "decimal",
+            hint: "ממלאים אחוז או מחיר קבוע, לא את שניהם. רק טל ולי רואים.",
+          })}
+          {text("managementFee", "דמי ניהול: מחיר קבוע (₪ לחודש)", { inputMode: "decimal", hint: "אם לא ידוע, משאירים את שניהם ריקים." })}
         </div>
       </section>
+
+      {rented ? (
+        <section className="card stack" aria-labelledby={`${uid}-guarantees`}>
+          <Glass />
+          <h2 id={`${uid}-guarantees`} className="card-title">
+            בטוחות
+          </h2>
+          <input type="hidden" name="guarantees" value={JSON.stringify(guarantees)} />
+          {guarantees.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>
+              אין בטוחות בחוזה.
+            </p>
+          ) : null}
+          {guarantees.map((g, i) => {
+            const id = `${uid}-guarantee-${i}`;
+            return (
+              <fieldset key={i} className="guarantee-row">
+                <legend>בטוחה {i + 1}</legend>
+                <div className="field">
+                  <label htmlFor={`${id}-kind`}>סוג</label>
+                  <select id={`${id}-kind`} className="select" value={g.kind} onChange={(e) => setGuarantee(i, { kind: e.target.value })}>
+                    <option value="">בחרו סוג</option>
+                    {GUARANTEE_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {GUARANTEE_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-amount`}>סכום (₪)</label>
+                  <input
+                    id={`${id}-amount`}
+                    className="input"
+                    inputMode="decimal"
+                    maxLength={20}
+                    value={g.amount}
+                    onChange={(e) => setGuarantee(i, { amount: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-notes`}>הערות</label>
+                  <input
+                    id={`${id}-notes`}
+                    className="input"
+                    maxLength={300}
+                    value={g.notes}
+                    onChange={(e) => setGuarantee(i, { notes: e.target.value })}
+                  />
+                </div>
+                <button type="button" className="btn btn-danger" onClick={() => setGuarantees((rows) => rows.filter((_, j) => j !== i))}>
+                  הסרת בטוחה
+                </button>
+              </fieldset>
+            );
+          })}
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setGuarantees((rows) => [...rows, { id: null, kind: "", amount: "", notes: "" }])}
+            >
+              <Glass kind="soft" />
+              הוספת בטוחה
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <section className="card stack" aria-labelledby={`${uid}-bedek`}>
         <Glass />
@@ -128,8 +225,8 @@ export function ApartmentForm({
           רק אם הבניין חדש ועדיין באחריות הקבלן. בתקלה בדירה כזו המערכת תזכיר לפנות קודם לקבלן.
         </p>
         <div className="grid-2">
-          {text("bedekStart", "מתאריך", { type: "date" })}
-          {text("bedekEnd", "עד תאריך", { type: "date" })}
+          {date("bedekStart", "מתאריך")}
+          {date("bedekEnd", "עד תאריך")}
           {text("bedekContractorName", "שם הקבלן")}
           {text("bedekContractorPhone", "טלפון הקבלן", phone)}
         </div>

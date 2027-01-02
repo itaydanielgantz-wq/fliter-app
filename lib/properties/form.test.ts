@@ -4,7 +4,7 @@ import { NEW_OWNER, readApartmentForm, type ApartmentFormValues } from "./form";
 const OWNER = "00000000-0000-4000-8000-0000000000b1";
 const filled: ApartmentFormValues = {
   address: " ביאליק 103 ", city: "רמת גן", unit: "4", ownerId: OWNER, ownerName: "", ownerPhone: "",
-  approvalLimit: "1,200", managementFee: "350", rent: "5,500 ₪", bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
+  approvalLimit: "1,200", managementFee: "350", managementPercent: "", guarantees: "", rent: "5,500 ₪", bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
   bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001", vacantSince: "2026-12-01",
 };
 const message = (v: Partial<ApartmentFormValues>) => {
@@ -18,7 +18,7 @@ describe("readApartmentForm", () => {
       ok: true,
       fields: {
         address: "ביאליק 103", city: "רמת גן", unit: "4", ownerId: OWNER, ownerName: null, ownerPhone: null,
-        approvalLimit: 1200, managementFee: 350, rent: 5500, bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
+        approvalLimit: 1200, managementFee: 350, managementPercent: null, guarantees: null, rent: 5500, bedekStart: "2026-01-01", bedekEnd: "2027-01-01",
         bedekContractorName: "שמעון בנייה", bedekContractorPhone: "050-9009001", vacantSince: "2026-12-01",
       },
     });
@@ -60,5 +60,36 @@ describe("readApartmentForm", () => {
   it("a warranty contractor without a last day would never show, so it asks for the date", () => {
     expect(message({ bedekStart: "", bedekEnd: "" })).toBe("כתבו עד מתי תקופת הבדק.");
     expect(message({ bedekStart: "", bedekEnd: "", bedekContractorName: "", bedekContractorPhone: "" })).toBeNull();
+  });
+});
+
+describe("the management fee: a percent or a fixed amount", () => {
+  it("reads a percent", () => {
+    expect(readApartmentForm({ ...filled, managementFee: "", managementPercent: "7.5%" })).toMatchObject({
+      ok: true, fields: { managementFee: null, managementPercent: 7.5 },
+    });
+  });
+  it("refuses more than 100, words, and both together", () => {
+    expect(message({ managementFee: "", managementPercent: "120" })).toContain("באחוזים");
+    expect(message({ managementFee: "", managementPercent: "הרבה" })).toContain("באחוזים");
+    expect(message({ managementFee: "350", managementPercent: "8" })).toContain("רק אחד");
+  });
+});
+
+describe("the guarantees", () => {
+  const id = "00000000-0000-4000-8000-0000000000c1";
+  const typed = (rows: object[]) => JSON.stringify(rows);
+  it("reads the kept ones with their id and the new ones without", () => {
+    const rows = [{ id, kind: "cheque", amount: "10,000", notes: " ערב: דן " }, { id: null, kind: "bank", amount: "", notes: "" }];
+    expect(readApartmentForm({ ...filled, guarantees: typed(rows) })).toMatchObject({
+      ok: true,
+      fields: { guarantees: [{ id, kind: "cheque", amount: 10000, notes: "ערב: דן" }, { id: null, kind: "bank", amount: null, notes: null }] },
+    });
+    expect(readApartmentForm({ ...filled, guarantees: "[]" })).toMatchObject({ ok: true, fields: { guarantees: [] } });
+  });
+  it("says what is wrong in Hebrew", () => {
+    expect(message({ guarantees: typed([{ id: null, kind: "", amount: "", notes: "" }]) })).toBe("בחרו סוג לכל בטוחה.");
+    expect(message({ guarantees: typed([{ id: null, kind: "bank", amount: "הרבה", notes: "" }]) })).toContain("סכום הבטוחה");
+    expect(message({ guarantees: "not json" })).toContain("הבטוחות");
   });
 });

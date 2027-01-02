@@ -68,7 +68,7 @@ export default async function PropertiesPage({
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("properties")
-    .select("id, address, city, unit, floor, status, management_fee, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone)), property_photos(path, kind, taken_at, is_cover)")
+    .select("id, address, city, unit, floor, status, management_fee, management_percent, asking_price, vacant_since, bedek_end, owners(name, phone), leases(status, end_date, option_notice_date, lease_tenants(name, phone)), property_photos(path, kind, taken_at, is_cover)")
     .order("city")
     .order("address");
 
@@ -92,6 +92,7 @@ export default async function PropertiesPage({
         id: p.id,
         status: p.status,
         management_fee: p.management_fee,
+        management_percent: p.management_percent,
         asking_price: p.asking_price,
         vacant_since: p.vacant_since,
         bedek_end: p.bedek_end,

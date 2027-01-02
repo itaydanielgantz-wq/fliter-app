@@ -13,6 +13,8 @@ import { isRenewalStatus, RENEWAL_CHOICES, RENEWAL_LABELS, renewalAttention, typ
 import { renewalMessage, tenantGreetingMessage } from "@/lib/messages/templates";
 import { toWaNumber, waLink } from "@/lib/whatsapp/link";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
+import { dayText, instantDayText } from "@/lib/dates";
+import { monthlyFee } from "@/lib/properties/fee";
 import { PROPERTY_DETAILS_COLUMNS, propertyFacts, type PropertyDetails } from "@/lib/properties/details";
 import { PHOTO_KIND_LABELS, PROPERTY_STATUS_LABELS, type PhotoKind, type PropertyStatus } from "@/lib/properties/status";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +22,7 @@ import { phoneKey } from "@/lib/tenant/phone";
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { PropertyPhotoUpload } from "./photos";
 import { markRenewalAsked, setRenewalStatus } from "./renewal-actions";
+import { TenantCodeReset } from "./tenant-code";
 import { TenantLink } from "./tenant-link";
 import { OwnerPhone, TenantPhone } from "./tenant-phone";
 
@@ -46,13 +49,7 @@ type Lease = {
 };
 
 function formatDate(date: string | null): string {
-  if (!date) return "לא ידוע";
-  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "UTC" }).format(d);
-}
-
-function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeZone: "Asia/Jerusalem" }).format(new Date(iso));
+  return dayText(date) || "לא ידוע";
 }
 
 function formatMoney(v: number | string | null): string | null {
@@ -101,7 +98,7 @@ export default async function PropertyCardPage({
   const [{ data: property }, { data: leaseRows }, { data: photoRows }, { data: ticketRows }] = await Promise.all([
     supabase
       .from("properties")
-      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
+      .select(`id, address, city, unit, status, bedek_start, bedek_end, bedek_contractor_name, bedek_contractor_phone, approval_limit, management_fee, management_percent, ${PROPERTY_DETAILS_COLUMNS}, owners(id, name, phone, notes)`)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -125,6 +122,10 @@ export default async function PropertyCardPage({
   const owner = one(property.owners as Owner | Owner[] | null);
   const lease = ((leaseRows ?? []) as Lease[])[0] ?? null;
   const today = todayInIsrael();
+  const fee = monthlyFee(
+    { management_fee: property.management_fee as number | null, management_percent: property.management_percent as number | null },
+    lease?.rent ?? null,
+  );
   const reminders = lease ? leaseReminders(lease, today) : [];
   const bedek = inBedek(
     { bedek_start: property.bedek_start as string | null, bedek_end: property.bedek_end as string | null },
@@ -138,6 +139,9 @@ export default async function PropertyCardPage({
   const showRenewal = Boolean(lease && (endReminder || renewal));
   const renewalWhy = endReminder ? renewalAttention(endReminder.daysLeft, renewal) : null;
   const tenants = lease?.lease_tenants ?? [];
+  // Who already chose a code for the tenant link, by phone. The code itself can't be read here (migration 0024).
+  const { data: codes } = lease ? await supabase.from("tenant_codes").select("phone_key").eq("lease_id", lease.id) : { data: null };
+  const codeKeys = new Set<string | null>((codes ?? []).map((c) => c.phone_key as string));
   const guarantees = lease?.guarantees ?? [];
   const documents = [...(lease?.lease_documents ?? [])].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
   const tickets = (ticketRows ?? []) as { id: string; category: string; description: string | null; status: string; created_at: string }[];
@@ -359,9 +363,19 @@ export default async function PropertyCardPage({
               </dd>
               <dt>דמי ניהול</dt>
               <dd>
-                {formatMoney(property.management_fee as number | string | null) ? (
+                {property.management_percent !== null && property.management_fee === null ? (
                   <>
-                    <span className="ltr">{formatMoney(property.management_fee as number | string)}</span> לחודש
+                    <span className="ltr">{Number(property.management_percent)}%</span> משכר הדירה
+                    {fee === null ? null : (
+                      <>
+                        {" · "}
+                        <span className="ltr">{formatMoney(fee)}</span> לחודש
+                      </>
+                    )}
+                  </>
+                ) : fee !== null ? (
+                  <>
+                    <span className="ltr">{formatMoney(fee)}</span> לחודש
                   </>
                 ) : (
                   <span className="muted">לא ידוע</span>
@@ -478,7 +492,7 @@ export default async function PropertyCardPage({
                 {documents.map((d) => (
                   <li key={d.id} className="btn-row" style={{ alignItems: "center" }}>
                     <span>
-                      {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{formatDateTime(d.uploaded_at)}</span>
+                      {DOC_KIND_LABELS[d.kind] ?? "מסמך"} · הועלה <span className="ltr">{instantDayText(d.uploaded_at)}</span>
                     </span>
                     <a className="btn btn-primary" href={`/api/contract-file/${d.id}`} target="_blank" rel="noopener noreferrer">
                       <Glass kind="action" />
@@ -502,8 +516,8 @@ export default async function PropertyCardPage({
         {lease && (
           <Section id="tenant-link" title="קישור לדייר">
             <p className="muted" style={{ margin: 0 }}>
-              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו. בכניסה הראשונה הוא מקליד את מספר הטלפון שלו, ורק מספר של דייר
-              בדירה הזו פותח את הקישור.
+              בקישור הזה הדייר פותח תקלות ורואה את התקלות שלו. בכניסה הראשונה הוא מקליד את מספר הטלפון שלו ובוחר קוד
+              קבוע, ובכל כניסה אחר כך הוא מקליד את המספר ואת הקוד. רק מספר של דייר בדירה הזו פותח את הקישור.
             </p>
             <TenantLink
               leaseId={lease.id}
@@ -514,6 +528,11 @@ export default async function PropertyCardPage({
               city={property.city as string}
               tenants={tenants.map((t) => ({ name: t.name, phone: t.phone }))}
             />
+            {tenants
+              .filter((t) => codeKeys.has(phoneKey(t.phone)))
+              .map((t) => (
+                <TenantCodeReset key={t.id} tenantId={t.id} name={t.name} />
+              ))}
           </Section>
         )}
 
@@ -522,7 +541,7 @@ export default async function PropertyCardPage({
             <ul className="photo-grid">
               {photos.map((p) => {
                 const url = urlByPath.get(p.path);
-                const alt = `תמונת ${PHOTO_KIND_LABELS[p.kind] ?? ""} מ-${formatDateTime(p.taken_at)}`;
+                const alt = `תמונת ${PHOTO_KIND_LABELS[p.kind] ?? ""} מ-${instantDayText(p.taken_at)}`;
                 return (
                   <li key={p.id}>
                     {url ? (
@@ -560,7 +579,7 @@ export default async function PropertyCardPage({
                   {tickets.map((t) => (
                     <tr key={t.id}>
                       <td data-label="נפתחה">
-                        <span className="ltr">{formatDateTime(t.created_at)}</span>
+                        <span className="ltr">{instantDayText(t.created_at)}</span>
                       </td>
                       <td data-label="תחום">{t.category}</td>
                       <td data-label="תיאור">{t.description ?? ""}</td>
