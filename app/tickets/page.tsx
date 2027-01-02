@@ -10,7 +10,7 @@ import { daysOpen, isRecurring } from "@/lib/tickets/flags";
 import { OPENED_BY_LABELS } from "@/lib/tickets/format";
 import { isNeglected } from "@/lib/tickets/stage";
 import { isTicketStatus, TICKET_STATUS_LABELS, TICKET_STATUSES, type TicketStatus } from "@/lib/tickets/status";
-import { formatIsraelDate } from "@/lib/tenant/format";
+import { instantDayText } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "תקלות · פליטר" };
@@ -193,7 +193,7 @@ export default async function TicketsPage({
                             <span className="muted">{p ? formatAddress(p) : ""}</span>
                             <span className="board-meta">
                               <span>{v ? v.name : "בלי ספק"}</span>
-                              <span className="ltr">{formatIsraelDate(t.created_at)}</span>
+                              <span className="ltr">{instantDayText(t.created_at)}</span>
                             </span>
                             {recurring || t.status !== "closed" ? (
                               <span className="status-row">
@@ -260,7 +260,7 @@ export default async function TicketsPage({
                       <td data-label="נפתחה על ידי">{OPENED_BY_LABELS[t.opened_by] ?? ""}</td>
                       <td data-label="ספק">{v ? v.name : <span className="muted">—</span>}</td>
                       <td data-label="נפתחה">
-                        <span className="ltr">{formatIsraelDate(t.created_at)}</span>
+                        <span className="ltr">{instantDayText(t.created_at)}</span>
                       </td>
                       <td data-label="פעולות">
                         <Link className="btn btn-primary" href={`/tickets/${t.id}`}>

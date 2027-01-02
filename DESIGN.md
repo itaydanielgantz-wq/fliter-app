@@ -322,4 +322,4 @@ from the posting module).
 
 ## Dates
 
-A day on screen is always `dd/mm/yyyy` (`dayText`, `instantDayText` in `lib/dates.ts`). On the apartment's screens a date is typed in `components/DateInput.tsx`, not in a native date field: that one follows the browser's language and shows `mm/dd/yyyy` in an English Chrome.
+A day on screen is always `dd/mm/yyyy`, on every screen, the tenant's and Muse's too (`dayText`, `instantDayText`, `instantText` in `lib/dates.ts`; `tests/dates-on-screen.test.ts` guards it). A date is always typed in `components/DateInput.tsx`, not in a native date field: that one follows the browser's language and shows `mm/dd/yyyy` in an English Chrome.

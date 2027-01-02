@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { DateInput } from "@/components/DateInput";
 import { Glass } from "@/components/Glass";
 import { ConfirmDialog } from "@/components/ConfirmButton";
 import { SendWhatsApp } from "@/components/SendWhatsApp";
@@ -255,7 +256,7 @@ export function CostStep({
               <div className="grid-2">
                 <div className="field">
                   <label htmlFor={`${uid}-approved-on`}>תאריך האישור</label>
-                  <input id={`${uid}-approved-on`} name="approvedOn" type="date" className="input" defaultValue={today} required data-required-message="בחרו את תאריך האישור." />
+                  <DateInput id={`${uid}-approved-on`} name="approvedOn" defaultValue={today} requiredMessage="בחרו את תאריך האישור." />
                 </div>
                 <div className="field">
                   <label htmlFor={`${uid}-approval-note`}>הערה</label>
@@ -304,18 +305,24 @@ export function ArrivalStep({
     <div className="stack">
       <form action={action} onSubmit={required.onSubmit} noValidate className="stack">
         <input type="hidden" name="ticketId" value={ticketId} />
-        <div className="field">
-          <label htmlFor={`${uid}-at`}>מועד ההגעה</label>
-          <input
-            id={`${uid}-at`}
-            name="arrivalAt"
-            type="datetime-local"
-            className="input"
-            defaultValue={scheduledLocal ?? ""}
-            required
-            data-required-message="בחרו תאריך ושעה."
-          />
-          <p className="field-hint">לפי שעון ישראל.</p>
+        <div className="grid-2">
+          <div className="field">
+            <label htmlFor={`${uid}-date`}>תאריך ההגעה</label>
+            <DateInput id={`${uid}-date`} name="arrivalDate" defaultValue={scheduledLocal?.slice(0, 10)} requiredMessage="בחרו תאריך ושעה." />
+          </div>
+          <div className="field">
+            <label htmlFor={`${uid}-time`}>שעת ההגעה</label>
+            <input
+              id={`${uid}-time`}
+              name="arrivalTime"
+              type="time"
+              className="input"
+              defaultValue={scheduledLocal?.slice(11) ?? ""}
+              required
+              data-required-message="בחרו תאריך ושעה."
+            />
+            <p className="field-hint">לפי שעון ישראל.</p>
+          </div>
         </div>
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={pending}>

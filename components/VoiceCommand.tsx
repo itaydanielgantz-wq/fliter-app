@@ -17,6 +17,7 @@ import { TENANT_CATEGORIES } from "@/lib/tenant/categories";
 import { MAX_DESCRIPTION_LENGTH } from "@/lib/tenant/limits";
 import { formatShekels } from "@/lib/tickets/format";
 import { ApartmentPicker } from "./ApartmentPicker";
+import { DateInput } from "./DateInput";
 import { Icon } from "./Icon";
 
 /** The part of the browser's own speech recognition used here (free; not in TypeScript's DOM types). */
@@ -323,7 +324,10 @@ function ConfirmForm({
       {command === "set_reminder" ? (
         <>
           {input("reminder", "מה להזכיר", fields.reminderText, { maxLength: 300 })}
-          {input("dueDate", "לתאריך", fields.dueDate, { type: "date" })}
+          <div className="field">
+            <label htmlFor={`${uid}-dueDate`}>לתאריך</label>
+            <DateInput id={`${uid}-dueDate`} name="dueDate" defaultValue={fields.dueDate ?? ""} />
+          </div>
           {apartmentPicker("בלי דירה")}
         </>
       ) : null}

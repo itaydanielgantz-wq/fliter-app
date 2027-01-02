@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAppUser } from "@/lib/auth";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
+import { instantText } from "@/lib/dates";
 import { israelLocalToIso } from "@/lib/tickets/israel-time";
 import { closedEventText, unapprovedCharge, unapprovedChargeText } from "@/lib/tickets/owner-charge";
 import { approvalStillHolds } from "@/lib/tickets/stage";
@@ -142,21 +143,18 @@ export async function recordOwnerApproval(_prev: StepState, formData: FormData):
   return { status: "ok", at: Date.now() };
 }
 
-/** 7. The arrival time (a datetime-local value in Israel time). The fault moves to "נקבע מועד" (or keeps waiting for the owner). */
+/** 7. The arrival time (a day and an hour in Israel time). The fault moves to "נקבע מועד" (or keeps waiting for the owner). */
 export async function scheduleArrival(_prev: StepState, formData: FormData): Promise<StepState> {
   const user = await requireAppUser();
   const id = Id.safeParse(field(formData, "ticketId"));
   if (!id.success) return { status: "error", message: GENERIC_ERROR };
-  const at = israelLocalToIso(field(formData, "arrivalAt"));
+  const at = israelLocalToIso(`${field(formData, "arrivalDate")}T${field(formData, "arrivalTime")}`);
   if (!at) return { status: "error", message: "בחרו תאריך ושעה." };
 
   const supabase = await createClient();
   const ticket = await readOpenTicket(supabase, id.data);
   if (!ticket || !(await saveStep(supabase, ticket, { scheduled_at: at }))) return { status: "error", message: GENERIC_ERROR };
-  const local = field(formData, "arrivalAt");
-  const [d, t] = local.split("T");
-  const [y, m, day] = d.split("-");
-  await addEvent(supabase, id.data, "scheduled", `נקבע מועד הגעה: ${day}.${m}.${y} ${t}`, user.id);
+  await addEvent(supabase, id.data, "scheduled", `נקבע מועד הגעה: ${instantText(at)}`, user.id);
   refresh(id.data, ticket.property_id);
   return { status: "ok", at: Date.now() };
 }

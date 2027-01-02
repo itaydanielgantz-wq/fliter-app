@@ -45,12 +45,12 @@ export function isoToIsraelLocal(iso: string): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
-/** "יום שלישי, 15.01.2030, בשעה 10:30" (Israel time), for the tenant arrival message and the page. */
+/** "יום שלישי, 15/01/2030, בשעה 10:30" (Israel time), for the tenant arrival message and the page. */
 export function formatArrival(iso: string): string {
   const d = new Date(iso);
   const weekday = new Intl.DateTimeFormat("he-IL", { timeZone: TZ, weekday: "long" }).format(d);
   const local = isoToIsraelLocal(iso);
   const [date, time] = local.split("T");
   const [y, mo, da] = date.split("-");
-  return `${weekday}, ${da}.${mo}.${y}, בשעה ${time}`;
+  return `${weekday}, ${da}/${mo}/${y}, בשעה ${time}`;
 }

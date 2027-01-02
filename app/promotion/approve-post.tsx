@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import { DateInput } from "@/components/DateInput";
 import { Glass } from "@/components/Glass";
 import { approvePost, cancelPost } from "./actions";
 
@@ -16,7 +17,7 @@ export function ApprovePost({ postKey, date, approved, title }: { postKey: strin
     <div className="stack">
       <div className="field">
         <label htmlFor={id}>יום הפרסום בעמוד העסקי</label>
-        <input id={id} type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} />
+        <DateInput id={id} defaultValue={date} onValueChange={setDay} />
       </div>
       <div className="btn-row">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(() => approvePost(postKey, day))} aria-label={`${approved ? "שינוי היום" : "אישור לפרסום"}: ${title}`}>

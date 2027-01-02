@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { dayText } from "../lib/dates";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -146,7 +147,7 @@ test("an option notice date worked out from the contract's period says so", asyn
 
   await openReview(page, name);
   const notice = page.getByLabel("מועד אחרון להודעה על אופציה");
-  await expect(notice).toHaveValue("2027-11-01");
+  await expect(notice).toHaveValue("01/11/2027");
   await expect(notice).toHaveAccessibleDescription("חושב לפי החוזה: 60 יום לפני סוף השכירות");
 });
 
@@ -163,7 +164,7 @@ test("upload a contract: the form is prefilled, not-found fields are marked, lea
   await expect(page.getByLabel("כתובת")).toHaveValue(MOCK_CONTRACT_FIELDS.address!);
   await expect(page.getByLabel("עיר")).toHaveValue(MOCK_CONTRACT_FIELDS.city!);
   await expect(page.getByLabel("שכר דירה חודשי")).toHaveValue(String(MOCK_CONTRACT_FIELDS.rent));
-  await expect(page.getByLabel("תחילת השכירות")).toHaveValue(MOCK_CONTRACT_FIELDS.startDate!);
+  await expect(page.getByLabel("תחילת השכירות")).toHaveValue(dayText(MOCK_CONTRACT_FIELDS.startDate!));
   await expect(field(page, "address")).not.toHaveClass(/field-missing/);
   await expect(field(page, "address")).not.toContainText("לא נמצא");
 
@@ -181,8 +182,8 @@ test("upload a contract: the form is prefilled, not-found fields are marked, lea
   await expect(page.getByLabel(/ת\.ז|תעודת זהות/)).toHaveCount(0);
 
   // The builder's warranty: the contract gives a first day and a length, and the last day says it was worked out.
-  await expect(page.getByLabel("תחילת הבדק")).toHaveValue(MOCK_CONTRACT_FIELDS.bedekStart);
-  await expect(page.getByLabel("סוף הבדק")).toHaveValue(MOCK_CONTRACT_FIELDS.bedekEnd);
+  await expect(page.getByLabel("תחילת הבדק")).toHaveValue(dayText(MOCK_CONTRACT_FIELDS.bedekStart));
+  await expect(page.getByLabel("סוף הבדק")).toHaveValue(dayText(MOCK_CONTRACT_FIELDS.bedekEnd));
   await expect(page.getByLabel("סוף הבדק")).toHaveAccessibleDescription("חושב לפי החוזה: 12 חודשים מתחילת הבדק");
   await expect(page.getByRole("group", { name: "דייר 2" }).getByLabel("שם")).toHaveValue(MOCK_CONTRACT_FIELDS.tenants[1].name);
   await expect(page.getByRole("group", { name: "בטוחה 1" }).getByLabel("סוג")).toHaveValue("cheque");

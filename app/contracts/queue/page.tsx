@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Glass } from "@/components/Glass";
+import { instantText } from "@/lib/dates";
 import { AppShell } from "@/components/AppShell";
 import { requireAppUser } from "@/lib/auth";
 import { formatAddress } from "@/lib/properties/address";
@@ -19,12 +20,6 @@ const DRAFT_STATUS_LABELS = {
 } as const;
 
 type OpenStatus = keyof typeof DRAFT_STATUS_LABELS;
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Jerusalem" }).format(
-    new Date(iso),
-  );
-}
 
 // The review queue: one row per uploaded contract that is not yet approved or cancelled.
 export default async function ContractQueuePage({
@@ -105,7 +100,7 @@ export default async function ContractQueuePage({
                       )}
                     </td>
                     <td data-label="הועלה">
-                      <span className="ltr">{formatDate(d.created_at)}</span>
+                      <span className="ltr">{instantText(d.created_at)}</span>
                     </td>
                     <td data-label="מצב">
                       <span className={`status status-draft-${d.status}`}>{DRAFT_STATUS_LABELS[d.status]}</span>

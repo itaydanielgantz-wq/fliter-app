@@ -13,7 +13,7 @@ import { reelSource } from "@/lib/reel/reel";
 import { formatAddress } from "@/lib/properties/address";
 import { createClient } from "@/lib/supabase/server";
 import { formatShekels } from "@/lib/tickets/format";
-import { formatIsraelDate } from "@/lib/tenant/format";
+import { instantDayText } from "@/lib/dates";
 import { ReelBox } from "./reel";
 import { ListingForm, PostedButton, RenewLink, RentForm, ScheduleButton } from "./controls";
 
@@ -97,9 +97,9 @@ export default async function PublishingPage() {
                       </h3>
                       <span className={`status${g.attention ? " status-attention" : g.stage === "posted" ? " status-closed" : ""}`}>
                         {g.stage === "waiting" && l
-                          ? `${l.publish_on <= today ? "היום" : formatIsraelDate(l.publish_on)}, ${l.publish_at.slice(0, 5)}`
+                          ? `${l.publish_on <= today ? "היום" : instantDayText(l.publish_on)}, ${l.publish_at.slice(0, 5)}`
                           : g.stage === "posted" && l?.posted_at
-                            ? `פורסמה ב-${formatIsraelDate(l.posted_at)}`
+                            ? `פורסמה ב-${instantDayText(l.posted_at)}`
                             : g.label}
                       </span>
                     </div>

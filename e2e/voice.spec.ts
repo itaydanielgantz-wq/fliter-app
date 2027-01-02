@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { dayText } from "../lib/dates";
 import { expect, test, type Page } from "@playwright/test";
 import { todayInIsrael } from "../lib/leases/reminders";
 import { serviceClient } from "../tests/db/env";
@@ -103,7 +104,7 @@ test("a fault and a reminder; the reminder shows on the morning screen until it 
     const what = `להתקשר ${randomUUID().slice(0, 8)}`;
     await say(page, `תזכיר לי היום ${what} ב${address}`);
     await s.getByRole("button", { name: "עוד פקודה" }).click();
-    await expect(s.getByLabel("לתאריך")).toHaveValue(todayInIsrael());
+    await expect(s.getByLabel("לתאריך")).toHaveValue(dayText(todayInIsrael()));
     await s.getByRole("button", { name: "אישור ושמירת התזכורת" }).click();
     await expect(s).toContainText("התזכורת נשמרה.");
     await s.getByRole("button", { name: "סגירה" }).click();

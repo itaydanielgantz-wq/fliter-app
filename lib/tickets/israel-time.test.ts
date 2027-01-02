@@ -15,6 +15,6 @@ describe("israel time", () => {
     expect(isoToIsraelLocal("2030-07-15T07:30:00.000Z")).toBe("2030-07-15T10:30");
   });
   it("formats the arrival with the weekday", () => {
-    expect(formatArrival("2030-01-15T08:30:00.000Z")).toBe("יום שלישי, 15.01.2030, בשעה 10:30");
+    expect(formatArrival("2030-01-15T08:30:00.000Z")).toBe("יום שלישי, 15/01/2030, בשעה 10:30");
   });
 });

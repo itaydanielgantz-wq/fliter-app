@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { DateInput } from "./DateInput";
 import { Glass } from "./Glass";
 import { addEntry } from "@/app/diary/actions";
 import { Icon } from "@/components/Icon";
@@ -11,6 +12,7 @@ const EMPTY: EntryInput = { text: "", kind: "task", date: "", time: "", assignee
 /** One field for a new task. The kind, day, hour and person are under "עוד פרטים" (a meeting or a conference needs a day). */
 export function DiaryForm({ today }: { today: string }) {
   const [values, setValues] = useState(EMPTY);
+  const [saved, setSaved] = useState(0); // a new date field after each entry
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -25,6 +27,7 @@ export function DiaryForm({ today }: { today: string }) {
       setError(problem);
       if (problem) return;
       setValues(EMPTY);
+      setSaved((n) => n + 1);
       setMore(false);
       textRef.current?.focus();
     });
@@ -66,7 +69,7 @@ export function DiaryForm({ today }: { today: string }) {
         </div>
         <div className="field">
           <label htmlFor="diary-date">{values.kind === "task" ? "תאריך (לא חובה)" : "תאריך"}</label>
-          <input id="diary-date" className="input" type="date" min={today} value={values.date} onChange={set("date")} />
+          <DateInput key={saved} id="diary-date" min={today} onValueChange={(date) => setValues((v) => ({ ...v, date }))} />
         </div>
         <div className="field">
           <label htmlFor="diary-time">שעה (לא חובה)</label>

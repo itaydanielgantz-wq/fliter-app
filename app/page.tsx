@@ -70,7 +70,7 @@ import {
 import { isTicketStatus, TICKET_STATUS_LABELS } from "@/lib/tickets/status";
 import { formatShekels, toMoney } from "@/lib/tickets/format";
 import { isNeglected } from "@/lib/tickets/stage";
-import { isoToIsraelLocal } from "@/lib/tickets/israel-time";
+import { dayText, instantText } from "@/lib/dates";
 import { waLink } from "@/lib/whatsapp/link";
 
 export const metadata = { title: "לוח בקרה · פליטר" };
@@ -208,13 +208,6 @@ function Panel({
       </div>
     </section>
   );
-}
-
-/** An ISO time → "21/12/2026 14:05" in Israel time. */
-function when(iso: string): string {
-  const local = isoToIsraelLocal(iso); // YYYY-MM-DDTHH:mm
-  const [d, t] = local.split("T");
-  return `${d.split("-").reverse().join("/")} ${t}`;
 }
 
 function Empty({ children }: { children: ReactNode }) {
@@ -494,12 +487,8 @@ export default async function HomePage() {
     },
     { label: "פנויות", count: stats.vacant, cls: "tone-vacant" },
   ];
-  const todayLabel = new Intl.DateTimeFormat("he-IL", {
-    timeZone: "Asia/Jerusalem",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(new Date());
+  const weekday = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long" }).format(new Date());
+  const todayLabel = `${weekday}, ${dayText(today)}`;
 
   const timeLabel = new Intl.DateTimeFormat("he-IL", {
     timeZone: "Asia/Jerusalem",
@@ -547,7 +536,7 @@ export default async function HomePage() {
 
   const entryRow = (e: EntryRow) => {
     const p = one(e.properties);
-    const day = e.due_date?.split("-").reverse().join("/");
+    const day = dayText(e.due_date);
     const late = e.due_date !== null && e.due_date < today;
     const time = e.due_time?.slice(0, 5);
     return (
@@ -618,7 +607,7 @@ export default async function HomePage() {
                   address: p.address,
                   unit: p.unit,
                   city: p.city,
-                  endDate: lease.end_date!.split("-").reverse().join("/"),
+                  endDate: dayText(lease.end_date),
                 }),
               ),
             }))
@@ -1376,7 +1365,7 @@ export default async function HomePage() {
                           </span>
                           <span className="muted">
                             {t ? `${apartment(one(t.properties))} · ` : ""}
-                            <span className="ltr">{when(e.at)}</span>
+                            <span className="ltr">{instantText(e.at)}</span>
                           </span>
                         </div>
                       </li>

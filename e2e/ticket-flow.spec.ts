@@ -143,13 +143,14 @@ test.describe("desktop (Li)", () => {
 
         // 7. Arrival time, then the message to the tenant.
         const arrival = region(page, "מועד הגעה");
-        await arrival.getByLabel("מועד ההגעה").fill("2030-01-15T10:30");
+        await arrival.getByLabel("תאריך ההגעה").fill("15/01/2030");
+        await arrival.getByLabel("שעת ההגעה").fill("10:30");
         await arrival.getByRole("button", { name: "שמירת המועד" }).click();
         await expect(page.locator("header").getByText("נקבע מועד")).toBeVisible();
         const tenantLink = arrival.getByRole("link", { name: `שלח בוואטסאפ ל${dana.name}` });
         const tenantWa = decodeWa((await tenantLink.getAttribute("href"))!);
         expect(tenantWa.number).toBe(toWaNumber(dana.phone));
-        expect(tenantWa.text).toContain("10:30");
+        expect(tenantWa.text).toContain("15/01/2030, בשעה 10:30");
         expect(tenantWa.text).toContain(yossi.name);
         await openWhatsApp(page, tenantLink);
 

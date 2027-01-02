@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_TENANTS, SEED_TICKETS } from "../tests/fixtures/seed";
 import { serviceClient } from "../tests/db/env";
-import { formatIsraelDate } from "../lib/tenant/format";
+import { instantDayText } from "../lib/dates";
 import { signInAs } from "./helpers/auth";
 import { acquireLock, withLock } from "./helpers/lock";
 import { openTenantLink, TENANT_CODE } from "./helpers/tenant";
@@ -49,7 +49,7 @@ test("the tenant link shows the address and only this lease's faults", async ({ 
     const leakItem = list.getByRole("listitem").filter({ hasText: "נזילה מתחת לכיור במטבח" });
     await expect(leakItem).toContainText("מים ואינסטלציה");
     await expect(leakItem).toContainText("חדשה");
-    await expect(leakItem).toContainText(formatIsraelDate(leak!.created_at as string));
+    await expect(leakItem).toContainText(instantDayText(leak!.created_at as string));
     // The closed fault from the earlier (ended) lease on the same apartment is never shown.
     await expect(list).not.toContainText("תריס בחדר השינה תקוע");
     await expect(list).not.toContainText("תריסים ונגרות");

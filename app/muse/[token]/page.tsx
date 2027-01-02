@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BrandMark } from "@/components/BrandMark";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatIsraelDate } from "@/lib/tenant/format";
+import { instantDayText } from "@/lib/dates";
 import { markPosted } from "./actions";
 import { dueToday, isPostingToken } from "./data";
 
@@ -56,7 +56,7 @@ export default async function MusePage({ params }: { params: Promise<{ token: st
       <main className="phone-main">
         <div className="stack">
           <header className="card stack">
-            <h1>מה לפרסם היום, {formatIsraelDate(today)}</h1>
+            <h1>מה לפרסם היום, {instantDayText(today)}</h1>
             <p style={{ margin: 0 }}>
               {apartments.length + posts.length === 0
                 ? "אין מה לפרסם היום."

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatIsraelDate } from "@/lib/tenant/format";
+import { instantDayText } from "@/lib/dates";
 import { isTicketStatus, tenantStatus } from "@/lib/tickets/status";
 import { TENANT_TABS } from "@/lib/nav/menu";
 import { SectionTabs } from "@/components/SectionTabs";
@@ -108,7 +108,7 @@ export default async function TenantPage({ params }: { params: Promise<{ token: 
                     </div>
                     {t.description ? <p>{t.description as string}</p> : null}
                     <p className="muted">
-                      נפתחה ב-<span className="ltr">{formatIsraelDate(t.created_at as string)}</span>
+                      נפתחה ב-<span className="ltr">{instantDayText(t.created_at as string)}</span>
                     </p>
                   </li>
                 ))}

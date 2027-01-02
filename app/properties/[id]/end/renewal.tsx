@@ -12,12 +12,12 @@ import { approveRenewal, cancelRenewal, readRenewal, type RenewalFields } from "
 /** The current lease values, already formatted for display ("כרגע: …"). */
 export type CurrentLeaseValues = Record<keyof RenewalFields, string | null>;
 
-const FIELDS: { key: keyof RenewalFields; label: string; type: "date" | "text" }[] = [
-  { key: "startDate", label: "תחילת החוזה", type: "date" },
-  { key: "endDate", label: "סיום החוזה", type: "date" },
+const FIELDS: { key: keyof RenewalFields; label: string; type: "day" | "text" }[] = [
+  { key: "startDate", label: "תחילת החוזה", type: "day" },
+  { key: "endDate", label: "סיום החוזה", type: "day" },
   { key: "rent", label: "שכר דירה חודשי", type: "text" },
   { key: "optionMonths", label: "אופציה (חודשים)", type: "text" },
-  { key: "optionNoticeDate", label: "מועד הודעה על אופציה", type: "date" },
+  { key: "optionNoticeDate", label: "מועד הודעה על אופציה", type: "day" },
 ];
 
 type Values = Record<keyof RenewalFields, string>;
@@ -196,7 +196,7 @@ export function RenewalForm({
           return (
             <div key={key} className={`field${missing ? " field-missing" : ""}`} data-field={key}>
               <label htmlFor={id}>{label}</label>
-              {type === "date" ? (
+              {type === "day" ? (
                 <DateInput
                   id={id}
                   defaultValue={values[key]}
