@@ -3,7 +3,7 @@
 import { NEW_APARTMENT, type ContractApartment } from "@/lib/contracts/apartment";
 import { ApartmentPicker } from "./ApartmentPicker";
 
-/** "לאיזו דירה?": "דירה חדשה", then every apartment. One that already has a contract can't be picked. */
+/** "לאיזו דירה?": "דירה חדשה", then every apartment. For one that already has a contract, the file is its addendum. */
 export function ApartmentSelect({
   apartments,
   ...rest
@@ -19,7 +19,7 @@ export function ApartmentSelect({
 }) {
   return (
     <ApartmentPicker
-      apartments={apartments.map((a) => ({ ...a, disabled: a.hasContract, note: a.hasContract ? "כבר יש חוזה" : undefined }))}
+      apartments={apartments.map((a) => ({ ...a, note: a.hasContract ? "יש חוזה, הקובץ יצורף כנספח" : undefined }))}
       first={{ value: NEW_APARTMENT, label: "דירה חדשה שעוד לא ברשימה" }}
       required
       {...rest}

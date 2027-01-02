@@ -10,10 +10,13 @@ import { ApartmentPicker } from "./ApartmentPicker";
 
 type Props = { propertyId: string; apartments?: never } | { propertyId?: never; apartments: ApartmentOption[] };
 
+type SavedData = { answer: string; facts: string[]; propertyId: string };
+
 const LEGAL_LINE = "התשובה עוזרת למצוא מידע ואינה ייעוץ משפטי";
 
 /**
- * A question about the contract, answered only with cited text and its page (or "לא מצאתי את זה בחוזה").
+ * A question about the contract. What is saved in the system is answered from there, with the saved lines it rests on;
+ * anything else is answered only from the contract, with cited text and its page (or "לא מצאתי את זה בחוזה").
  * On the apartment card it gets `propertyId`; at /ask it gets `apartments` and shows a picker. Works at 375px.
  */
 export function AskContract(props: Props) {
@@ -21,7 +24,7 @@ export function AskContract(props: Props) {
   const [selected, setSelected] = useState(props.propertyId ?? "");
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ value: ContractAnswer } | { files: ContractFile[] } | { uploadFor: string } | null>(null);
+  const [result, setResult] = useState<{ value: ContractAnswer } | { files: ContractFile[] } | { uploadFor: string } | SavedData | null>(null);
   const [pending, startTransition] = useTransition();
   const propertyId = props.propertyId ?? selected;
 
@@ -37,6 +40,7 @@ export function AskContract(props: Props) {
         if (state.status === "invalid") setError(state.message);
         else if (state.status === "unreadable") setResult({ files: state.files });
         else if (state.status === "noContract") setResult({ uploadFor: propertyId });
+        else if (state.status === "fromData") setResult({ answer: state.answer, facts: state.facts, propertyId });
         else setResult({ value: state.result });
       } catch {
         setResult({ value: null });
@@ -77,7 +81,7 @@ export function AskContract(props: Props) {
         <div className="btn-row">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             <Glass kind="action" />
-            {pending ? "מחפש בחוזה…" : "שאל"}
+            {pending ? "מחפש…" : "שאל"}
           </button>
         </div>
       </form>
@@ -85,11 +89,13 @@ export function AskContract(props: Props) {
       <div aria-live="polite" className="stack">
         {pending && (
           <p className="muted" role="status">
-            מחפש בחוזה…
+            מחפש…
           </p>
         )}
         {result &&
-          ("files" in result ? (
+          ("facts" in result ? (
+            <FromData data={result} cardLink={Boolean(props.apartments)} />
+          ) : "files" in result ? (
             <PhotoOnly files={result.files} />
           ) : "uploadFor" in result ? (
             <NoContract propertyId={result.uploadFor} />
@@ -105,11 +111,38 @@ export function AskContract(props: Props) {
   );
 }
 
+/** The answer was in the system, so the contract was not opened. */
+function FromData({ data, cardLink }: { data: SavedData; cardLink: boolean }) {
+  return (
+    <div className="stack" data-testid="ask-answer">
+      <p style={{ margin: 0 }}>
+        <strong>{data.answer}</strong>
+      </p>
+      <blockquote className="quote">
+        {data.facts.map((f) => (
+          <span key={f} style={{ display: "block" }}>
+            {f}
+          </span>
+        ))}
+      </blockquote>
+      <div className="btn-row" style={{ alignItems: "center" }}>
+        <span className="muted">מקור: הנתונים ששמורים במערכת</span>
+        {cardLink && (
+          <Link className="btn btn-secondary" href={`/properties/${data.propertyId}`}>
+            <Glass kind="soft" />
+            לכרטיס הדירה
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** No contract was uploaded for this apartment, so there was nothing to search. */
 function NoContract({ propertyId }: { propertyId: string }) {
   return (
     <div className="notice notice-warning stack" data-testid="ask-answer">
-      <p style={{ margin: 0 }}>לדירה הזו עוד לא הועלה חוזה, ולכן אין איפה לחפש.</p>
+      <p style={{ margin: 0 }}>הפרט הזה לא רשום במערכת. לדירה הזו עוד לא הועלה חוזה, ולכן אין איפה לחפש.</p>
       <div className="btn-row">
         <Link className="btn btn-primary" href={`/contracts/new?property=${propertyId}`}>
           <Glass kind="action" />
@@ -124,7 +157,7 @@ function NoContract({ propertyId }: { propertyId: string }) {
 function PhotoOnly({ files }: { files: ContractFile[] }) {
   return (
     <div className="notice notice-warning stack" data-testid="ask-answer">
-      <p style={{ margin: 0 }}>החוזה שמור כתמונה ולכן אי אפשר לחפש בו. פתחו את החוזה</p>
+      <p style={{ margin: 0 }}>הפרט הזה לא רשום במערכת. החוזה שמור כתמונה ולכן אי אפשר לחפש בו. פתחו את החוזה</p>
       <div className="btn-row">
         {files.map((f) => (
           <a

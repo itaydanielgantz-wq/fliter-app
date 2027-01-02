@@ -1,13 +1,14 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { MOCK_QA_ANSWER, MOCK_QA_FAIL_MARKER, MOCK_QA_QUOTE } from "../lib/ai/mock-data";
+import { MOCK_QA_ANSWER, MOCK_SAVED_ANSWER, MOCK_QA_FAIL_MARKER, MOCK_QA_QUOTE } from "../lib/ai/mock-data";
 import { serviceClient } from "../tests/db/env";
 import { PRIVATE_BUCKET, SEED_LEASES, SEED_PROPERTIES, SEED_TENANTS } from "../tests/fixtures/seed";
 import { signInAs } from "./helpers/auth";
 import { BIALIK_LEASE_LOCK, withLock } from "./helpers/lock";
 import { apartmentChoices, pickApartment } from "./helpers/apartment";
 
-// Contract Q&A with AI_MOCK=1 (see lib/ai/client.ts): "תוכי" -> NOT_FOUND, "שכר" -> a cited answer on page 1,
+// Contract Q&A with AI_MOCK=1 (see lib/ai/client.ts): the rent is answered from the saved details, without the contract;
+// "תוכי" -> NOT_FOUND, "דירה" -> a cited answer on page 1,
 // MOCK_QA_FAIL_MARKER -> refusal. Runs on desktop (Li) and mobile 375px (Tal).
 
 const CONTRACT_PDF = path.join(__dirname, "fixtures", "contract.pdf");
@@ -43,7 +44,25 @@ test.afterEach(async () => {
   await svc.storage.from(PRIVATE_BUCKET).remove([objectPath]);
 });
 
-test("at /ask: a parrot question is not found, a rent question shows the quote, page and link", async ({ page }) => {
+const IN_CONTRACT = "מי צובע את הדירה ביציאה?";
+
+test("what is saved in the system is answered from there, and the contract is not opened", async ({ page }) => {
+  // Without the file, an answer from the contract would fail.
+  await serviceClient().storage.from(PRIVATE_BUCKET).remove([objectPath]);
+  await page.goto("/ask");
+  await pickApartment(page.getByLabel("דירה", { exact: true }), dizengoff.id);
+  await page.getByLabel("השאלה").fill("כמה שכר הדירה?");
+  await page.getByRole("button", { name: "שאל" }).click();
+  const answer = page.getByTestId("ask-answer");
+  await expect(answer).toContainText(MOCK_SAVED_ANSWER);
+  await expect(answer.getByRole("blockquote")).toHaveText(/^שכר דירה חודשי: [\d,]+ ₪$/);
+  await expect(answer).toContainText("מקור: הנתונים ששמורים במערכת");
+  await expect(answer.getByRole("link", { name: "פתח חוזה" })).toHaveCount(0);
+  await expect(answer.getByRole("link", { name: "לכרטיס הדירה" })).toHaveAttribute("href", `/properties/${dizengoff.id}`);
+  await expect(page.getByText(LEGAL_LINE)).toBeVisible();
+});
+
+test("at /ask: a parrot question is not found, a question only the contract answers shows the quote, page and link", async ({ page }) => {
   await page.goto("/ask");
   await expect(page.getByRole("heading", { name: "שאלה על חוזה", level: 1 })).toBeVisible();
   await expect(page.getByText(LEGAL_LINE)).toBeVisible();
@@ -62,7 +81,7 @@ test("at /ask: a parrot question is not found, a rent question shows the quote, 
   await expect(page.getByRole("blockquote")).toHaveCount(0);
   await expect(page.getByText(LEGAL_LINE)).toBeVisible();
 
-  await questionBox.fill("כמה שכר הדירה?");
+  await questionBox.fill(IN_CONTRACT);
   await page.getByRole("button", { name: "שאל" }).click();
   const answer = page.getByTestId("ask-answer");
   await expect(answer).toContainText(MOCK_QA_ANSWER);
@@ -88,11 +107,11 @@ test("a failed answer shows 'לא הצלחתי לענות כרגע'", async ({ p
   await expect(page.getByText(LEGAL_LINE)).toBeVisible();
 });
 
-test("on the apartment card: ask about the rent and open the cited page", async ({ page }) => {
+test("on the apartment card: ask what only the contract says and open the cited page", async ({ page }) => {
   await page.goto(`/properties/${dizengoff.id}`);
   const section = page.getByRole("region", { name: "שאלה על חוזה" });
   await expect(section.getByText(LEGAL_LINE)).toBeVisible();
-  await section.getByLabel("השאלה").fill("כמה שכר הדירה?");
+  await section.getByLabel("השאלה").fill(IN_CONTRACT);
   await section.getByRole("button", { name: "שאל" }).click();
   await expect(section.getByRole("blockquote")).toHaveText(MOCK_QA_QUOTE);
   await expect(section.getByRole("link", { name: "פתח חוזה" })).toHaveAttribute(

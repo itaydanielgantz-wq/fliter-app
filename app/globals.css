@@ -575,6 +575,19 @@ a {
 .photo-grid a {
   display: block;
 }
+/* The photographed pages of a contract, in order, before they are uploaded. */
+.contract-pages {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  margin-block-start: var(--space-3);
+}
+.contract-pages > li {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+}
+.contract-pages img {
+  aspect-ratio: 3 / 4;
+}
 
 /* Label / value pairs on a card */
 .facts {

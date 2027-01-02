@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import {
+  MOCK_BEDEK,
   MOCK_COMMAND_FAIL_MARKER,
   MOCK_CONTRACT_FIELDS,
   MOCK_FAIL_MARKER,
@@ -9,6 +10,7 @@ import {
   MOCK_QA_ANSWER,
   MOCK_QA_FAIL_MARKER,
   MOCK_QA_QUOTE,
+  MOCK_SAVED_ANSWER,
   MOCK_TRIAGE_FAIL_MARKER,
   mockCommand,
   mockTriage,
@@ -102,14 +104,15 @@ const mockParse = async (params: unknown) => {
     ? {
         isLease: false,
         address: null, city: null, unit: null, ownerName: null, ownerPhone: null, tenants: [],
-        startDate: null, endDate: null, rent: null, optionMonths: null, optionNoticeDate: null, guarantees: [],
+        startDate: null, endDate: null, rent: null, optionMonths: null, optionNoticeDate: null, guarantees: [], bedek: null,
       }
-    : MOCK_CONTRACT_FIELDS;
+    : { ...MOCK_CONTRACT_FIELDS, bedek: MOCK_BEDEK };
   return { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: JSON.stringify(fields) }], parsed_output: fields };
 };
 
 // Contract Q&A (askContract), deterministic:
 //   - a question containing MOCK_QA_FAIL_MARKER: refusal -> null
+//   - asked over the saved details: the rent is answered from its line, anything else is NOT_FOUND
 //   - a question about a parrot ("תוכי", Review Focus 3): NOT_FOUND
 //   - a question about the rent or the apartment ("שכר", "דירה"): MOCK_QA_ANSWER citing page 1 of the first document
 //   - anything else: NOT_FOUND
@@ -127,10 +130,24 @@ function firstIsText(params: unknown): boolean {
   return Array.isArray(content) && content[0]?.source?.type === "text";
 }
 
+function savedLines(params: unknown): string[] | null {
+  const messages = (params as { messages?: { content?: { source?: { type?: string; content?: { text: string }[] } }[] }[] }).messages;
+  const source = messages?.at(-1)?.content?.[0]?.source;
+  return source?.type === "content" ? (source.content ?? []).map((c) => c.text) : null;
+}
+
 const mockCreate = async (params: unknown) => {
   const question = questionText(params);
   if (question.includes(MOCK_QA_FAIL_MARKER)) {
     return { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: null }, content: [] };
+  }
+  // The details saved in the system (lib/ai/saved-data-qa.ts) come as a list of lines: the rent is there, the rest is not.
+  const saved = savedLines(params);
+  if (saved) {
+    const index = question.includes("שכר") ? saved.findIndex((l) => l.startsWith("שכר דירה")) : -1;
+    const text = index === -1 ? "NOT_FOUND" : `${MOCK_SAVED_ANSWER} ${saved[index]}`;
+    const cite = { type: "content_block_location", cited_text: saved[index], document_index: 0, document_title: null, file_id: null, start_block_index: index, end_block_index: index + 1 };
+    return { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text, citations: index === -1 ? null : [cite] }] };
   }
   const notFound = { stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: "NOT_FOUND", citations: null }] };
   if (question.includes("תוכי")) return notFound;

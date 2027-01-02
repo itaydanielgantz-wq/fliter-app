@@ -11,7 +11,7 @@ export const metadata = { title: "חוזה שכירות חדש · פליטר" };
 // (app/api/contracts/drafts/[id]/read), so the one Server Action here (createDrafts) only adds rows.
 export const maxDuration = 60;
 
-// "חוזה שכירות חדש": upload one or many contracts (PDF or photo), each for its own apartment. Each goes to the review queue.
+// "חוזה שכירות חדש": upload one or many contracts (PDF, Word or photos), each for its own apartment. Each goes to the review queue.
 // The apartment card links here with ?property=<id>, and that apartment is picked already.
 export default async function NewContractPage({
   searchParams,
@@ -21,7 +21,7 @@ export default async function NewContractPage({
   const user = await requireAppUser();
   const { property } = await searchParams;
   const apartments = await contractApartments(await createClient());
-  const picked = apartments?.find((a) => a.id === property && !a.hasContract)?.id ?? null;
+  const picked = apartments?.find((a) => a.id === property)?.id ?? null;
   return (
     <AppShell current="/contracts/new" user={user}>
       <header className="page-header">
@@ -37,7 +37,7 @@ export default async function NewContractPage({
         <p className="muted">
           אפשר להעלות חוזה אחד או כמה חוזים יחד: קובץ <bdi dir="ltr">PDF</bdi> או צילום (<bdi dir="ltr">JPEG</bdi> או{" "}
           <bdi dir="ltr">PNG</bdi>). לכל חוזה
-          בוחרים את הדירה שלו. המערכת קוראת כל חוזה וממלאת טופס. שום דבר לא נשמר עד שלוחצים &quot;אשר ושמור&quot;.
+          בוחרים את הדירה שלו. אם כבר יש לדירה חוזה, הקובץ נשמר כנספח ומעדכן אותו. המערכת קוראת כל חוזה וממלאת טופס. שום דבר לא נשמר עד שלוחצים &quot;אשר ושמור&quot;.
         </p>
         {apartments ? (
           <UploadForm apartments={apartments} picked={picked} />

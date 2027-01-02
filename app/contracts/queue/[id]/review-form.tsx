@@ -5,7 +5,8 @@ import { useState, useTransition } from "react";
 import { Glass } from "@/components/Glass";
 import { approveContract, cancelDraft, type ApproveState } from "@/app/contracts/new/actions";
 import { GUARANTEE_KINDS, GUARANTEE_LABELS, type ContractFields } from "@/lib/ai/schemas";
-import { mentionsAddress, type ContractApartment } from "@/lib/contracts/apartment";
+import { mentionsAddress, sameTenants, type ContractApartment } from "@/lib/contracts/apartment";
+import { israeliDate } from "@/lib/contracts/saved-facts";
 import { noticePeriodText } from "@/lib/leases/option-notice";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -20,9 +21,15 @@ type ScalarKey =
   | "endDate"
   | "rent"
   | "optionMonths"
-  | "optionNoticeDate";
+  | "optionNoticeDate"
+  | "bedekStart"
+  | "bedekEnd"
+  | "bedekContractorName"
+  | "bedekContractorPhone";
 
-const FIELDS: { key: ScalarKey; label: string; type: "text" | "date" | "number"; ltr?: boolean }[] = [
+type Field = { key: ScalarKey; label: string; type: "text" | "date" | "number"; ltr?: boolean };
+
+const FIELDS: Field[] = [
   { key: "address", label: "כתובת", type: "text" },
   { key: "city", label: "עיר", type: "text" },
   { key: "unit", label: "מספר דירה", type: "text" },
@@ -35,12 +42,42 @@ const FIELDS: { key: ScalarKey; label: string; type: "text" | "date" | "number";
   { key: "optionNoticeDate", label: "מועד אחרון להודעה על אופציה", type: "date" },
 ];
 
+// The builder's warranty. Most contracts don't have one, so its empty fields are not marked as missing.
+const BEDEK_FIELDS: Field[] = [
+  { key: "bedekStart", label: "תחילת הבדק", type: "date" },
+  { key: "bedekEnd", label: "סוף הבדק", type: "date" },
+  { key: "bedekContractorName", label: "שם הקבלן", type: "text" },
+  { key: "bedekContractorPhone", label: "טלפון הקבלן", type: "text", ltr: true },
+];
+const BEDEK_KEYS = BEDEK_FIELDS.map((f) => f.key);
+
 // Known from the apartment's card, so not asked again when the contract goes into an existing apartment.
 const ADDRESS_KEYS: ScalarKey[] = ["address", "city", "unit"];
 const OWNER_KEYS: ScalarKey[] = ["ownerName", "ownerPhone"];
 
-type TenantRow = { name: string; phone: string; idNumber: string };
+type TenantRow = { name: string; phone: string };
 type GuaranteeRow = { kind: string; amount: string; notes: string };
+
+/** What is saved now, as shown beside the field it would change. */
+function savedValues(a: ContractApartment | null): Partial<Record<ScalarKey, string>> {
+  if (!a) return {};
+  const date = (v: string | null | undefined) => (v ? israeliDate(v) : "");
+  return {
+    ...(a.hasContract && a.lease
+      ? {
+          startDate: date(a.lease.startDate),
+          endDate: date(a.lease.endDate),
+          rent: a.lease.rent === null ? "" : `${a.lease.rent.toLocaleString("he-IL")} ₪`,
+          optionMonths: str(a.lease.optionMonths),
+          optionNoticeDate: date(a.lease.optionNoticeDate),
+        }
+      : null),
+    bedekStart: date(a.bedek.start),
+    bedekEnd: date(a.bedek.end),
+    bedekContractorName: str(a.bedek.contractorName),
+    bedekContractorPhone: str(a.bedek.contractorPhone),
+  };
+}
 
 const str = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 
@@ -63,10 +100,10 @@ export function ReviewForm({
   const chosen = apartments.find((a) => a.id === apartment) ?? null;
   const foundApartment = apartments.find((a) => a.id === found) ?? null;
   const [values, setValues] = useState<Record<ScalarKey, string>>(
-    () => Object.fromEntries(FIELDS.map((f) => [f.key, str(extracted?.[f.key])])) as Record<ScalarKey, string>,
+    () => Object.fromEntries([...FIELDS, ...BEDEK_FIELDS].map((f) => [f.key, str(extracted?.[f.key])])) as Record<ScalarKey, string>,
   );
   const [tenants, setTenants] = useState<TenantRow[]>(() =>
-    (extracted?.tenants ?? []).map((t) => ({ name: t.name, phone: str(t.phone), idNumber: str(t.idNumber) })),
+    (extracted?.tenants ?? []).map((t) => ({ name: t.name, phone: str(t.phone) })),
   );
   const [guarantees, setGuarantees] = useState<GuaranteeRow[]>(() =>
     (extracted?.guarantees ?? []).map((g) => ({ kind: g.kind, amount: str(g.amount), notes: str(g.notes) })),
@@ -75,9 +112,20 @@ export function ReviewForm({
   const [pending, startTransition] = useTransition();
 
   // Found by the AI = it returned a value. Everything else is marked "לא נמצא" (also when reading failed).
-  const missing = (key: ScalarKey) => extracted?.[key] === null || extracted?.[key] === undefined;
+  const missing = (key: ScalarKey) => !BEDEK_KEYS.includes(key) && missingValue(key);
+  const missingValue = (key: ScalarKey) => extracted?.[key] === null || extracted?.[key] === undefined;
   const fieldErrors = state.status === "error" ? state.fieldErrors : {};
-  const hidden: ScalarKey[] = chosen ? [...ADDRESS_KEYS, ...(chosen.ownerName ? OWNER_KEYS : [])] : [];
+  // The apartment has a contract already: this file is its addendum, and only the lease's own terms can change.
+  const addendum = Boolean(chosen?.hasContract);
+  const hidden: ScalarKey[] = chosen ? [...ADDRESS_KEYS, ...(chosen.ownerName || addendum ? OWNER_KEYS : [])] : [];
+  const saved = savedValues(chosen);
+  const otherTenants =
+    addendum && extracted && chosen?.lease?.tenants.length && extracted.tenants.length
+      ? !sameTenants(extracted.tenants.map((t) => t.name), chosen.lease.tenants)
+      : false;
+  // Without a last day the warranty never shows anywhere.
+  const endlessBedek =
+    !values.bedekEnd && !saved.bedekEnd && Boolean(values.bedekStart || values.bedekContractorName || values.bedekContractorPhone);
   // The contract's own address points at another apartment, or at none like the chosen one: say so, Li decides.
   const mismatch =
     foundApartment && foundApartment.id !== apartment && apartment
@@ -89,7 +137,8 @@ export function ReviewForm({
   function onApprove(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const result = await approveContract(draftId, apartment, { ...values, tenants, guarantees });
+      const sent = addendum ? { ...values, tenants: [], guarantees: [] } : { ...values, tenants, guarantees };
+      const result = await approveContract(draftId, apartment, sent, addendum);
       if (result) setState(result);
     });
   }
@@ -99,6 +148,58 @@ export function ReviewForm({
       await cancelDraft(draftId);
     });
   }
+
+  const renderField = (f: Field) => {
+    const id = `contract-${f.key}`;
+    const isMissing = missing(f.key);
+    const err = fieldErrors[f.key];
+    const computed =
+      f.key === "optionNoticeDate" && extracted?.optionNoticeBefore
+        ? noticePeriodText(extracted.optionNoticeBefore)
+        : f.key === "bedekEnd" && extracted?.bedekMonths
+          ? extracted.bedekMonths === 1
+            ? "חודש אחד מתחילת הבדק"
+            : `${extracted.bedekMonths} חודשים מתחילת הבדק`
+          : null;
+    const now = saved[f.key];
+    const describedBy = [isMissing ? `${id}-missing` : null, computed ? `${id}-computed` : null, now ? `${id}-now` : null, err ? `${id}-error` : null].filter(Boolean).join(" ");
+    return (
+      <div key={f.key} className={`field${isMissing ? " field-missing" : ""}`} data-field={f.key}>
+        <label htmlFor={id}>{f.label}</label>
+        <input
+          id={id}
+          className="input"
+          type={f.type === "number" ? "text" : f.type}
+          inputMode={f.type === "number" ? "decimal" : undefined}
+          dir={f.ltr || f.type !== "text" ? "ltr" : undefined}
+          value={values[f.key]}
+          onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+          aria-describedby={describedBy || undefined}
+          aria-invalid={err ? true : undefined}
+        />
+        {isMissing && (
+          <p id={`${id}-missing`} className="field-hint">
+            לא נמצא
+          </p>
+        )}
+        {computed && (
+          <p id={`${id}-computed`} className="field-hint">
+            חושב לפי החוזה: {computed}
+          </p>
+        )}
+        {now && (
+          <p id={`${id}-now`} className="field-hint">
+            רשום עכשיו: <bdi>{now}</bdi>
+          </p>
+        )}
+        {err && (
+          <p id={`${id}-error`} className="field-error">
+            {err}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   return (
     <form className="stack" onSubmit={onApprove} aria-label="פרטי החוזה" noValidate>
@@ -132,9 +233,15 @@ export function ReviewForm({
               : ""}
           </p>
         )}
-        {chosen?.hasContract && (
-          <p className="notice notice-error" role="alert">
-            לדירה הזו כבר יש חוזה פעיל. <Link href={`/properties/${chosen.id}/end`}>סיימו או חדשו אותו</Link>, או בחרו דירה אחרת.
+        {chosen && addendum && (
+          <p className="notice" role="status">
+            לדירה הזו כבר יש חוזה, ולכן הקובץ יישמר כנספח ויעדכן אותו. הדיירים והבטוחות שרשומים נשארים כמו שהם.
+          </p>
+        )}
+        {chosen && otherTenants && (
+          <p className="notice notice-warning" role="alert">
+            בקובץ רשומים דיירים אחרים: {extracted?.tenants.map((t) => t.name).join(", ")}. אם זה חוזה של דייר חדש,{" "}
+            <Link href={`/properties/${chosen.id}/end`}>סיימו קודם את החוזה הקיים</Link>.
           </p>
         )}
         {mismatch && (
@@ -147,193 +254,181 @@ export function ReviewForm({
       <section className="card stack" aria-labelledby="details-title">
         <Glass />
         <h2 id="details-title" className="card-title">
-          {chosen ? "פרטי החוזה" : "פרטי הדירה והחוזה"}
+          {addendum ? "מה הנספח מעדכן" : chosen ? "פרטי החוזה" : "פרטי הדירה והחוזה"}
         </h2>
+        {addendum && (
+          <p className="muted" style={{ margin: 0 }}>
+            שדה שנשאר ריק שומר על הערך הנוכחי.
+          </p>
+        )}
         <div className="grid-2">
-          {FIELDS.filter((f) => !hidden.includes(f.key)).map((f) => {
-            const id = `contract-${f.key}`;
-            const isMissing = missing(f.key);
-            const err = fieldErrors[f.key];
-            const computedFrom = f.key === "optionNoticeDate" ? extracted?.optionNoticeBefore : null;
-            const describedBy = [isMissing ? `${id}-missing` : null, computedFrom ? `${id}-computed` : null, err ? `${id}-error` : null].filter(Boolean).join(" ");
-            return (
-              <div key={f.key} className={`field${isMissing ? " field-missing" : ""}`} data-field={f.key}>
-                <label htmlFor={id}>{f.label}</label>
-                <input
-                  id={id}
-                  className="input"
-                  type={f.type === "number" ? "text" : f.type}
-                  inputMode={f.type === "number" ? "decimal" : undefined}
-                  dir={f.ltr || f.type !== "text" ? "ltr" : undefined}
-                  value={values[f.key]}
-                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-                  aria-describedby={describedBy || undefined}
-                  aria-invalid={err ? true : undefined}
-                />
-                {isMissing && (
-                  <p id={`${id}-missing`} className="field-hint">
-                    לא נמצא
-                  </p>
-                )}
-                {computedFrom && (
-                  <p id={`${id}-computed`} className="field-hint">
-                    חושב לפי החוזה: {noticePeriodText(computedFrom)}
-                  </p>
-                )}
-                {err && (
-                  <p id={`${id}-error`} className="field-error">
-                    {err}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+          {FIELDS.filter((f) => !hidden.includes(f.key)).map(renderField)}
         </div>
       </section>
 
-      <section className="card stack" aria-labelledby="tenants-title">
+      <section className="card stack" aria-labelledby="bedek-title">
         <Glass />
-        <h2 id="tenants-title" className="card-title">
-          דיירים
+        <h2 id="bedek-title" className="card-title">
+          תקופת בדק
         </h2>
-        {tenants.length === 0 && <p className="field-hint">{extracted?.tenants.length ? "" : "לא נמצא"}</p>}
-        {tenants.map((t, i) => (
-          <fieldset key={i} className="repeat-row stack">
-            <legend>דייר {i + 1}</legend>
-            <div className="grid-2">
-              {(
-                [
-                  ["name", "שם"],
-                  ["phone", "טלפון"],
-                  ["idNumber", "ת.ז."],
-                ] as const
-              ).map(([key, label]) => {
-                const id = `tenant-${i}-${key}`;
-                const err = fieldErrors[`tenants.${i}.${key}`];
-                return (
-                  <div key={key} className="field">
-                    <label htmlFor={id}>{label}</label>
-                    <input
-                      id={id}
-                      className="input"
-                      dir={key === "name" ? undefined : "ltr"}
-                      value={t[key]}
-                      onChange={(e) =>
-                        setTenants((rows) => rows.map((r, j) => (j === i ? { ...r, [key]: e.target.value } : r)))
-                      }
-                      aria-invalid={err ? true : undefined}
-                    />
-                    {err && <p className="field-error">{err}</p>}
-                  </div>
-                );
-              })}
-            </div>
+        <p className="muted" style={{ margin: 0 }}>
+          {BEDEK_KEYS.every(missingValue) ? "לא נמצאה בחוזה תקופת בדק. " : ""}
+          בתקופת הבדק הקבלן מתקן תקלות בנייה, ולא הספקים שלנו.
+        </p>
+        <div className="grid-2">{BEDEK_FIELDS.map(renderField)}</div>
+        {endlessBedek && (
+          <p className="notice notice-warning" role="status">
+            בלי תאריך סוף, הדירה לא תסומן בתקופת בדק.
+          </p>
+        )}
+      </section>
+
+      {!addendum && (
+        <>
+          <section className="card stack" aria-labelledby="tenants-title">
+            <Glass />
+            <h2 id="tenants-title" className="card-title">
+              דיירים
+            </h2>
+            {tenants.length === 0 && <p className="field-hint">{extracted?.tenants.length ? "" : "לא נמצא"}</p>}
+            {tenants.map((t, i) => (
+              <fieldset key={i} className="repeat-row stack">
+                <legend>דייר {i + 1}</legend>
+                <div className="grid-2">
+                  {(
+                    [
+                      ["name", "שם"],
+                      ["phone", "טלפון"],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const id = `tenant-${i}-${key}`;
+                    const err = fieldErrors[`tenants.${i}.${key}`];
+                    return (
+                      <div key={key} className="field">
+                        <label htmlFor={id}>{label}</label>
+                        <input
+                          id={id}
+                          className="input"
+                          dir={key === "name" ? undefined : "ltr"}
+                          value={t[key]}
+                          onChange={(e) =>
+                            setTenants((rows) => rows.map((r, j) => (j === i ? { ...r, [key]: e.target.value } : r)))
+                          }
+                          aria-invalid={err ? true : undefined}
+                        />
+                        {err && <p className="field-error">{err}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => setTenants((rows) => rows.filter((_, j) => j !== i))}
+                  >
+                    הסרת דייר
+                  </button>
+                </div>
+              </fieldset>
+            ))}
             <div className="btn-row">
               <button
                 type="button"
-                className="btn btn-danger"
-                onClick={() => setTenants((rows) => rows.filter((_, j) => j !== i))}
+                className="btn btn-secondary"
+                onClick={() => setTenants((rows) => [...rows, { name: "", phone: "" }])}
               >
-                הסרת דייר
+                <Glass kind="soft" />
+                הוספת דייר
               </button>
             </div>
-          </fieldset>
-        ))}
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setTenants((rows) => [...rows, { name: "", phone: "", idNumber: "" }])}
-          >
-            <Glass kind="soft" />
-            הוספת דייר
-          </button>
-        </div>
-      </section>
+          </section>
 
-      <section className="card stack" aria-labelledby="guarantees-title">
-        <Glass />
-        <h2 id="guarantees-title" className="card-title">
-          בטוחות
-        </h2>
-        {guarantees.length === 0 && <p className="field-hint">{extracted?.guarantees.length ? "" : "לא נמצא"}</p>}
-        {guarantees.map((g, i) => {
-          const kindErr = fieldErrors[`guarantees.${i}.kind`];
-          const amountErr = fieldErrors[`guarantees.${i}.amount`];
-          return (
-            <fieldset key={i} className="repeat-row stack">
-              <legend>בטוחה {i + 1}</legend>
-              <div className="grid-2">
-                <div className="field">
-                  <label htmlFor={`guarantee-${i}-kind`}>סוג</label>
-                  <select
-                    id={`guarantee-${i}-kind`}
-                    className="select"
-                    value={g.kind}
-                    onChange={(e) =>
-                      setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, kind: e.target.value } : r)))
-                    }
-                    aria-invalid={kindErr ? true : undefined}
-                  >
-                    <option value="">בחרו סוג</option>
-                    {GUARANTEE_KINDS.map((k) => (
-                      <option key={k} value={k}>
-                        {GUARANTEE_LABELS[k]}
-                      </option>
-                    ))}
-                  </select>
-                  {kindErr && <p className="field-error">{kindErr}</p>}
-                </div>
-                <div className="field">
-                  <label htmlFor={`guarantee-${i}-amount`}>סכום</label>
-                  <input
-                    id={`guarantee-${i}-amount`}
-                    className="input"
-                    inputMode="decimal"
-                    dir="ltr"
-                    value={g.amount}
-                    onChange={(e) =>
-                      setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)))
-                    }
-                    aria-invalid={amountErr ? true : undefined}
-                  />
-                  {amountErr && <p className="field-error">{amountErr}</p>}
-                </div>
-                <div className="field">
-                  <label htmlFor={`guarantee-${i}-notes`}>הערות</label>
-                  <input
-                    id={`guarantee-${i}-notes`}
-                    className="input"
-                    value={g.notes}
-                    onChange={(e) =>
-                      setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, notes: e.target.value } : r)))
-                    }
-                  />
-                </div>
-              </div>
-              <div className="btn-row">
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => setGuarantees((rows) => rows.filter((_, j) => j !== i))}
-                >
-                  הסרת בטוחה
-                </button>
-              </div>
-            </fieldset>
-          );
-        })}
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setGuarantees((rows) => [...rows, { kind: "", amount: "", notes: "" }])}
-          >
-            <Glass kind="soft" />
-            הוספת בטוחה
-          </button>
-        </div>
-      </section>
+          <section className="card stack" aria-labelledby="guarantees-title">
+            <Glass />
+            <h2 id="guarantees-title" className="card-title">
+              בטוחות
+            </h2>
+            {guarantees.length === 0 && <p className="field-hint">{extracted?.guarantees.length ? "" : "לא נמצא"}</p>}
+            {guarantees.map((g, i) => {
+              const kindErr = fieldErrors[`guarantees.${i}.kind`];
+              const amountErr = fieldErrors[`guarantees.${i}.amount`];
+              return (
+                <fieldset key={i} className="repeat-row stack">
+                  <legend>בטוחה {i + 1}</legend>
+                  <div className="grid-2">
+                    <div className="field">
+                      <label htmlFor={`guarantee-${i}-kind`}>סוג</label>
+                      <select
+                        id={`guarantee-${i}-kind`}
+                        className="select"
+                        value={g.kind}
+                        onChange={(e) =>
+                          setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, kind: e.target.value } : r)))
+                        }
+                        aria-invalid={kindErr ? true : undefined}
+                      >
+                        <option value="">בחרו סוג</option>
+                        {GUARANTEE_KINDS.map((k) => (
+                          <option key={k} value={k}>
+                            {GUARANTEE_LABELS[k]}
+                          </option>
+                        ))}
+                      </select>
+                      {kindErr && <p className="field-error">{kindErr}</p>}
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`guarantee-${i}-amount`}>סכום</label>
+                      <input
+                        id={`guarantee-${i}-amount`}
+                        className="input"
+                        inputMode="decimal"
+                        dir="ltr"
+                        value={g.amount}
+                        onChange={(e) =>
+                          setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)))
+                        }
+                        aria-invalid={amountErr ? true : undefined}
+                      />
+                      {amountErr && <p className="field-error">{amountErr}</p>}
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`guarantee-${i}-notes`}>הערות</label>
+                      <input
+                        id={`guarantee-${i}-notes`}
+                        className="input"
+                        value={g.notes}
+                        onChange={(e) =>
+                          setGuarantees((rows) => rows.map((r, j) => (j === i ? { ...r, notes: e.target.value } : r)))
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => setGuarantees((rows) => rows.filter((_, j) => j !== i))}
+                    >
+                      הסרת בטוחה
+                    </button>
+                  </div>
+                </fieldset>
+              );
+            })}
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setGuarantees((rows) => [...rows, { kind: "", amount: "", notes: "" }])}
+              >
+                <Glass kind="soft" />
+                הוספת בטוחה
+              </button>
+            </div>
+          </section>
+        </>
+      )}
 
       {state.status === "error" && (
         <p className="notice notice-error" role="alert">

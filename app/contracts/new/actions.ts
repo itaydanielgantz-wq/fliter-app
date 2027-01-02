@@ -49,13 +49,16 @@ export type ApproveState = { status: "idle" } | { status: "error"; message: stri
 const REFUSAL_MESSAGES: Record<SaveRefusal, string> = {
   has_contract: "לדירה הזו כבר יש חוזה פעיל. סיימו או חדשו אותו בכרטיס הדירה, ואז שמרו את החדש.",
   later_contract: "החוזה הזה מתחיל אחרי שהחוזה הרשום בדירה מסתיים. סיימו או חדשו את הקיים בכרטיס הדירה, ואז שמרו את החדש.",
+  no_contract: "לדירה הזו כבר אין חוזה פעיל, ולכן אין למה לצרף נספח. רעננו את הדף ושמרו את הקובץ כחוזה.",
+  bad_dates: "תאריך סיום יוצא לפני תאריך ההתחלה שרשום בדירה. בדקו את תאריכי השכירות ואת תקופת הבדק.",
 };
 
 /**
  * "אשר ושמור": the only path that writes a contract into properties / leases / tenants / guarantees.
  * `apartment` is the apartment's id or NEW_APARTMENT; without one nothing is saved.
+ * `addendum`: the form Li approved was the addendum's (the apartment has a contract, and this updates it).
  */
-export async function approveContract(draftId: string, apartment: string, values: unknown): Promise<ApproveState> {
+export async function approveContract(draftId: string, apartment: string, values: unknown, addendum = false): Promise<ApproveState> {
   await requireAppUser();
   const id = DraftId.safeParse(draftId);
   if (!id.success) return { status: "error", message: "החוזה לא נמצא.", fieldErrors: {} };
@@ -65,6 +68,7 @@ export async function approveContract(draftId: string, apartment: string, values
     return { status: "error", message: "בחרו לאיזו דירה החוזה שייך.", fieldErrors: { apartment: "בחרו דירה" } };
   }
   const existingId = chosen.data === NEW_APARTMENT ? null : chosen.data;
+  if (addendum && !existingId) return { status: "error", message: REFUSAL_MESSAGES.no_contract, fieldErrors: {} };
   const supabase = await createClient();
   let input = values;
   if (existingId) {
@@ -95,7 +99,7 @@ export async function approveContract(draftId: string, apartment: string, values
 
   let propertyId: string;
   try {
-    const saved = await saveApprovedContract(parsed.data, draft.path as string, existingId);
+    const saved = await saveApprovedContract(parsed.data, draft.path as string, existingId, addendum === true);
     if ("refused" in saved) return { status: "error", message: REFUSAL_MESSAGES[saved.refused], fieldErrors: {} };
     propertyId = saved.propertyId;
   } catch (e) {
@@ -105,8 +109,9 @@ export async function approveContract(draftId: string, apartment: string, values
 
   revalidatePath("/contracts/queue");
   revalidatePath("/properties");
+  revalidatePath("/");
   // Straight to the apartment's card, with a "saved" notice.
-  redirect(`/properties/${propertyId}?saved=1`);
+  redirect(`/properties/${propertyId}?saved=${addendum === true ? "addendum" : "1"}`);
 }
 
 /** "ביטול": deletes the uploaded file and marks the draft cancelled. Nothing else was ever saved. */

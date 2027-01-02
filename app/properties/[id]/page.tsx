@@ -190,6 +190,11 @@ export default async function PropertyCardPage({
             החוזה נשמר בכרטיס הדירה, עם הדיירים והבטוחות.
           </p>
         )}
+        {saved === "addendum" && (
+          <p className="notice" role="status">
+            הנספח נשמר במסמכים, ופרטי החוזה עודכנו.
+          </p>
+        )}
         {(updated === "1" || updated === "new") && (
           <p className="notice" role="status">
             {updated === "new" ? "הדירה נוספה. כשיש שוכר, מעלים כאן את החוזה." : "פרטי הדירה עודכנו."}

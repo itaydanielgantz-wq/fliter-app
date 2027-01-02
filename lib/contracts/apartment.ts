@@ -12,10 +12,19 @@ export type ContractApartment = ApartmentOption & {
   unit: string | null;
   city: string;
   ownerName: string | null;
-  /** Its active lease already has a contract file: another contract is refused until that lease ends or is renewed. */
+  /** Its active lease already has a contract file: another file is saved as its addendum. */
   hasContract: boolean;
-  /** Its active lease (from the apartments sheet), which the contract will complete. */
-  lease: { endDate: string | null; tenants: string[] } | null;
+  /** Its active lease: without a contract (from the apartments sheet) the contract completes it, with one an addendum updates it. */
+  lease: {
+    startDate: string | null;
+    endDate: string | null;
+    rent: number | null;
+    optionMonths: number | null;
+    optionNoticeDate: string | null;
+    tenants: string[];
+  } | null;
+  /** The builder's warranty, as on the apartment's card. */
+  bedek: { start: string | null; end: string | null; contractorName: string | null; contractorPhone: string | null };
 };
 
 const FILLER = new Set(["רחוב", "רח", "שדרות", "שד"]);
@@ -36,6 +45,12 @@ function endOf(all: string[], part: string[]): number {
   if (part.length === 0) return -1;
   for (let i = 0; i + part.length <= all.length; i++) if (part.every((w, j) => all[i + j] === w)) return i + part.length;
   return -1;
+}
+
+/** Do two lists of tenants share a person? "נועה כץ" and "נועה לוי כץ" are the same one. */
+export function sameTenants(a: string[], b: string[]): boolean {
+  const has = (all: string[], part: string[]) => part.length > 0 && part.every((w) => all.includes(w));
+  return a.some((x) => b.some((y) => has(words(x), words(y)) || has(words(y), words(x))));
 }
 
 export function mentionsAddress(text: string, address: string): boolean {
