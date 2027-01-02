@@ -183,7 +183,10 @@ and "סגירה") appears. It works only while the app is open; nothing is pushe
 (`.tabbar`, in thumb reach, above the iPhone home bar via `env(safe-area-inset-bottom)`). The top bar keeps the brand
 on one row, then the search row. Content padding drops to 16px and clears the tab bar, `.grid-2` becomes
 one column, KPI cards go 2 per row, page-header actions stack, buttons in a `.btn-row` go full width, and `.table-stack`
-tables become one card per row.
+tables become one card per row. A `.table-sort` table keeps its column titles there, as chips over the cards.
+
+**Sorting table** (`.table-sort`, the apartment list): every column title is a link (`.sort-link`) that sorts by its column,
+and a second press turns the order around. The sorted column has `aria-sort`, ink text and one arrow; the others show two.
 
 ## Navigation
 

@@ -29,6 +29,9 @@ export type IconName =
   | "grid"
   | "table"
   | "columns"
+  | "sort"
+  | "sort-asc"
+  | "sort-desc"
   | "moon"
   | "sun";
 
