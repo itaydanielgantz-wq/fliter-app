@@ -98,3 +98,13 @@ test("חדש on the vendors screen opens the whole menu, not only a new vendor",
     await expect(menu.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
   }
 });
+
+test("the vendors screen has its own ספק חדש button, like דירה חדשה on the apartments screen", async ({ page }) => {
+  await signInAs(page, "tal");
+  await page.goto("/vendors");
+  const add = page.locator(".page-header").getByRole("link", { name: "ספק חדש", exact: true });
+  await expect(add).toBeInViewport({ ratio: 1 });
+  await add.click();
+  await expect(page).toHaveURL(/\/vendors\/new$/);
+  await expect(page.getByRole("heading", { name: "ספק חדש", level: 1 })).toBeVisible();
+});

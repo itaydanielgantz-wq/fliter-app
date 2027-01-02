@@ -37,13 +37,17 @@ export default async function VendorsPage({
     <AppShell current="/vendors" user={user}>
       <header className="page-header">
         <h1>ספקים</h1>
-        {/* The top bar's "+ חדש" is hidden on a phone: here it opens the same menu (AppShell's #new-menu). */}
-        <div className="btn-row phone-only">
-          <button type="button" className="btn btn-primary" popoverTarget="new-menu" aria-haspopup="menu">
+        <div className="btn-row">
+          {/* The top bar's "+ חדש" is hidden on a phone: here it opens the same menu (AppShell's #new-menu). */}
+          <button type="button" className="btn btn-primary phone-only" popoverTarget="new-menu" aria-haspopup="menu">
             <Glass kind="action" />
             <Icon name="plus" />
             חדש
           </button>
+          <Link className="btn btn-primary" href="/vendors/new">
+            <Glass kind="action" />
+            ספק חדש
+          </Link>
         </div>
       </header>
 
@@ -75,7 +79,7 @@ export default async function VendorsPage({
             לא הצלחנו לטעון את רשימת הספקים. נסו לרענן את הדף.
           </p>
         ) : shown.length === 0 ? (
-          <p className="muted">{trade ? `אין ספקים בתחום ${trade}.` : "עדיין אין ספקים. אפשר להוסיף ספק דרך ״+ חדש״ או להדביק רשימה."}</p>
+          <p className="muted">{trade ? `אין ספקים בתחום ${trade}.` : "עדיין אין ספקים. אפשר להוסיף ספק דרך ״ספק חדש״ או להדביק רשימה."}</p>
         ) : (
           <div className="table-wrap">
             <table className="table table-stack">
