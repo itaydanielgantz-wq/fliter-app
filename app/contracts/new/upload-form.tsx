@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Glass } from "@/components/Glass";
+import { LeaveGuard } from "@/components/LeaveGuard";
 import { ApartmentSelect } from "@/components/ApartmentSelect";
 import { ContractPhotos, type ContractPhoto } from "@/components/ContractPhotos";
 import { NEW_APARTMENT, guessApartment, type ContractApartment } from "@/lib/contracts/apartment";
@@ -313,6 +314,12 @@ export function UploadForm({ apartments, picked }: { apartments: ContractApartme
           </button>
         </div>
       </form>
+      <LeaveGuard
+        active={stage === "idle" && rows.length > 0}
+        title="לבטל את החוזה הזה?"
+        text="הקבצים והצילומים שבחרתם עוד לא הועלו, והם לא יישמרו."
+        confirmLabel="כן, לבטל ולצאת"
+      />
     </section>
   );
 }

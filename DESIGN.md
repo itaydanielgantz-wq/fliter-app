@@ -94,7 +94,11 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
   `aria-current="true"` (black fill, white text). Used for the vendor book's trade filter.
   For a choice in a form, use `<label class="chip chip-choice"><input type="radio">…</label>` (the checked one gets the same
   blue tint). Used for the tenant link's fault category. A file picker hides the native input (`.visually-hidden`) and shows
-  a `<label class="btn btn-secondary file-pick">` with Hebrew words instead.
+  a `<label class="btn btn-secondary file-pick">` with Hebrew words instead. No picker forces the
+  camera, except "צילום עמוד" on "חוזה שכירות חדש" (`capture="environment"`, Itay 2.1.2027).
+- **Leaving before saving:** `LeaveGuard` (`components/LeaveGuard.tsx`) opens the same dialog as the screen's "ביטול" when
+  a link, the search, "יציאה" or the back button would leave it. Used on "בדיקת חוזה" and on "חוזה שכירות חדש". A link that
+  loses nothing ("חזרה לרשימה") gets `data-leave-ok`.
 - **KPI card:** `<nav class="kpi-row" aria-label="…">` with `<a class="kpi reveal" style="--i:N">` cards, each holding
   `.kpi-label` (Hebrew, bold, two lines reserved), `.kpi-value` (44px bold number, `--color-text`, 17.2:1 on white) and
   `.kpi-link` (blue text, "לרשימה" / "לפירוט למטה"). The whole card is the link. `.kpi-alert` (new faults waiting) shows
@@ -108,7 +112,7 @@ Controls: `--control-height` 48px for buttons and inputs. Cards: frosted glass (
 - **Address:** always `formatAddress` (`lib/properties/address.ts`): "רחוב מספר, דירה X, עיר"; the floor when there is no flat number.
 - **"לאיזו דירה?":** `ApartmentSelect` (`components/ApartmentSelect.tsx`), the same picker with "דירה חדשה
   שעוד לא ברשימה" on top. Every contract has one: per file on "חוזה שכירות חדש" (`.upload-list`, guessed from the file name when it names
-  exactly one apartment), and first on "בדיקת חוזה". An apartment that has a contract is disabled, "(כבר יש חוזה)".
+  exactly one apartment), and first on "בדיקת חוזה". A file for an apartment that has a contract is its addendum.
 - **Search results:** `.card` groups with a `<ul class="result-list">`; trade links use `.chip.chip-sm`.
 - **Helpers:** `.muted`, `.ltr`, `.visually-hidden`, `.stack`, `.grid-2`, `.page-header`.
 

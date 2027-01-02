@@ -50,7 +50,7 @@ export default async function ReviewContractPage({ params }: { params: Promise<{
               צפייה בקובץ
             </a>
           )}
-          <Link className="btn btn-secondary" href="/contracts/queue">
+          <Link className="btn btn-secondary" href="/contracts/queue" data-leave-ok="">
             <Glass kind="soft" />
             חזרה לרשימה
           </Link>
